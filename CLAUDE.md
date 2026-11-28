@@ -342,3 +342,5 @@
   in allen Szenen/Leinwänden/Gruppen (gleiche Lage, Ebene darüber, NDI nur ausgeblendet), „Zurück zu NDI“ umgekehrt. PC braucht Plugins Shaderfilter + Source Clone (Michael hat beide).
   Getestet nur mit Nachbauten (render-nachbau: Stream/Video/Shader, obs-nachbau: Empfang + NDI-Tausch, `OBS_OHNE_CLONE`/`OHNE_SHADER`), Gesamttest ALLES OK. **Ungetestet:** echtes NVENC im Container (Encoder-Name „nvenc_hevc“ im einfachen Modus),
   Shaderfilter-Einstellungsnamen (`shader_text`, `from_file`), Source-Clone-Einstellungen (`source`, `audio`), SRT-Empfang/Firewall am PC, Bildqualität der Maske.
+- 28.11.2026 abends: **SRT-Weg läuft bei Michael** (NVENC im Container ok, `obs-nvenc` im Log; erster Versuch mit PC als Lauscher brach nach 13 s ab und kam nicht wieder → umgedreht: Render-Server lauscht, PC wählt sich ein, seitdem läuft es).
+  Noch zu prüfen: Durchsichtigkeit/Kanten der LS-Quellen, Ton, Server-Last (Load), Hochkant-Leinwand (Aitum Stream Suite – Vertical Canvas startet bei ihm nicht, weil Aitum Stream Suite installiert ist).
