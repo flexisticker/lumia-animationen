@@ -344,3 +344,5 @@
   Shaderfilter-Einstellungsnamen (`shader_text`, `from_file`), Source-Clone-Einstellungen (`source`, `audio`), SRT-Empfang/Firewall am PC, Bildqualität der Maske.
 - 28.11.2026 abends: **SRT-Weg läuft bei Michael** (NVENC im Container ok, `obs-nvenc` im Log; erster Versuch mit PC als Lauscher brach nach 13 s ab und kam nicht wieder → umgedreht: Render-Server lauscht, PC wählt sich ein, seitdem läuft es).
   Noch zu prüfen: Durchsichtigkeit/Kanten der LS-Quellen, Ton, Server-Last (Load), Hochkant-Leinwand (Aitum Stream Suite – Vertical Canvas startet bei ihm nicht, weil Aitum Stream Suite installiert ist).
+- 28.11.2026 spät: Michael bestätigt **SRT-Weg perfekt** (Hochkant-Hintergrund war nach dem Ersetzen zu groß – alte NDI-Quelle mit niedrigster Bandbreite hochskaliert; per Strg+F behoben, Code übernimmt jetzt die angezeigte Größe).
+  Render-OBS nur noch ~26 % CPU (vorher 200 %). Offen: alte NDI-Quellen am PC löschen (nur ausgeblendet), flex-studio-zentrale zeigte 28 % CPU (anderes Projekt, nicht untersucht).
