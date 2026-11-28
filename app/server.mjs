@@ -946,7 +946,11 @@ async function pcQuellenTauschen(richtung) {
         const c = await obsRequest('CreateSceneItem', { ...sz.ref, sourceName: neu, sceneItemEnabled: it.sceneItemEnabled }); if (!c.ok) { log.push('⚠️ ' + sz.name + ': ' + c.fehler); continue; }
         neuItem = { sceneItemId: c.data.sceneItemId };
         const tr = await obsRequest('GetSceneItemTransform', { ...sz.ref, sceneItemId: it.sceneItemId });
-        if (tr.ok) { const t = { ...tr.data.sceneItemTransform }; for (const k of ['width', 'height', 'sourceWidth', 'sourceHeight']) delete t[k];
+        if (tr.ok) { const t = { ...tr.data.sceneItemTransform };
+          // angezeigte Größe übernehmen, nicht den Faktor (NDI mit niedriger Bandbreite liefert kleine Bilder, die OBS hochskaliert)
+          const [nw, nh] = RENDER_FORMATE[f];
+          if (t.width && t.height && (!t.boundsType || t.boundsType === 'OBS_BOUNDS_NONE')) { t.scaleX = Math.abs(t.width) / nw * Math.sign(t.scaleX || 1); t.scaleY = Math.abs(t.height) / nh * Math.sign(t.scaleY || 1); }
+          for (const k of ['width', 'height', 'sourceWidth', 'sourceHeight']) delete t[k];
           if (!t.boundsType || t.boundsType === 'OBS_BOUNDS_NONE') { delete t.boundsWidth; delete t.boundsHeight; }
           await obsRequest('SetSceneItemTransform', { ...sz.ref, sceneItemId: neuItem.sceneItemId, sceneItemTransform: t }); }
         const ix = await obsRequest('GetSceneItemIndex', { ...sz.ref, sceneItemId: it.sceneItemId });
