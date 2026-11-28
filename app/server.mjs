@@ -748,7 +748,7 @@ const ndiName = f => 'Live-Studio ' + f.replace('-', ' ');
 // Übertragung „SRT“: alle vier Bilder auf einer Fläche (Atlas), Durchsichtigkeit als Graubild in halber Größe darunter,
 // die Grafikkarte des Servers verpackt das (NVENC) und schickt EINEN SRT-Stream an das OBS am PC. Dort setzt je Bild ein Shader Farbe + Maske wieder zusammen.
 const ATLAS = { w: 4080, h: 3240, farbH: 2160, pos: { 'vorne-hoch': [0, 0], 'hinten-hoch': [1080, 0], 'vorne-quer': [2160, 0], 'hinten-quer': [2160, 1080] } };
-saved.render.modus ||= 'ndi'; saved.render.srtPort ||= 9710; saved.render.kbps ||= 40000; saved.render.codec ||= 'hevc';
+saved.render.modus ||= 'ndi'; saved.render.latenzMs ||= 600; saved.render.srtPort ||= 9710; saved.render.kbps ||= 40000; saved.render.codec ||= 'hevc';
 const SHADER_MASKE = 'float4 mainImage(VertData v_in) : TARGET\n{\n    float a = image.Sample(textureSampler, v_in.uv).a;\n    return float4(a, a, a, 1.0);\n}\n';
 const shaderZusammen = () => `// Live-Studio: Farbe (oben) + Durchsichtigkeit (Graubild in halber Größe unten) wieder zusammensetzen
 float4 mainImage(VertData v_in) : TARGET
@@ -873,7 +873,7 @@ async function atlasEinrichten(s, R, log, fps) {
     ['SimpleOutput', 'ABitrate', '192'], ['SimpleOutput', 'UseAdvanced', 'false'], ['SimpleOutput', 'NVENCPreset2', 'p4']];
   for (const [parameterCategory, parameterName, parameterValue] of prof) await s.anfrage('SetProfileParameter', { parameterCategory, parameterName, parameterValue });
   // Der Render-Server lauscht, das OBS am PC wählt sich ein (verbindet sich nach jedem Abbruch selbst neu, keine Firewall-Freigabe am PC nötig)
-  const url = `srt://0.0.0.0:${R.srtPort}?mode=listener&latency=200000&pkt_size=1316`;
+  const url = `srt://0.0.0.0:${R.srtPort}?mode=listener&latency=${R.latenzMs * 1000}&pkt_size=1316`;
   const ss = await s.anfrage('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server: url, key: '', use_auth: false } });
   if (!ss.ok) return { ok: false, fehler: 'Stream-Ziel nicht setzbar: ' + ss.fehler };
   const go = await s.anfrage('StartStream');
@@ -896,8 +896,8 @@ async function pcEmpfang(umstellen) {
   const hilfe = 'Live-Studio Empfang', atlas = 'Live-Studio Atlas (SRT)';
   const cs = await obsRequest('CreateScene', { sceneName: hilfe }); if (!cs.ok && !/exist|601/i.test(cs.fehler)) log.push('Szene: ' + cs.fehler);
   if (!R.host) return { ok: false, fehler: 'Adresse des Render-Servers fehlt' };
-  const ms = { is_local_file: false, input: `srt://${R.host}:${R.srtPort}?mode=caller&latency=200000`, input_format: 'mpegts', hw_decode: true, close_when_inactive: false,
-    restart_on_activate: false, clear_on_media_end: false, buffering_mb: 1, reconnect_delay_sec: 1 };
+  const ms = { is_local_file: false, input: `srt://${R.host}:${R.srtPort}?mode=caller&latency=${R.latenzMs * 1000}`, input_format: 'mpegts', hw_decode: true, close_when_inactive: false,
+    restart_on_activate: false, clear_on_media_end: false, buffering_mb: 4, reconnect_delay_sec: 1 };
   const ci = await obsRequest('CreateInput', { sceneName: hilfe, inputName: atlas, inputKind: 'ffmpeg_source', inputSettings: ms, sceneItemEnabled: true });
   if (!ci.ok) await obsRequest('SetInputSettings', { inputName: atlas, inputSettings: ms, overlay: true });
   log.push('✓ Empfang „' + atlas + '“ holt den Stream von ' + R.host + ':' + R.srtPort);
@@ -1300,6 +1300,7 @@ const server = http.createServer(async (req, res) => {
       if (b.srtPort !== undefined) R.srtPort = Math.max(1024, Math.min(65535, Number(b.srtPort) || 9710));
       if (b.kbps !== undefined) R.kbps = Math.max(5000, Math.min(120000, Number(b.kbps) || 40000));
       if (b.codec === 'hevc' || b.codec === 'h264') R.codec = b.codec;
+      if (b.latenzMs !== undefined) R.latenzMs = Math.max(120, Math.min(3000, Number(b.latenzMs) || 600));
       if (typeof b.passwort === 'string' && b.passwort) { secret.renderPasswort = b.passwort; writeJson(SECRET_FILE, secret); }
       if (b.passwortLoeschen) { delete secret.renderPasswort; writeJson(SECRET_FILE, secret); }
       saveSettings(); return json(res, 200, { ok: true });

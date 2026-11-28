@@ -117,12 +117,13 @@ async function renderPage(m) {
   const srtPort = h('input', { type: 'number', value: R.srtPort || 9710 });
   const kbps = h('input', { type: 'number', min: 5000, max: 120000, step: 1000, value: R.kbps || 40000 });
   const codec = h('select', {}, ...[['hevc', 'HEVC (H.265) – bessere Qualität'], ['h264', 'H.264 – falls HEVC nicht geht']].map(([v, l]) => h('option', { value: v, ...(R.codec === v ? { selected: '' } : {}) }, l)));
-  const srtBox = h('div', {}, field('SRT-Port (UDP)', srtPort), field('Bitrate (kbit/s)', kbps), field('Codec', codec));
+  const latenz = h('input', { type: 'number', min: 120, max: 3000, step: 50, value: R.latenzMs || 600 });
+  const srtBox = h('div', {}, field('SRT-Port (UDP)', srtPort), field('Puffer (ms) – höher = ruhiger, aber später', latenz), field('Bitrate (kbit/s)', kbps), field('Codec', codec));
   const sichtbar = () => { srtBox.style.display = modus.value === 'srt' ? '' : 'none'; };
   modus.onchange = sichtbar; sichtbar();
   const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', {}, l))); };
   const speichern = () => post('/api/render', { host: host.value, port: port.value, passwort: pw.value, url: url.value, fps: fps.value, formate: boxen.filter(([, c]) => c.checked).map(([f]) => f),
-    modus: modus.value, ziel: ziel.value, srtPort: srtPort.value, kbps: kbps.value, codec: codec.value });
+    modus: modus.value, ziel: ziel.value, srtPort: srtPort.value, latenzMs: latenz.value, kbps: kbps.value, codec: codec.value });
   m.append(h('h1', {}, 'Render-Server'),
     h('p', { class: 'hint' }, 'Statt dass OBS auf deinem PC die Animationen und den Hintergrund berechnet, macht das ein unsichtbares OBS auf dem Unraid-Server (Container „live-studio-renderer“). Es schickt das fertige Bild mit Durchsichtigkeit und Ton per NDI an dein OBS. Dein PC zeigt es nur noch an – das entlastet ihn, wenn ein Spiel die Grafikkarte auslastet.'),
     h('div', { class: 'card' },
