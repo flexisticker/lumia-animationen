@@ -144,6 +144,8 @@ PRIO="${PRIO:--10}"
   done ) &
 # OBS laufen lassen; stürzt es ab, startet es nach 3 s neu
 while true; do
-  su obs -s /bin/bash -c 'cd /home/obs && dbus-launch --exit-with-session obs --disable-shutdown-check --multi --minimize-to-tray' || true
+  # SRT-Weg eingerichtet (Stream-Ziel srt:// im Profil) → Ausgang gleich beim Start einschalten, ohne auf Live-Studio zu warten
+  START=""; grep -qs 'srt://' /config/obs-studio/basic/profiles/*/service.json && START="--startstreaming" && echo "SRT-Ausgang startet automatisch"
+  su obs -s /bin/bash -c "cd /home/obs && dbus-launch --exit-with-session obs --disable-shutdown-check --multi --minimize-to-tray $START" || true
   echo "OBS beendet – Neustart in 3 s"; sleep 3
 done
