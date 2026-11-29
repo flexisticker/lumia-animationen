@@ -351,3 +351,6 @@
 - 29.11.2026: **Verzögerung SRT ~1,5 s** (Tablet-Knopf → PC), Hintergrund darf laut Michael 2–3 s nachlaufen → **Mischbetrieb**: Animationen (vorne) wieder direkt am PC als Browserquelle, nur Hintergrund vom Server.
   Studio-Knöpfe „Animationen direkt am PC“ / „…wieder vom Server“ (`/api/render/empfang {vorneLokal}` → `pcVorneLokal`: je Szene `LS vorne-*` aus, Browserquellen mit `/quelle/vorne` an bzw. umgekehrt).
   Im Render-Server: nicht angehakte Formate `shutdown: true` + stumm (Rechenzeit, kein doppelter Ton); Ton-Klon am PC = erstes angehaktes Hochkant-Format (dann hinten-hoch).
+- 29.11.2026: **Framedrops am PC bis 50 %** im Mischbetrieb (vermutlich Rendering: PC entpackte/verarbeitete das ganze 4080×3240-Bild 4× über die Klone). Atlas jetzt dynamisch (`atlasLayout(R)`, gespeichert als `R.atlas`):
+  nur angehakte Formate, Hochkant nebeneinander, Quer daneben gestapelt, Maske halb so groß darunter; ohne Animationen Skalierung 2/3 (`R.skalierung` überschreibbar) → reiner Hintergrund-Betrieb 2000×1920 statt 4080×3240.
+  PC-Klone: Shader mit `A.farbH`, Zuschnitt nach `A.pos`, Filter „Volle Größe“ (`scale_filter`, bicubic) zurück auf 1080×1920 bzw. 1920×1080 (nur aktiv bei Verkleinerung). Nach Änderung immer „Render-Server einrichten“ UND „Empfang einrichten“.

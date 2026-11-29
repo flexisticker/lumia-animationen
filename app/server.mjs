@@ -747,15 +747,27 @@ const RENDER_FORMATE = { 'vorne-hoch': [1080, 1920], 'vorne-quer': [1920, 1080],
 const ndiName = f => 'Live-Studio ' + f.replace('-', ' ');
 // Übertragung „SRT“: alle vier Bilder auf einer Fläche (Atlas), Durchsichtigkeit als Graubild in halber Größe darunter,
 // die Grafikkarte des Servers verpackt das (NVENC) und schickt EINEN SRT-Stream an das OBS am PC. Dort setzt je Bild ein Shader Farbe + Maske wieder zusammen.
-const ATLAS = { w: 4080, h: 3240, farbH: 2160, pos: { 'vorne-hoch': [0, 0], 'hinten-hoch': [1080, 0], 'vorne-quer': [2160, 0], 'hinten-quer': [2160, 1080] } };
+// Atlas nur aus den angehakten Bildern; sind keine Animationen dabei (Mischbetrieb), werden die Hintergründe auf 2/3 verkleinert übertragen
+// (spart Bandbreite und vor allem Rechenarbeit der Grafikkarte am PC; dort wieder auf volle Größe gebracht).
+const gerade = n => Math.round(n / 2) * 2;
+function atlasLayout(R) {
+  const fm = Object.keys(RENDER_FORMATE).filter(f => R.formate.includes(f));
+  const sk = Number(R.skalierung) || (fm.some(f => f.startsWith('vorne')) ? 1 : 2 / 3);
+  const hoch = fm.filter(f => /hoch/.test(f)), quer = fm.filter(f => /quer/.test(f)), pos = {};
+  const hw = gerade(1080 * sk), hh = gerade(1920 * sk), qw = gerade(1920 * sk), qh = gerade(1080 * sk);
+  hoch.forEach((f, i) => { pos[f] = [i * hw, 0, hw, hh]; });
+  const x0 = hoch.length * hw; quer.forEach((f, i) => { pos[f] = [x0, i * qh, qw, qh]; });
+  const farbW = Math.max(2, x0 + (quer.length ? qw : 0)), farbH = Math.max(hoch.length ? hh : 0, quer.length * qh, 2);
+  return { sk, pos, w: gerade(farbW), farbH: gerade(farbH), h: gerade(farbH * 1.5) };
+}
 saved.render.modus ||= 'ndi'; saved.render.latenzMs ||= 400; if (!saved.render.latenz2) { if (saved.render.latenzMs === 600) saved.render.latenzMs = 400; saved.render.latenz2 = true; } saved.render.srtPort ||= 9710; saved.render.kbps ||= 40000; saved.render.codec ||= 'hevc';
 const SHADER_MASKE = 'float4 mainImage(VertData v_in) : TARGET\n{\n    float a = image.Sample(textureSampler, v_in.uv).a;\n    return float4(a, a, a, 1.0);\n}\n';
-const shaderZusammen = () => `// Live-Studio: Farbe (oben) + Durchsichtigkeit (Graubild in halber Größe unten) wieder zusammensetzen
+const shaderZusammen = (A) => `// Live-Studio: Farbe (oben) + Durchsichtigkeit (Graubild in halber Größe unten) wieder zusammensetzen
 float4 mainImage(VertData v_in) : TARGET
 {
     float2 p = v_in.uv * uv_size;
-    if (p.y >= ${ATLAS.farbH}.0) return float4(0.0, 0.0, 0.0, 0.0);
-    float2 m = float2(p.x * 0.5, ${ATLAS.farbH}.0 + p.y * 0.5);
+    if (p.y >= ${A.farbH}.0) return float4(0.0, 0.0, 0.0, 0.0);
+    float2 m = float2(p.x * 0.5, ${A.farbH}.0 + p.y * 0.5);
     float a = image.Sample(textureSampler, m / uv_size).r;
     a = saturate((a - 0.03) / 0.94);
     if (a <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);
@@ -813,7 +825,7 @@ async function renderEinrichten(basisUrl) {
       log.push(sv.ok ? 'Render-OBS auf ' + fps + ' Bilder/s gestellt' : 'Bildrate im Render-OBS nicht änderbar: ' + sv.fehler); }
     const srt = R.modus === 'srt';
     // Arbeitsfläche: bei SRT die ganze Atlas-Fläche, sonst normal
-    const zielW = srt ? ATLAS.w : 1920, zielH = srt ? ATLAS.h : 1080;
+    const A = atlasLayout(R); const zielW = srt ? A.w : 1920, zielH = srt ? A.h : 1080;
     if (vs.ok && (vs.data.baseWidth !== zielW || vs.data.baseHeight !== zielH || vs.data.outputWidth !== zielW || vs.data.outputHeight !== zielH)) {
       const sv = await s.anfrage('SetVideoSettings', { baseWidth: zielW, baseHeight: zielH, outputWidth: zielW, outputHeight: zielH });
       log.push(sv.ok ? 'Arbeitsfläche ' + zielW + '×' + zielH : 'Arbeitsfläche nicht änderbar: ' + sv.fehler); }
@@ -852,10 +864,12 @@ async function atlasEinrichten(s, R, log, fps) {
     if (!id.ok) { const c = await s.anfrage('CreateSceneItem', { sceneName: szene, sourceName: quelle }); if (!c.ok) { log.push(quelle + ' → ' + szene + ': ' + c.fehler); return null; } return c.data.sceneItemId; }
     return id.data.sceneItemId; };
   await mk('LS Farbe'); await mk('LS Maske'); await mk('Live-Studio Atlas');
-  for (const [f, [x, y]] of Object.entries(ATLAS.pos)) {
+  const A = atlasLayout(R); R.atlas = A;
+  for (const f of Object.keys(RENDER_FORMATE)) {
     const id = await item('LS Farbe', 'LS ' + f); if (id === null) continue;
-    await s.anfrage('SetSceneItemTransform', { sceneName: 'LS Farbe', sceneItemId: id, sceneItemTransform: { positionX: x, positionY: y, scaleX: 1, scaleY: 1, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_NONE', cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 } });
-    await s.anfrage('SetSceneItemEnabled', { sceneName: 'LS Farbe', sceneItemId: id, sceneItemEnabled: R.formate.includes(f) });
+    const pf = A.pos[f], [w, h] = RENDER_FORMATE[f];
+    if (pf) await s.anfrage('SetSceneItemTransform', { sceneName: 'LS Farbe', sceneItemId: id, sceneItemTransform: { positionX: pf[0], positionY: pf[1], scaleX: pf[2] / w, scaleY: pf[3] / h, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_NONE', cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 } });
+    await s.anfrage('SetSceneItemEnabled', { sceneName: 'LS Farbe', sceneItemId: id, sceneItemEnabled: !!pf });
   }
   // Maske = Szene „LS Farbe“ mit Shader (Durchsichtigkeit als Graubild)
   const mId = await item('LS Maske', 'LS Farbe');
@@ -865,8 +879,9 @@ async function atlasEinrichten(s, R, log, fps) {
   if (!nf.ok) await s.anfrage('SetSourceFilterSettings', { sourceName: 'LS Maske', filterName: 'Durchsichtigkeit', filterSettings: fs, overlay: true });
   // Atlas: Farbe oben, Maske halb so groß darunter
   const a1 = await item('Live-Studio Atlas', 'LS Farbe'), a2 = await item('Live-Studio Atlas', 'LS Maske');
-  if (a1 !== null) await s.anfrage('SetSceneItemTransform', { sceneName: 'Live-Studio Atlas', sceneItemId: a1, sceneItemTransform: { positionX: 0, positionY: 0, scaleX: 1, scaleY: 1, alignment: 5, cropBottom: ATLAS.h - ATLAS.farbH } });
-  if (a2 !== null) await s.anfrage('SetSceneItemTransform', { sceneName: 'Live-Studio Atlas', sceneItemId: a2, sceneItemTransform: { positionX: 0, positionY: ATLAS.farbH, scaleX: 0.5, scaleY: 0.5, alignment: 5, cropBottom: ATLAS.h - ATLAS.farbH } });
+  if (a1 !== null) await s.anfrage('SetSceneItemTransform', { sceneName: 'Live-Studio Atlas', sceneItemId: a1, sceneItemTransform: { positionX: 0, positionY: 0, scaleX: 1, scaleY: 1, alignment: 5, cropBottom: A.h - A.farbH } });
+  if (a2 !== null) await s.anfrage('SetSceneItemTransform', { sceneName: 'Live-Studio Atlas', sceneItemId: a2, sceneItemTransform: { positionX: 0, positionY: A.farbH, scaleX: 0.5, scaleY: 0.5, alignment: 5, cropBottom: A.h - A.farbH } });
+  log.push('Bildfläche ' + A.w + '×' + A.h + (A.sk < 1 ? ' (Hintergründe auf ' + Math.round(A.sk * 100) + ' %, am PC wieder volle Größe)' : ''));
   await s.anfrage('SetCurrentProgramScene', { sceneName: 'Live-Studio Atlas' });
   // Ausgang: einfacher Modus, NVENC, SRT an den PC
   const prof = [['Output', 'Mode', 'Simple'], ['SimpleOutput', 'StreamEncoder', R.codec === 'h264' ? 'nvenc' : 'nvenc_hevc'], ['SimpleOutput', 'VBitrate', String(R.kbps)],
@@ -905,17 +920,24 @@ async function pcEmpfang(umstellen) {
   log.push('✓ Empfang „' + atlas + '“ holt den Stream von ' + R.host + ':' + R.srtPort);
   // Ton über das erste genutzte Hochkant-Bild (der Stream hat nur eine Tonspur)
   const tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
+  const A = R.atlas || atlasLayout(R);
   for (const f of Object.keys(RENDER_FORMATE)) {
-    const name = 'LS ' + f, [w, h] = RENDER_FORMATE[f], [x, y] = ATLAS.pos[f];
+    const name = 'LS ' + f, [w, h] = RENDER_FORMATE[f], pf = A.pos[f]; if (!pf) continue;
+    const [x, y, aw, ah] = pf;
     const cs2 = { source: atlas, audio: f === tonF };
     const c = await obsRequest('CreateInput', { sceneName: hilfe, inputName: name, inputKind: 'source-clone', inputSettings: cs2, sceneItemEnabled: false });
     if (!c.ok) await obsRequest('SetInputSettings', { inputName: name, inputSettings: cs2, overlay: true });
-    const sh = { from_file: false, shader_text: shaderZusammen(), override_entire_effect: false };
+    const sh = { from_file: false, shader_text: shaderZusammen(A), override_entire_effect: false };
     if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Durchsichtigkeit', filterKind: 'shader_filter', filterSettings: sh })).ok)
       await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Durchsichtigkeit', filterSettings: sh, overlay: true });
-    const cr = { relative: true, left: x, top: y, right: ATLAS.w - x - w, bottom: ATLAS.h - y - h };
+    const cr = { relative: true, left: x, top: y, right: A.w - x - aw, bottom: A.h - y - ah };
     if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Zuschnitt', filterKind: 'crop_filter', filterSettings: cr })).ok)
       await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Zuschnitt', filterSettings: cr, overlay: true });
+    // verkleinert übertragen → wieder auf volle Größe (Szenen behalten ihre Lage/Größe)
+    const sc = { resolution: w + 'x' + h, sampling: 'bicubic' };
+    if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Volle Größe', filterKind: 'scale_filter', filterSettings: sc })).ok)
+      await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Volle Größe', filterSettings: sc, overlay: true });
+    await obsRequest('SetSourceFilterEnabled', { sourceName: name, filterName: 'Volle Größe', filterEnabled: aw !== w });
     log.push('✓ Quelle „' + name + '“ (' + w + '×' + h + (f === tonF ? ', mit Ton' : '') + ')');
   }
   if (umstellen) log.push(...await pcQuellenTauschen(umstellen));
