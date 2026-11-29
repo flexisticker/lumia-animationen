@@ -119,6 +119,12 @@ fi
 # Browserquellen: mit Nvidia über die Grafikkarte, sonst über den Prozessor (BROWSER_GPU=0/1 überschreibt)
 HW=$([ "${BROWSER_GPU:-$GPU}" = "1" ] && echo true || echo false)
 for f in global.ini user.ini; do setze "/config/obs-studio/$f" General BrowserHWAccel "$HW"; done
+# Fenster immer maximiert und oben links (sonst liegt OBS je nach Bildschirmgröße außerhalb des sichtbaren Bereichs)
+mkdir -p /home/obs/.config/openbox
+if [ -f /etc/xdg/openbox/rc.xml ]; then
+  sed 's#</applications>#<application class="*"><position force="yes"><x>0</x><y>0</y></position><maximized>yes</maximized></application></applications>#' /etc/xdg/openbox/rc.xml > /home/obs/.config/openbox/rc.xml
+  chown -R 99:100 /home/obs/.config/openbox
+fi
 su obs -s /bin/bash -c 'openbox' >/dev/null 2>&1 &
 if [ -n "$VNCPW" ]; then x11vnc -storepasswd "$VNCPW" /tmp/vncpw >/dev/null; VNCOPT="-rfbauth /tmp/vncpw"; else VNCOPT="-nopw"; fi
 x11vnc -display :1 -forever -shared -noshm -localhost -rfbport 5900 $VNCOPT >/tmp/x11vnc.log 2>&1 &   # -noshm: Bildschirm ohne MIT-SHM (siehe Xvfb)
