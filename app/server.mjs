@@ -823,7 +823,7 @@ async function renderEinrichten(basisUrl) {
     const url = String(R.url || basisUrl).replace(/\/+$/, '');
     for (const f of Object.keys(RENDER_FORMATE)) {
       const name = 'LS ' + f, [w, h] = RENDER_FORMATE[f], an = R.formate.includes(f);
-      const settings = { url: url + '/quelle/' + f, width: w, height: h, fps_custom: true, fps, reroute_audio: true, shutdown: false, restart_when_active: false, css: '' };
+      const settings = { url: url + '/quelle/' + f, width: w, height: h, fps_custom: true, fps, reroute_audio: true, shutdown: !an, restart_when_active: false, css: '' };
       const neu = await s.anfrage('CreateInput', { sceneName: szene, inputName: name, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: an });
       if (!neu.ok) { const u = await s.anfrage('SetInputSettings', { inputName: name, inputSettings: settings, overlay: true }); if (!u.ok) { log.push(name + ': ' + u.fehler); continue; } }
       const item = await s.anfrage('GetSceneItemId', { sceneName: szene, sourceName: name });
@@ -835,7 +835,7 @@ async function renderEinrichten(basisUrl) {
         await s.anfrage('SetSourceFilterEnabled', { sourceName: name, filterName: 'NDI-Ausgang', filterEnabled: an && !srt });
       }
       // Ton: bei SRT nur die Hochkant-Bilder (sonst kämen die Geräusche doppelt in den einen Stream)
-      await s.anfrage('SetInputMute', { inputName: name, inputMuted: srt && /quer/.test(f) });
+      await s.anfrage('SetInputMute', { inputName: name, inputMuted: !an || (srt && /quer/.test(f)) });
       if (an && !srt) log.push('✓ ' + f + ' → NDI „' + ndiName(f) + '“');
     }
     if (srt) { const a = await atlasEinrichten(s, R, log, fps); if (!a.ok) return { ok: false, fehler: a.fehler, log }; }
@@ -966,6 +966,36 @@ async function pcQuellenTauschen(richtung) {
     n++; log.push('✓ ' + sz.name + ': ' + (richtung === 'srt' ? it.sourceName + ' → ' + neu : neu + ' → ' + it.sourceName));
   }
   if (!n) log.push('Keine NDI-Quellen von Live-Studio in deinen Szenen gefunden – füge die Quellen „LS …“ selbst hinzu (Rechtsklick → Hinzufügen → Bestehende).');
+  return log;
+}
+// Animationen (vorne) am PC direkt als Browserquelle statt über den Render-Server (keine Verzögerung bei Alerts/Knöpfen).
+// lokal=true: LS vorne-* ausblenden, die Browserquellen mit /quelle/vorne… einblenden; false umgekehrt. Hintergrund bleibt auf dem Server.
+async function pcVorneLokal(lokal) {
+  const log = [], szenen = await obsSzenenAlle(), art = {};
+  const istVorneBrowser = async (quelle) => {
+    if (!(quelle in art)) { const r = await obsRequest('GetInputSettings', { inputName: quelle });
+      art[quelle] = r.ok && r.data.inputKind === 'browser_source' && /\/quelle\/vorne/i.test(String((r.data.inputSettings || {}).url || '')); }
+    return art[quelle];
+  };
+  const listen = [];
+  for (const sz of szenen) {
+    const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
+    listen.push({ ref: sz.ref, name: sz.name, items: r.data.sceneItems || [] });
+    for (const it of r.data.sceneItems || []) if (it.isGroup) {
+      const gref = it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName };
+      const g = await obsRequest('GetGroupSceneItemList', gref); if (g.ok) listen.push({ ref: gref, name: sz.name + ' / ' + it.sourceName, items: g.data.sceneItems || [] });
+    }
+  }
+  let n = 0;
+  for (const sz of listen) {
+    const ls = sz.items.filter(it => /^LS vorne-/.test(it.sourceName)); if (!ls.length) continue;
+    const br = []; for (const it of sz.items) if (await istVorneBrowser(it.sourceName)) br.push(it);
+    if (lokal && !br.length) { log.push('⚠️ ' + sz.name + ': keine Live-Studio-Browserquelle (…/quelle/vorne…) gefunden – bitte dort selbst hinzufügen'); continue; }
+    for (const it of ls) await obsRequest('SetSceneItemEnabled', { ...sz.ref, sceneItemId: it.sceneItemId, sceneItemEnabled: !lokal });
+    for (const it of br) await obsRequest('SetSceneItemEnabled', { ...sz.ref, sceneItemId: it.sceneItemId, sceneItemEnabled: lokal });
+    n++; log.push('✓ ' + sz.name + ': ' + (lokal ? ls.map(x => x.sourceName).join(', ') + ' → ' + br.map(x => x.sourceName).join(', ') : br.map(x => x.sourceName).join(', ') + ' → ' + ls.map(x => x.sourceName).join(', ')));
+  }
+  if (!n) log.push('Keine Szene mit „LS vorne-…“ gefunden – erst „Empfang einrichten + NDI-Quellen ersetzen“.');
   return log;
 }
 // Wächter: SRT-Ausgang im Render-OBS läuft? Sonst neu starten (z. B. nach Neustart des Containers oder wenn der PC später kommt)
@@ -1312,7 +1342,7 @@ const server = http.createServer(async (req, res) => {
       saveSettings(); return json(res, 200, { ok: true });
     }
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
-      const r = b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
+      const r = typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Empfang am PC eingerichtet' : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/einrichten' && req.method === 'POST') { const r = await renderEinrichten('http://' + (req.headers.host || '')); if (r.ok) { saved.render.aktiv = saved.render.modus === 'srt'; saveSettings(); } remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Render-Server eingerichtet' : 'Render-Server: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/neuladen' && req.method === 'POST') return json(res, 200, await renderNeuLaden());

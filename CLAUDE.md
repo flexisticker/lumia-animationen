@@ -348,3 +348,6 @@
   Render-OBS nur noch ~26 % CPU (vorher 200 %). Offen: alte NDI-Quellen am PC löschen (nur ausgeblendet), flex-studio-zentrale zeigte 28 % CPU (anderes Projekt, nicht untersucht).
 - 29.11.2026: Nach Komplett-Neustart (PC + Server) **Live-Studio kam nicht hoch** (Netzwerktyp Host, Port 8080 belegt → Variable PORT griff offenbar nicht). Server weicht jetzt bei EADDRINUSE automatisch auf 8120 aus.
   Render-Server startet den SRT-Ausgang selbst (`--startstreaming`), damit nach Neustart sofort Bild da ist.
+- 29.11.2026: **Verzögerung SRT ~1,5 s** (Tablet-Knopf → PC), Hintergrund darf laut Michael 2–3 s nachlaufen → **Mischbetrieb**: Animationen (vorne) wieder direkt am PC als Browserquelle, nur Hintergrund vom Server.
+  Studio-Knöpfe „Animationen direkt am PC“ / „…wieder vom Server“ (`/api/render/empfang {vorneLokal}` → `pcVorneLokal`: je Szene `LS vorne-*` aus, Browserquellen mit `/quelle/vorne` an bzw. umgekehrt).
+  Im Render-Server: nicht angehakte Formate `shutdown: true` + stumm (Rechenzeit, kein doppelter Ton); Ton-Klon am PC = erstes angehaktes Hochkant-Format (dann hinten-hoch).

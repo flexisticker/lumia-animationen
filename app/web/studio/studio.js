@@ -150,7 +150,11 @@ async function renderPage(m) {
       h('div', { class: 'row' },
         h('button', { class: 'b p', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', {}).then(x => x.json()), 'Empfang am PC eingerichtet'); } }, 'Empfang einrichten'),
         h('button', { class: 'b', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', { umstellen: true }).then(x => x.json()), 'Empfang eingerichtet und NDI-Quellen ersetzt'); } }, 'Empfang einrichten + NDI-Quellen ersetzen'),
-        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { nurTauschen: true, richtung: 'ndi' }).then(x => x.json()), 'Zurück zu NDI') }, 'Zurück zu NDI'))),
+        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { nurTauschen: true, richtung: 'ndi' }).then(x => x.json()), 'Zurück zu NDI') }, 'Zurück zu NDI')),
+      h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alerts und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'b p', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: true }).then(x => x.json()), 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
+        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: false }).then(x => x.json()), 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
     h('h2', {}, 'In deinem OBS (Stream-PC) bei NDI'),
     h('div', { class: 'card' }, ...[
       '1. Plugin „DistroAV“ installieren (kostenlos, github.com/DistroAV/DistroAV) – es bringt die NDI-Laufzeit mit.',
