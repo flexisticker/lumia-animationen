@@ -354,3 +354,7 @@
 - 29.11.2026: **Framedrops am PC bis 50 %** im Mischbetrieb (vermutlich Rendering: PC entpackte/verarbeitete das ganze 4080×3240-Bild 4× über die Klone). Atlas jetzt dynamisch (`atlasLayout(R)`, gespeichert als `R.atlas`):
   nur angehakte Formate, Hochkant nebeneinander, Quer daneben gestapelt, Maske halb so groß darunter; ohne Animationen Skalierung 2/3 (`R.skalierung` überschreibbar) → reiner Hintergrund-Betrieb 2000×1920 statt 4080×3240.
   PC-Klone: Shader mit `A.farbH`, Zuschnitt nach `A.pos`, Filter „Volle Größe“ (`scale_filter`, bicubic) zurück auf 1080×1920 bzw. 1920×1080 (nur aktiv bei Verkleinerung). Nach Änderung immer „Render-Server einrichten“ UND „Empfang einrichten“.
+- 29.11.2026: **Ursache Framedrops/Upload-Schwankungen gefunden: Stiegeler-Leitung nur 4,4 Mbit/s Upload** (44 down). Michael hatte 2 WANs 50/50 (Telekom + Stiegeler) → Telekom jetzt nur Failover.
+  Lösung am Stream-PC: **USB-Tethering vom Handy (5G, ~50 Mbit/s up)** für das Internet, Heimnetz weiter übers Kabel: Windows-Metriken `Ethernet 2` (RNDIS, Handy) 5, `Ethernet` (I225-V) 1000
+  (Handy-Default-Route bringt RouteMetric 500 mit → 505 < 1010), dauerhafte Route `route -p add 192.168.1.0 mask 255.255.255.0 192.168.175.1`. Ohne Handy automatisch Kabel. Netzwerkkarte geprüft: 0 Fehler, Ping Server < 1 ms.
+  PC muss im VLAN 175 sein (war nach Neustart im Grundnetz → OBS-WebSocket nicht erreichbar) – feste IP/Port-VLAN in UniFi empfohlen.
