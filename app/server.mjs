@@ -748,7 +748,7 @@ const ndiName = f => 'Live-Studio ' + f.replace('-', ' ');
 // Übertragung „SRT“: alle vier Bilder auf einer Fläche (Atlas), Durchsichtigkeit als Graubild in halber Größe darunter,
 // die Grafikkarte des Servers verpackt das (NVENC) und schickt EINEN SRT-Stream an das OBS am PC. Dort setzt je Bild ein Shader Farbe + Maske wieder zusammen.
 const ATLAS = { w: 4080, h: 3240, farbH: 2160, pos: { 'vorne-hoch': [0, 0], 'hinten-hoch': [1080, 0], 'vorne-quer': [2160, 0], 'hinten-quer': [2160, 1080] } };
-saved.render.modus ||= 'ndi'; saved.render.latenzMs ||= 600; saved.render.srtPort ||= 9710; saved.render.kbps ||= 40000; saved.render.codec ||= 'hevc';
+saved.render.modus ||= 'ndi'; saved.render.latenzMs ||= 400; if (!saved.render.latenz2) { if (saved.render.latenzMs === 600) saved.render.latenzMs = 400; saved.render.latenz2 = true; } saved.render.srtPort ||= 9710; saved.render.kbps ||= 40000; saved.render.codec ||= 'hevc';
 const SHADER_MASKE = 'float4 mainImage(VertData v_in) : TARGET\n{\n    float a = image.Sample(textureSampler, v_in.uv).a;\n    return float4(a, a, a, 1.0);\n}\n';
 const shaderZusammen = () => `// Live-Studio: Farbe (oben) + Durchsichtigkeit (Graubild in halber Größe unten) wieder zusammensetzen
 float4 mainImage(VertData v_in) : TARGET
@@ -897,7 +897,7 @@ async function pcEmpfang(umstellen) {
   const cs = await obsRequest('CreateScene', { sceneName: hilfe }); if (!cs.ok && !/exist|601/i.test(cs.fehler)) log.push('Szene: ' + cs.fehler);
   if (!R.host) return { ok: false, fehler: 'Adresse des Render-Servers fehlt' };
   const ms = { is_local_file: false, input: `srt://${R.host}:${R.srtPort}?mode=caller&latency=${R.latenzMs * 1000}`, input_format: 'mpegts', hw_decode: true, close_when_inactive: false,
-    restart_on_activate: false, clear_on_media_end: false, buffering_mb: 4, reconnect_delay_sec: 1 };
+    restart_on_activate: false, clear_on_media_end: false, buffering_mb: 1, reconnect_delay_sec: 1 }; // Puffer macht SRT (latenzMs) – zusätzlicher Netzpuffer kostet nur Verzögerung (4 MB ≈ 0,8 s)
   const ci = await obsRequest('CreateInput', { sceneName: hilfe, inputName: atlas, inputKind: 'ffmpeg_source', inputSettings: ms, sceneItemEnabled: true });
   if (!ci.ok) await obsRequest('SetInputSettings', { inputName: atlas, inputSettings: ms, overlay: true });
   log.push('✓ Empfang „' + atlas + '“ holt den Stream von ' + R.host + ':' + R.srtPort);
