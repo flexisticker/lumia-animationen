@@ -346,3 +346,5 @@
   Noch zu prüfen: Durchsichtigkeit/Kanten der LS-Quellen, Ton, Server-Last (Load), Hochkant-Leinwand (Aitum Stream Suite – Vertical Canvas startet bei ihm nicht, weil Aitum Stream Suite installiert ist).
 - 28.11.2026 spät: Michael bestätigt **SRT-Weg perfekt** (Hochkant-Hintergrund war nach dem Ersetzen zu groß – alte NDI-Quelle mit niedrigster Bandbreite hochskaliert; per Strg+F behoben, Code übernimmt jetzt die angezeigte Größe).
   Render-OBS nur noch ~26 % CPU (vorher 200 %). Offen: alte NDI-Quellen am PC löschen (nur ausgeblendet), flex-studio-zentrale zeigte 28 % CPU (anderes Projekt, nicht untersucht).
+- 29.11.2026: Nach Komplett-Neustart (PC + Server) **Live-Studio kam nicht hoch** (Netzwerktyp Host, Port 8080 belegt → Variable PORT griff offenbar nicht). Server weicht jetzt bei EADDRINUSE automatisch auf 8120 aus.
+  Render-Server startet den SRT-Ausgang selbst (`--startstreaming`), damit nach Neustart sofort Bild da ist.

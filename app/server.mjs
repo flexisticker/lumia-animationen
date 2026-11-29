@@ -1583,4 +1583,11 @@ const server = http.createServer(async (req, res) => {
     json(res, 404, {});
   } catch (e) { json(res, 500, { fehler: 'Interner Fehler' }); console.error(e); }
 });
-server.listen(PORT, () => { console.log(`Live-Studio läuft auf Port ${PORT}`); lumiaConnect(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
+// Port belegt (z. B. Netzwerktyp „Host“ ohne Variable PORT, 8080 hat schon ein anderer Dienst) → auf 8120 ausweichen, damit die gewohnte Adresse weiter geht
+let portVersuch = PORT;
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE' && portVersuch !== 8120) { console.log(`Port ${portVersuch} ist belegt – weiche auf 8120 aus`); portVersuch = 8120; setTimeout(() => server.listen(8120), 200); return; }
+  console.error('Server-Fehler:', e.message); process.exit(1);
+});
+let gestartet = false;
+server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
