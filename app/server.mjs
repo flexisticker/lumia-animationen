@@ -898,7 +898,7 @@ async function pcEmpfang(umstellen) {
   if (!R.host) return { ok: false, fehler: 'Adresse des Render-Servers fehlt' };
   const ms = { is_local_file: false, input: `srt://${R.host}:${R.srtPort}?mode=caller&latency=${R.latenzMs * 1000}`, input_format: 'mpegts', hw_decode: true,
     // Kurz analysieren und nicht puffern – sonst bleibt der Rückstand vom Verbindungsaufbau (Standard bis 5 s Analyse) dauerhaft als Verzögerung stehen
-    ffmpeg_options: 'fflags=nobuffer flags=low_delay analyzeduration=300000 probesize=1500000', close_when_inactive: false,
+    ffmpeg_options: 'analyzeduration=500000 probesize=2000000', close_when_inactive: false,
     restart_on_activate: false, clear_on_media_end: false, buffering_mb: 1, reconnect_delay_sec: 1 }; // Puffer macht SRT (latenzMs) – zusätzlicher Netzpuffer kostet nur Verzögerung (4 MB ≈ 0,8 s)
   const ci = await obsRequest('CreateInput', { sceneName: hilfe, inputName: atlas, inputKind: 'ffmpeg_source', inputSettings: ms, sceneItemEnabled: true });
   if (!ci.ok) await obsRequest('SetInputSettings', { inputName: atlas, inputSettings: ms, overlay: true });
