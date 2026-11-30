@@ -1,5 +1,15 @@
 # MichaModus – Lumia-Animationen (Projektgedächtnis)
 
+**Regel (Kundenvorgabe 30.11.2026, gilt für alle Projekte): Sicherheits-Checkliste bei jeder Änderung mitdenken** – neue Routen/Funktionen
+vor dem Ausliefern gegen diese 20 Punkte prüfen: Auth nicht nur in Middleware/Frontend (Pfad-Tricks), keine internen Dateien ausliefern
+(.git, .env, data, .map), Datei-/Upload-Ordner nur mit Auth, Preise/Rollen/IDs nie vom Client übernehmen, Login/Codes mit Fehlversuch-Sperre,
+keine offenen DB-/Admin-Ports, Fremdskripte mit fester Version + CSP/kein innerHTML mit Fremddaten, kostenpflichtige Aufrufe (KI, fal, Mail, SMS)
+nur mit Auth + Limit, Fremdtext in KI-Prompts als Daten behandeln (KI-Ausgabe nie ungeprüft in Shell/Pfade/HTML), starke Zufalls-Tokens
+(crypto) + HttpOnly/SameSite-Cookies + zeitkonstanter Vergleich, Race Conditions (gleichzeitige Anfragen), keine unbestätigten E-Mails
+verknüpfen, keine verwaisten DNS-Ziele, SSRF (Nutzer-URLs nicht auf LAN/localhost), Path Traversal/ZIP-Slip, Links nie aus Host-Header,
+keine Stacktraces/Interna an den Client, Clickjacking-Schutz (frame-ancestors), keine offenen Redirects, gleiche Fehlermeldung egal ob
+Benutzer existiert. Dazu: keine Shell mit Nutzertext, CSRF-Schutz, keine Secrets im Repo.
+
 - Kunde: Michael (Flexisticker), TikTok-Kanal **MichaModus**, streamt hochkant 9:16, steht freigestellt im Bild. Deutsch, Du-Form.
 - Lumia Stream läuft auf seinem Stream-PC, empfängt TikTok-Ereignisse (Geschenke bestätigt). Offizieller Lumia-MCP existiert
   (`@lumiastream/mcp`, kann Overlays steuern/Alerts testen, aber keine Overlays mit Code anlegen) → Code wird einmal in Lumia eingefügt.
@@ -358,3 +368,12 @@
   Lösung am Stream-PC: **USB-Tethering vom Handy (5G, ~50 Mbit/s up)** für das Internet, Heimnetz weiter übers Kabel: Windows-Metriken `Ethernet 2` (RNDIS, Handy) 5, `Ethernet` (I225-V) 1000
   (Handy-Default-Route bringt RouteMetric 500 mit → 505 < 1010), dauerhafte Route `route -p add 192.168.1.0 mask 255.255.255.0 192.168.175.1`. Ohne Handy automatisch Kabel. Netzwerkkarte geprüft: 0 Fehler, Ping Server < 1 ms.
   PC muss im VLAN 175 sein (war nach Neustart im Grundnetz → OBS-WebSocket nicht erreichbar) – feste IP/Port-VLAN in UniFi empfohlen.
+- 30.11.2026: **Sicherheit** (Prüfbericht): `app/server.mjs` am Anfang von `createServer`:
+  Host-Kopf-Prüfung `hostErlaubt()` gegen DNS-Rebinding → 421 (erlaubt: private/lokale IPs, localhost, Namen ohne Punkt wie `powerserver`, `.local/.lan/.home.arpa/.internal`,
+  Umgebungsvariable `ERLAUBTE_HOSTS` Komma-Liste); schreibende `/api`-Anfragen mit fremdem `Origin` bzw. `Sec-Fetch-Site` ≠ same-origin/none → 403
+  (Lumia/curl ohne Origin weiter erlaubt); optional `STUDIO_PIN` (Seiten + /api brauchen Cookie `ls_pin`, einmal Adresse mit `?pin=…` öffnen – auch OBS-Quellen/Tablet;
+  Medien/Uploads ohne PIN). Lumia-Token, OBS- und Render-Passwort werden verworfen, wenn Host/Port ohne neues Geheimnis geändert werden (kein Abfluss an fremde Adresse;
+  Hue-User entsteht nur beim Koppeln an der neuen IP). `X-Frame-Options: DENY` + `frame-ancestors 'none'` nur für `/`, `/studio`, `/aktion` (Quellen nicht).
+  404-Seite escaped Host/Pfad (`htmlEsc`). Render-Server: `start.sh` warnt im Log bei leerem `OBS_WS_PASSWORT`/`VNC_PASSWORT` (kein Zufallspasswort, damit die
+  bestehende Kopplung Live-Studio ↔ Render-OBS nicht bricht) – **Empfehlung an Michael: beide Passwörter in der Unraid-Vorlage setzen** (OBS-Passwort auch in Live-Studio → Render-Server).
+  Getestet: Gesamttest „ALLES OK“, curl (fremder Host 421, IP/powerserver/.local/[::1] 200, Origin fremd 403, Token weg nach Adresswechsel, PIN-Ablauf).

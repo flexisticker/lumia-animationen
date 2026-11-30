@@ -12,5 +12,7 @@
   <Icon>http://192.168.1.10:8120/live-studio-icon.png</Icon>
   <Config Name="Port" Target="8080" Default="8120" Mode="tcp" Description="Port im Heimnetz" Type="Port" Display="always" Required="true">8120</Config>
   <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/live-studio" Mode="rw" Description="Einstellungen und eigene Videos" Type="Path" Display="always" Required="true">/mnt/user/appdata/live-studio</Config>
+  <Config Name="Erlaubte Namen" Target="ERLAUBTE_HOSTS" Default="" Mode="" Description="Optional: zusätzliche Namen, unter denen Live-Studio geöffnet wird (Komma-Liste, z. B. studio.flexisticker.de). IP-Adressen im Heimnetz, Namen ohne Punkt und .local gehen immer." Type="Variable" Display="advanced" Required="false"></Config>
+  <Config Name="Studio-PIN" Target="STUDIO_PIN" Default="" Mode="" Description="Optional: PIN für Studio, Tablet und Quellen. Gesetzt → jede Adresse einmal mit ?pin=… öffnen (auch die OBS-Browserquellen). Leer = ohne PIN wie bisher." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Docker (für Stream-Pause)" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="rw" Description="Optional: damit Live-Studio während des Streams Ollama &amp; Co. anhalten und danach wieder starten kann (Studio → Server-Dienste). Live-Studio nutzt es nur zum Auflisten, Stoppen und Starten." Type="Path" Display="always" Required="false">/var/run/docker.sock</Config>
 </Container>

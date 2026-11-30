@@ -1290,11 +1290,62 @@ const PAGES = { '/': 'studio/index.html', '/studio': 'studio/index.html', '/akti
   '/quelle/vorne-hoch': 'quelle/vorne.html', '/quelle/hinten-hoch': 'quelle/hinten.html', '/quelle/vorne-quer': 'quelle/vorne.html', '/quelle/hinten-quer': 'quelle/hinten.html' };
 const UPLOAD_EXT = /^\.(mp4|webm|mp3|ogg|wav|png|jpg|jpeg|webp)$/i;
 
+// ---------- Schutz (30.11.2026) ----------
+// Host-Kopf nur aus dem Heimnetz: IP-Adressen (privat/lokal), localhost, Namen ohne Punkt (z. B. „powerserver“), .local/.lan/.home.arpa/.internal
+// und Namen aus ERLAUBTE_HOSTS (Komma-Liste). Verhindert DNS-Rebinding (fremde Webseite, deren Name plötzlich auf 192.168.1.10 zeigt).
+const ERLAUBTE_HOSTS = String(process.env.ERLAUBTE_HOSTS || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+const privateIp = ip => /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)\d{1,3}\.\d{1,3}(\.\d{1,3})?$/.test(ip) && ip.split('.').length === 4
+  || /^(::1|f[cd][0-9a-f]{2}:.*|fe80:.*|::ffff:(127|10|192\.168)\..*)$/i.test(ip);
+function hostErlaubt(hostKopf) {
+  let h = String(hostKopf || '').trim().toLowerCase();
+  if (!h || h.length > 255) return false;
+  if (h.startsWith('[')) { const e = h.indexOf(']'); if (e < 0) return false; h = h.slice(1, e); }
+  else h = h.replace(/:\d{1,5}$/, '');
+  if (h.endsWith('.')) h = h.slice(0, -1);
+  if (ERLAUBTE_HOSTS.includes(h)) return true;
+  if (h === 'localhost' || h.endsWith('.localhost')) return true;
+  if (/^[\d.]+$/.test(h) || h.includes(':')) return privateIp(h);
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(h)) return false;
+  return !h.includes('.') || /\.(local|lan|home\.arpa|internal)$/.test(h);
+}
+// Schreibende API-Anfragen aus dem Browser nur von der eigenen Seite (CSRF). Programme ohne Origin (Lumia, curl) bleiben erlaubt.
+function fremdeHerkunft(req) {
+  const sfs = String(req.headers['sec-fetch-site'] || '');
+  if (sfs && sfs !== 'same-origin' && sfs !== 'none') return true;
+  const o = req.headers.origin;
+  if (!o || o === 'null') return !!o;
+  try { return new URL(o).host.toLowerCase() !== String(req.headers.host || '').toLowerCase(); } catch { return true; }
+}
+// Optional: STUDIO_PIN (Umgebungsvariable). Dann brauchen Seiten und /api ein Cookie, das man einmal mit ?pin=<PIN> bekommt
+// (OBS-Browserquellen und Tablet: Adresse einmal mit ?pin=… öffnen). Medien/Uploads bleiben ohne PIN (Lumia-Overlays laden sie).
+const STUDIO_PIN = String(process.env.STUDIO_PIN || '');
+const PIN_TOKEN = STUDIO_PIN ? crypto.createHash('sha256').update('live-studio-pin:' + STUDIO_PIN).digest('hex') : '';
+const gleich = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const pinCookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)ls_pin=([0-9a-f]{64})/) || [])[1] || '';
+const htmlEsc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
-  const p = decodeURIComponent(url.pathname);
+  if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Live-Studio über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
+  let url, p;
+  try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); } catch { return json(res, 400, { fehler: 'Ungültige Adresse' }); }
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD' && p.startsWith('/api/') && req.headers['x-mm'] !== '1') return json(res, 403, { fehler: 'Kopf X-MM fehlt' });
+    if (req.method !== 'GET' && req.method !== 'HEAD' && p.startsWith('/api/') && fremdeHerkunft(req)) return json(res, 403, { fehler: 'Anfrage von fremder Seite abgelehnt' });
+    // Seiten des Studios/Tablets nicht einrahmen lassen (Clickjacking); OBS-Quellen sind kein iframe und bleiben unberührt
+    if (PAGES[p] && !p.startsWith('/quelle/')) { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'"); }
+    if (PIN_TOKEN && (PAGES[p] || p.startsWith('/api/'))) {
+      const pin = url.searchParams.get('pin');
+      if (pin != null && gleich(pin, STUDIO_PIN)) {
+        url.searchParams.delete('pin');
+        res.writeHead(302, { 'set-cookie': `ls_pin=${PIN_TOKEN}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, location: url.pathname + url.search });
+        return res.end();
+      }
+      if (!gleich(pinCookie(req), PIN_TOKEN)) {
+        if (p.startsWith('/api/')) return json(res, 401, { fehler: 'PIN fehlt' });
+        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:20px system-ui;background:#16121f;color:#fff;padding:40px"><form method="get" action="${htmlEsc(url.pathname)}"><p>PIN für das Live-Studio:</p><input name="pin" type="password" autofocus style="font-size:22px"> <button>OK</button></form></body>`);
+      }
+    }
     if (p === '/api/events') {
       const role = ROLES.includes(url.searchParams.get('rolle')) ? url.searchParams.get('rolle') : 'studio';
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
@@ -1330,8 +1381,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/lumia' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
+      const alt = saved.lumia || {};
       saved.lumia = { host: String(b.host || '').trim().slice(0, 100), port: Number(b.port) || 39231, an: !!b.an };
-      if (typeof b.schluessel === 'string' && b.schluessel.trim()) { secret.lumiaToken = b.schluessel.trim(); writeJson(SECRET_FILE, secret); }
+      const neu = typeof b.schluessel === 'string' && b.schluessel.trim();
+      // Adresse geändert ohne neuen Schlüssel → alten Schlüssel nicht an die neue Adresse schicken
+      if (!neu && secret.lumiaToken && (alt.host !== saved.lumia.host || Number(alt.port) !== saved.lumia.port)) { delete secret.lumiaToken; writeJson(SECRET_FILE, secret); }
+      if (neu) { secret.lumiaToken = b.schluessel.trim(); writeJson(SECRET_FILE, secret); }
       if (b.schluesselLoeschen) { delete secret.lumiaToken; writeJson(SECRET_FILE, secret); }
       saveSettings(); lumiaConnect(); return json(res, 200, { ok: true });
     }
@@ -1347,7 +1402,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/test' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}'); fireAlert(b, 'test'); return json(res, 200, { ok: true }); }
     if (p === '/api/render' && req.method === 'GET') return json(res, 200, { ...saved.render, passwort: !!secret.renderPasswort, basis: 'http://' + (req.headers.host || '') });
     if (p === '/api/render' && req.method === 'POST') {
-      const b = JSON.parse((await body(req)).toString() || '{}'), R = saved.render;
+      const b = JSON.parse((await body(req)).toString() || '{}'), R = saved.render, altZiel = R.host + ':' + R.port;
       if (typeof b.host === 'string') R.host = b.host.trim().replace(/^wss?:\/\//, '').slice(0, 100);
       if (b.port !== undefined) R.port = Number(b.port) || 4455;
       if (typeof b.url === 'string') R.url = /^https?:\/\/[^\s]+$/.test(b.url.trim()) ? b.url.trim().slice(0, 200) : '';
@@ -1359,6 +1414,7 @@ const server = http.createServer(async (req, res) => {
       if (b.kbps !== undefined) R.kbps = Math.max(5000, Math.min(120000, Number(b.kbps) || 40000));
       if (b.codec === 'hevc' || b.codec === 'h264') R.codec = b.codec;
       if (b.latenzMs !== undefined) R.latenzMs = Math.max(120, Math.min(3000, Number(b.latenzMs) || 600));
+      if (!(typeof b.passwort === 'string' && b.passwort) && secret.renderPasswort && altZiel !== R.host + ':' + R.port) { delete secret.renderPasswort; writeJson(SECRET_FILE, secret); }
       if (typeof b.passwort === 'string' && b.passwort) { secret.renderPasswort = b.passwort; writeJson(SECRET_FILE, secret); }
       if (b.passwortLoeschen) { delete secret.renderPasswort; writeJson(SECRET_FILE, secret); }
       saveSettings(); return json(res, 200, { ok: true });
@@ -1478,12 +1534,13 @@ const server = http.createServer(async (req, res) => {
       quellenStand = {}; lageStand = ''; saveSettings(); obsQuellenSync(); obsLageSync(); return json(res, 200, { ok: true, quellen: saved.obs.quellen });
     }
     if (p === '/api/obs' && req.method === 'POST') {
-      const b = JSON.parse((await body(req)).toString() || '{}');
+      const b = JSON.parse((await body(req)).toString() || '{}'), altObs = (saved.obs?.host || '') + ':' + (saved.obs?.port || 4455);
       saved.obs = { host: String(b.host || '').trim().slice(0, 100), port: Number(b.port) || 4455, an: !!b.an,
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
         lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false };
       quellenStand = {};
+      if (!(typeof b.passwort === 'string' && b.passwort) && secret.obsPasswort && altObs !== saved.obs.host + ':' + saved.obs.port) { delete secret.obsPasswort; writeJson(SECRET_FILE, secret); }
       if (typeof b.passwort === 'string' && b.passwort) { secret.obsPasswort = b.passwort; writeJson(SECRET_FILE, secret); }
       if (b.passwortLoeschen) { delete secret.obsPasswort; writeJson(SECRET_FILE, secret); }
       saveSettings(); obsConnect(); return json(res, 200, { ok: true });
@@ -1625,9 +1682,9 @@ const server = http.createServer(async (req, res) => {
       if (n !== p && PAGES[n]) { res.writeHead(302, { location: n + (url.search || '') }); return res.end(); } }
     if (/^\/quelle\//i.test(p)) {
       // Unbekannte Quellen-Adresse: sichtbare Hilfe statt leerer Seite (erscheint direkt in OBS)
-      const liste = Object.keys(PAGES).filter(k => k.startsWith('/quelle/')).map(k => `<li><code>http://${req.headers.host}${k}</code></li>`).join('');
+      const liste = Object.keys(PAGES).filter(k => k.startsWith('/quelle/')).map(k => `<li><code>http://${htmlEsc(req.headers.host)}${k}</code></li>`).join('');
       res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
-      return res.end(`<!doctype html><meta charset="utf-8"><body style="font:28px system-ui;color:#fff;background:#3a1020;padding:40px"><h1>Adresse unbekannt: ${p.replace(/[<>&"]/g, '')}</h1><p>Richtige Adressen für die Browserquelle:</p><ul>${liste}</ul></body>`);
+      return res.end(`<!doctype html><meta charset="utf-8"><body style="font:28px system-ui;color:#fff;background:#3a1020;padding:40px"><h1>Adresse unbekannt: ${htmlEsc(p)}</h1><p>Richtige Adressen für die Browserquelle:</p><ul>${liste}</ul></body>`);
     }
     if (p.startsWith('/uploads/')) { const f = safeJoin(UPLOADS, p.slice(9)); return f ? sendFile(req, res, f) : json(res, 400, {}); }
     const pub = safeJoin(PUBLIC, p.slice(1));

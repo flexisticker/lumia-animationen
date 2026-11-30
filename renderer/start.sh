@@ -3,6 +3,9 @@
 set -u
 PW="${OBS_WS_PASSWORT:-}"
 VNCPW="${VNC_PASSWORT:-}"
+# Ohne Passwörter kann jeder im Netz OBS (4455) und den Desktop (6080) fernsteuern – nur warnen, damit bestehende Einrichtungen weiterlaufen
+[ -z "$PW" ] && echo "WARNUNG: OBS_WS_PASSWORT ist leer – OBS-WebSocket (Port 4455) ohne Passwort. Bitte setzen (und in Live-Studio → Render-Server dasselbe eintragen)."
+[ -z "$VNCPW" ] && echo "WARNUNG: VNC_PASSWORT ist leer – Web-Oberfläche (Port 6080) ohne Passwort. Bitte in der Unraid-Vorlage setzen."
 AUFL="${AUFLOESUNG:-1920x1080}"
 mkdir -p /config/obs-studio/plugin_config/obs-websocket
 ln -sfn /config/obs-studio /home/obs/.config/obs-studio
