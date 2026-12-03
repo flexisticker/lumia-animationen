@@ -9,6 +9,10 @@ nur mit Auth + Limit, Fremdtext in KI-Prompts als Daten behandeln (KI-Ausgabe ni
 verknüpfen, keine verwaisten DNS-Ziele, SSRF (Nutzer-URLs nicht auf LAN/localhost), Path Traversal/ZIP-Slip, Links nie aus Host-Header,
 keine Stacktraces/Interna an den Client, Clickjacking-Schutz (frame-ancestors), keine offenen Redirects, gleiche Fehlermeldung egal ob
 Benutzer existiert. Dazu: keine Shell mit Nutzertext, CSRF-Schutz, keine Secrets im Repo.
+**Punkt 21 (03.12.2026):** Keine Geheimnisse im Browser-Code oder in API-Antworten – auch nicht über Build-Variablen
+(`NEXT_PUBLIC_*`, `VITE_*`, `REACT_APP_*` werden beim Build fest ins JavaScript geschrieben, egal ob der Wert in Vercel/Unraid/.env steht).
+Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„gespeichert“. Prüfung als fester CI-Schritt: `tools/geheim-check.sh`
+(Schlüssel-Muster im Repo, Umgebungsvariablen im Browser-Code, bei Build-Projekten Bauen mit Lockvögeln + Suche im fertigen Bundle).
 
 - Kunde: Michael (Flexisticker), TikTok-Kanal **MichaModus**, streamt hochkant 9:16, steht freigestellt im Bild. Deutsch, Du-Form.
 - Lumia Stream läuft auf seinem Stream-PC, empfängt TikTok-Ereignisse (Geschenke bestätigt). Offizieller Lumia-MCP existiert

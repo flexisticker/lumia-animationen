@@ -11,6 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Geheimnis-Prüfung – nichts Geheimes im Browser-Code (Checkliste Punkt 21)
+        env:
+          CLIENT_DIRS: "app/public app/web lumia overlay"
+        run: bash tools/geheim-check.sh
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -29,6 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Geheimnis-Prüfung – nichts Geheimes im Browser-Code (Checkliste Punkt 21)
+        env:
+          CLIENT_DIRS: "app/public app/web lumia overlay"
+        run: bash tools/geheim-check.sh
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
