@@ -91,7 +91,8 @@ const MUSIK = [
 // Playlist je Genre: <genre>.mp3 + <genre>-2.mp3, -3.mp3 … (alles, was im Medienordner liegt)
 for (const x of MUSIK) {
   x.dateien = x.datei ? [x.datei] : [];
-  if (!x.datei) continue;
+  // Party (Standard): Titel aus den Einstellungen + weitere Party-Titel /musik/party-2.mp3 … als Playlist
+  if (!x.datei) { x.zusatz = []; for (let i = 2; i <= 30; i++) { const f = `/musik/party-${i}.mp3`; if (fs.existsSync(path.join(MEDIA, f))) x.zusatz.push(f); } continue; }
   const base = x.datei.replace(/\.mp3$/, '');
   for (let i = 2; i <= 30; i++) { const f = `${base}-${i}.mp3`; if (fs.existsSync(path.join(MEDIA, f))) x.dateien.push(f); }
 }
@@ -386,10 +387,10 @@ const spielInfo = () => { const sp = saved.spiele.find(x => x.id === saved.spiel
 const musikInfo = () => {
   const t = saved.musik.titel, x = MUSIK.find(m => m.id === t);
   const vol = saved.musik.lautstaerke ?? settingsFor('hinten').musikLautstaerke ?? 35;
-  const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik].filter(Boolean));
+  const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik, ...((x || MUSIK[0]).zusatz || [])].filter(Boolean));
   return { titel: t === 'aus' ? 'aus' : (x ? x.id : 'standard'), datei: dateien[0] || '', dateien, reihenfolge: saved.musik.reihenfolge || 'zufall', weiter: saved.musik.weiter || 0,
     lautstaerke: Number(vol), atmoAn: saved.atmo.an ?? (settingsFor('hinten').atmoAn !== false),
-    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien }) => ({ id, name, anzahl: (dateien || []).length || 1 })) };
+    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
 };
 function setMusik(m, quelle) {
   if (m.titel === 'an') m.titel = saved.musik.titel === 'aus' ? (saved.musik.vorher || 'standard') : saved.musik.titel; // Schnellknopf: letzten Titel wieder starten
