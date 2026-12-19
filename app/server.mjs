@@ -215,7 +215,7 @@ const profilListe = () => Object.entries(PRESETS).map(([id, p]) => ({ id, name: 
 const saveSettings = () => writeJson(SETTINGS_FILE, saved);
 if (saved.kanalUebernahmeListe && !saved.kanalUebernahmeGespeichert) { saved.kanalUebernahmeGespeichert = true; saveSettings(); }
 const quellenListe = () => [...clients].filter(c => c.role === 'vorne' || c.role === 'hinten').map(c => ({ rolle: c.role, format: c.format, pfad: c.pfad, groesse: c.groesse }));
-function broadcastAll() { for (const k of BEREICHE) broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k]); fensterMelden(); }
+function broadcastAll() { for (const k of BEREICHE) broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k]); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); }
 
 // ---------- Live-Verteilung (SSE) ----------
 const clients = new Set();
@@ -339,12 +339,61 @@ function geschenkListe() {
   return [...m.values()].sort((a, b) => (a.muenzen || 0) - (b.muenzen || 0) || a.name.localeCompare(b.name));
 }
 
+// ---------- Tagesziel-Balken: zählt Likes/Follower/Münzen/Geschenke/Teilungen im laufenden Stream ----------
+const ZIEL_ARTEN = { likes: 'Likes', follower: 'Follower', muenzen: 'Münzen', geschenke: 'Geschenke', teilen: 'Teilungen' };
+saved.ziel ||= { werte: {}, stufen: {}, letzt: 0, aus: null };
+saved.ziel.werte ||= {}; saved.ziel.stufen ||= {};
+let zielSpeichern = null;
+const zielMerken = () => { clearTimeout(zielSpeichern); zielSpeichern = setTimeout(saveSettings, 3000); };
+function zielCfg() {
+  const v = settingsFor('vorne');
+  return { an: saved.ziel.aus === null || saved.ziel.aus === undefined ? v.zielAn !== false : !saved.ziel.aus, art: ZIEL_ARTEN[v.zielArt] ? v.zielArt : 'likes',
+    schritt: Math.max(1, Math.round(Number(v.zielWert) || 10000)), weiter: v.zielWeiter !== 'aus' };
+}
+// Neuer Stream (länger als die Monitor-Pause nichts los) → Zähler von vorn
+function zielNeuerStream() { if (saved.ziel.letzt && Date.now() - saved.ziel.letzt > streamPause()) { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = 0; } }
+function zielInfo(feier) {
+  zielNeuerStream();
+  const c = zielCfg(), wert = Math.max(0, Math.round(saved.ziel.werte[c.art] || 0)), stufe = saved.ziel.stufen[c.art] || 0;
+  const ziel = c.weiter ? c.schritt * (stufe + 1) : c.schritt;
+  return { an: c.an, art: c.art, einheit: ZIEL_ARTEN[c.art], wert, ziel, vorher: c.weiter ? c.schritt * stufe : 0, stufe, geschafft: !c.weiter && stufe > 0, ...(feier ? { feier } : {}) };
+}
+function zielAddieren(add) {
+  zielNeuerStream();
+  let geaendert = false;
+  for (const [k, v] of Object.entries(add)) { if (!(v > 0) || !ZIEL_ARTEN[k]) continue; saved.ziel.werte[k] = (saved.ziel.werte[k] || 0) + v; geaendert = true; }
+  return zielPruefen(geaendert);
+}
+function zielPruefen(geaendert) {
+  const c = zielCfg(); let feier = null;
+  const wert = saved.ziel.werte[c.art] || 0; let stufe = saved.ziel.stufen[c.art] || 0;
+  if (c.weiter) { while (wert >= c.schritt * (stufe + 1) && stufe < 1000) { stufe++; feier = c.schritt * stufe; } }
+  else if (!stufe && wert >= c.schritt) { stufe = 1; feier = c.schritt; }
+  if (stufe !== (saved.ziel.stufen[c.art] || 0)) { saved.ziel.stufen[c.art] = stufe; geaendert = true; }
+  if (!geaendert) return;
+  saved.ziel.letzt = Date.now(); zielMerken();
+  broadcast('ziel', zielInfo(feier), ['vorne', 'aktion', 'studio']);
+  if (feier) remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft: ' + feier.toLocaleString('de-DE') + ' ' + ZIEL_ARTEN[c.art] });
+}
+function zielZaehlen(a, source) {
+  if (source === 'test') return;   // Test-Knöpfe zählen nicht (Test im Studio: „+10 % (Test)“)
+  const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = a.alert, yt = ytArt(al);
+  if (al === 'tiktok-like') return zielAddieren({ likes: n(s.amount || d.value) || 1 });
+  if (al === 'tiktok-totalLikes') {   // Gesamtzahl des Lives: nur übernehmen, wenn größer als unser Zähler
+    const t = n(s.totalLikeCount || s.amount || d.value); if (t > (saved.ziel.werte.likes || 0)) { saved.ziel.werte.likes = t; zielPruefen(true); } return;
+  }
+  if (al === 'tiktok-follower' || al === 'twitch-follower' || yt === 'abo') return zielAddieren({ follower: 1 });
+  if (al === 'tiktok-share') return zielAddieren({ teilen: 1 });
+  if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; return zielAddieren({ geschenke: m, muenzen: (n(s.coins) || n(s.value) || 1) * m }); }
+}
+
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
   broadcast('alert', alert, ['vorne']);
   monitorEintrag(alert, source);
   forwardStreamPrint(alert, source);
   geschenkGesehen(alert, source);
+  zielZaehlen(alert, source);
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
   remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
@@ -432,7 +481,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: !!settingsFor('vorne').spUrl, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: !!settingsFor('vorne').spUrl, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -1361,7 +1410,7 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, stand: STAND })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), stand: STAND })}\n\n`);
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
@@ -1493,6 +1542,12 @@ const server = http.createServer(async (req, res) => {
         saved.zwang[a.id] = an; a.an = an; saveSettings(); fensterMelden();
         a.label = (a.id === 'chat' ? 'Chat ' : 'Bondrucker ') + (an ? 'an' : 'aus');
         if (a.id === 'streamprint' && !settingsFor('vorne').spUrl) a.label = 'Bondrucker: keine StreamPrint-Adresse eingestellt';
+      }
+      // Tagesziel-Balken ein/aus (gilt für alle Quellen)
+      if (a.id === 'ziel') {
+        const an = a.an === undefined || a.an === null ? !zielCfg().an : !!a.an;
+        saved.ziel.aus = !an; a.an = an; saveSettings(); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']);
+        a.label = 'Tagesziel ' + (an ? 'an' : 'aus');
       }
       // Ruhe beim Zocken: Hintergrund als Standbild + keine Dauer-Animationen (Logo, Banner, Rahmen), solange das Spielfenster offen ist
       if (a.id === 'ruhe') {
@@ -1634,6 +1689,14 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.mp3$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
+    if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
+    if (p === '/api/ziel' && req.method === 'POST') {
+      const b = JSON.parse((await body(req)).toString() || '{}');
+      if (b.aktion === 'reset') { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = Date.now(); saveSettings(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); remember({ art: 'aktion', quelle: 'knopf', text: 'Tagesziel zurückgesetzt' }); }
+      else if (b.aktion === 'plus') { const c = zielCfg(); zielAddieren({ [c.art]: Math.max(1, Math.round(c.schritt / 10)) }); }
+      else return json(res, 400, { fehler: 'aktion fehlt' });
+      return json(res, 200, zielInfo());
+    }
     if (p === '/api/musik' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       setMusik({ titel: b.titel, lautstaerke: b.lautstaerke, reihenfolge: b.reihenfolge, weiter: b.weiter, atmoAn: typeof b.atmoAn === 'boolean' ? b.atmoAn : undefined, atmoLautstaerke: b.atmoLautstaerke }, 'knopf');

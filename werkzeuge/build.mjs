@@ -36,7 +36,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -179,6 +179,27 @@ add('twBitsGross', { type: 'number', label: 'Bits: Stufe groß ab', value: 1000,
 add('twBitsEpisch', { type: 'number', label: 'Bits: Stufe episch ab', value: 5000, ...vis('twitch') });
 // YouTube (über Lumia): Abo, Mitgliedschaft, verschenkte Mitgliedschaften, Super Chat / Super Sticker
 const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map(a => [a.id, a.label]));
+// Tagesziel-Balken (Zähler im Server, zählt nur echte Ereignisse – Test-Knöpfe nicht)
+{
+  const zAnim = Object.fromEntries(items.map(a => [a.id, a.label]));
+  add('zielAn', { type: 'checkbox', label: 'Tagesziel-Balken zeigen (auch per Tablet-Kachel „🎯 Tagesziel“)', value: true, ...vis('ziel') });
+  add('zielArt', { type: 'dropdown', label: 'Was wird gezählt?', value: 'likes', options: { likes: 'Likes (TikTok)', follower: 'Follower (TikTok + Twitch + YouTube-Abos)', muenzen: 'Münzen (TikTok-Geschenke)', geschenke: 'Anzahl Geschenke (TikTok)', teilen: 'Teilungen (TikTok)' }, ...vis('ziel') });
+  add('zielWert', { type: 'number', label: 'Ziel (Anzahl)', value: 10000, ...vis('ziel') });
+  add('zielWeiter', { type: 'dropdown', label: 'Nach dem Erreichen', value: 'weiter', options: { weiter: 'nächstes Ziel: noch einmal so viel (10.000 → 20.000 → 30.000 …)', aus: 'Balken bleibt voll („geschafft“)' }, ...vis('ziel') });
+  add('zielTitel', { type: 'input', label: 'Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Follower …, {STUFE} = Ziel-Nummer)', value: '🎯 Tagesziel: {ZIEL} {EINHEIT}', ...vis('ziel') });
+  add('zielAnim', { type: 'dropdown', label: 'Animation beim Erreichen', value: 'likeziel', options: zAnim, ...vis('ziel') });
+  add('zielText', { type: 'input', label: 'Text beim Erreichen ({ZIEL}, {EINHEIT})', value: '{ZIEL} {EINHEIT} – danke euch! 🎉', ...vis('ziel') });
+  add('zielFarbe1', { type: 'colorpicker', label: 'Farbe 1 (Füllung)', value: '#ff3d7f', ...vis('ziel') });
+  add('zielFarbe2', { type: 'colorpicker', label: 'Farbe 2 (Füllung)', value: '#ffd54f', ...vis('ziel') });
+  const P = (min, max) => ({ type: 'slider', options: { min, max, step: 0.5, suffix: ' %' }, ...vis('ziel') });
+  const G = { type: 'slider', options: { min: 40, max: 200, step: 5, suffix: ' %' }, ...vis('ziel') };
+  for (const [q, tx, x, y, b] of [['', 'Hochkant', 50, 14, 72], ['Q', 'Quer', 50, 7, 36]]) {
+    add('ziel' + q + 'X', { ...P(5, 95), label: `${tx} · Balken: Mitte von links`, value: x });
+    add('ziel' + q + 'Y', { ...P(2, 98), label: `${tx} · Balken: Mitte von oben`, value: y });
+    add('ziel' + q + 'Breite', { ...P(15, 100), label: `${tx} · Balken: Breite`, value: b });
+    add('ziel' + q + 'Groesse', { ...G, label: `${tx} · Balken: Größe (Schrift/Höhe)`, value: 100 });
+  }
+}
 add('ytAn', { type: 'checkbox', label: 'YouTube-Ereignisse zeigen', value: true, ...vis('youtube') });
 add('ytAnimAbo', { type: 'dropdown', label: 'Animation: neues Abo', value: 'yt-abo', options: ytAnimOpt, ...vis('youtube') });
 add('ytTextAbo', { type: 'input', label: 'Text: neues Abo', value: 'hat abonniert!', ...vis('youtube') });

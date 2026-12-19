@@ -466,6 +466,7 @@ function handleAlert(data) {
 // optional JSON {"id":"airhorn","name":"Sandra","text":"gewinnt!"}
 function handleContent(raw) {
   let c = raw; try { c = JSON.parse(raw); } catch (e) { c = { id: String(raw).trim() }; }
+  if (String(raw).startsWith('ziel:')) { try { zielZeigen(JSON.parse(String(raw).slice(5))); } catch (e) {} return; }
   if (String(raw).startsWith('modus:')) { curMode = String(raw).slice(6); spUpdate(); chatUpdate(); return; }
   if (String(raw).startsWith('spiel:')) { try { const alt = curSpiel; curSpiel = JSON.parse(String(raw).slice(6));
     // Jingle beim Wechsel auf ein Spiel/Thema (z. B. Glöckchen beim Weihnachts-Stream) – nicht beim Laden der Quelle
@@ -665,3 +666,30 @@ showScene = function (id) {
   _showScene(id);
 };
 window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
+
+// ---------- Tagesziel-Balken (Zähler im Server, hier nur Anzeige + Feier) ----------
+const zielBox = document.getElementById('ziel');
+{
+  const lg = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d);
+  const st = zielBox.style;
+  st.setProperty('--zielX', lg('zielX', 'zielQX', 50) + '%'); st.setProperty('--zielY', lg('zielY', 'zielQY', FORMAT === 'quer' ? 7 : 14) + '%');
+  st.setProperty('--zielB', lg('zielBreite', 'zielQBreite', FORMAT === 'quer' ? 36 : 72) + '%'); st.setProperty('--zielS', lg('zielGroesse', 'zielQGroesse', 100) / 100);
+  st.setProperty('--z1', D.zielFarbe1 || '#ff3d7f'); st.setProperty('--z2', D.zielFarbe2 || '#ffd54f');
+}
+const zielZahl = n => Math.round(Number(n) || 0).toLocaleString('de-DE');
+const zielFuellen = (t, z, ziel) => String(t || '').replace(/\{ZIEL\}/g, zielZahl(ziel ?? z.ziel)).replace(/\{EINHEIT\}/g, z.einheit || '').replace(/\{STUFE\}/g, String((z.stufe || 0) + 1));
+function zielZeigen(z) {
+  if (!z || typeof z !== 'object') return;
+  zielBox.classList.toggle('show', !!z.an);
+  const spanne = Math.max(1, (z.ziel || 1) - (z.vorher || 0));
+  const anteil = z.geschafft ? 1 : Math.max(0, Math.min(1, ((z.wert || 0) - (z.vorher || 0)) / spanne));
+  zielBox.querySelector('.ziel-fuell').style.width = (anteil * 100).toFixed(2) + '%';
+  zielBox.querySelector('.ziel-titel').textContent = zielFuellen(D.zielTitel ?? '🎯 Tagesziel: {ZIEL} {EINHEIT}', z);
+  zielBox.querySelector('.ziel-zahl').textContent = z.geschafft ? '✓ ' + zielZahl(z.wert) : zielZahl(z.wert) + ' / ' + zielZahl(z.ziel);
+  if (z.feier && z.an) {
+    zielBox.classList.remove('feier'); void zielBox.offsetWidth; zielBox.classList.add('feier');
+    setTimeout(() => zielBox.classList.remove('feier'), 2600);
+    const anim = entryById(D.zielAnim || 'likeziel');
+    if (anim) enqueue({ anim, user: '🎯 Ziel geschafft!', text: zielFuellen(D.zielText ?? '{ZIEL} {EINHEIT} – danke euch! 🎉', z, z.feier), amount: 1 });
+  }
+}

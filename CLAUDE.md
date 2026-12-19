@@ -391,3 +391,8 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
 - 19.12.2026: **27 neue Musiktitel** (Wunsch Michael, Stable Audio 2.5, 150 s, guidance 7, ca. 5,40 $): weihnachten-11…15 (Lo-Fi-Spieluhr, Big-Band-Swing, Wintermärchen-Orchester, Xmas-Synthpop, Akustik-Folk; jetzt 15 Titel),
   je 2 für hype (3–4), funk (5–6), chill (5–6), lofi (7–8), fantasy (5–6), space (5–6), synthwave (5–6), chiptune (5–6), mittelalter (5–6), mystisch (5–6) und **Party (Standard)** `party-2/-3.mp3`.
   Nachbearbeitung: Stille vorn/hinten weg, Einblenden 1,5 s, Ausblenden 4 s, loudnorm I −16 TP −1,5, MP3 160k. **Party-Playlist:** Standard = Titel aus den Einstellungen (`musik`) + `/musik/party-<n>.mp3` (`MUSIK[0].zusatz`), Anzahl im Tablet stimmt.
+- 19.12.2026: **Tagesziel-Balken** (vordere Quelle, `#ziel`): Server zählt im laufenden Stream (`saved.ziel {werte, stufen, letzt, aus}`, neuer Stream nach `streamPause()` → 0)
+  Likes (tiktok-like, totalLikes als Maximum), Follower (TikTok/Twitch/YouTube-Abo), Münzen und Geschenke (tiktok-gift), Teilungen; Test-Ereignisse zählen nicht. Einstellungen vorne Bereich „Tagesziel-Balken“
+  (`zielAn`, `zielArt`, `zielWert` = Schritt, `zielWeiter` = danach nächste Stufe, `zielTitel` mit {ZIEL} {EINHEIT} {STUFE}, `zielAnim` (Feier, Standard likeziel), `zielText`, Farben, Lage hoch/quer `zielX/Y/Breite/Groesse` + `zielQ…`).
+  SSE `ziel` an vorne/aktion/studio, Start im `hallo`. Erreichen → Feier-Animation über `enqueue` + Protokolleintrag. Kachel „🎯 Tagesziel“ (Tablet + Studio, `/api/aktion {id:'ziel'}` → `saved.ziel.aus`),
+  Studio-Übersicht: Stand + „+10 % (Test)“ / „Zurücksetzen“ (`POST /api/ziel {aktion}`). Geprüft (Headless hoch + quer, Feier, Kachel, Neuladen), Gesamttest ALLES OK.
