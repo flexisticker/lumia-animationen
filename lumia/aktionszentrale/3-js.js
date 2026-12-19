@@ -178,7 +178,17 @@ if (window.MM_MUSIK) {
   show(window.MM_MUSIK);
   let tm = null;
   vol.oninput = () => { wert.textContent = vol.value + ' %'; clearTimeout(tm); tm = setTimeout(() => send({ lautstaerke: Number(vol.value) }), 120); };
-  if (window.Overlay) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (c.startsWith('musik:')) try { show(JSON.parse(c.slice(6))); } catch (e) {} });
+  // Hintergrund-Geräusche (Atmo: Kaminfeuer, Wind …): an/aus + eigene Lautstärke
+  const aBox = document.getElementById('atmoRegler'), aB = document.getElementById('atmoSchalter'), aVol = document.getElementById('atmoVol'), aWert = document.getElementById('atmoVolWert');
+  aBox.style.display = '';
+  const atmoShow = m => { if (typeof m.atmoAn !== 'boolean') return; aB.dataset.an = m.atmoAn ? '1' : '';
+    aB.textContent = m.atmoAn ? '🔇 Geräusche aus' : '🌲 Geräusche an'; aB.classList.toggle('aus', !m.atmoAn);
+    if (document.activeElement !== aVol) { aVol.value = m.atmoLautstaerke; aWert.textContent = m.atmoLautstaerke + ' %'; } };
+  aB.onclick = () => { const an = !aB.dataset.an; atmoShow({ atmoAn: an, atmoLautstaerke: Number(aVol.value) }); send({ atmoAn: an }, an ? 'Hintergrund-Geräusche an' : 'Hintergrund-Geräusche blenden aus'); };
+  let atm = null;
+  aVol.oninput = () => { aWert.textContent = aVol.value + ' %'; clearTimeout(atm); atm = setTimeout(() => send({ atmoLautstaerke: Number(aVol.value) }), 120); };
+  atmoShow(window.MM_MUSIK);
+  if (window.Overlay) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (c.startsWith('musik:')) try { const m = JSON.parse(c.slice(6)); show(m); atmoShow(m); } catch (e) {} });
 }
 
 // Kameras & Fenster: große Kacheln oben rechts, zeigen an, was gerade zu sehen ist

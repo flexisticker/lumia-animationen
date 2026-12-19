@@ -96,6 +96,8 @@ for (const x of MUSIK) {
   for (let i = 2; i <= 30; i++) { const f = `${base}-${i}.mp3`; if (fs.existsSync(path.join(MEDIA, f))) x.dateien.push(f); }
 }
 saved.musik ||= { titel: 'standard', lautstaerke: null, vonSpiel: false };
+// Hintergrund-Geräusche (Atmo) per Tablet: an/aus + Lautstärke (null = Wert aus den Hintergrund-Einstellungen)
+saved.atmo ||= { an: null, lautstaerke: null };
 // Vorgabe-Spiele (22.11.2026): werden einmalig ergänzt, gelöschte kommen nicht wieder
 const SPIEL_VORGABEN = [
   ['wow-forever', 'WoW Forever', 'wow-forever', 'fantasy'], ['star-citizen', 'Star Citizen', 'star-citizen', 'space'], ['skerrion', 'Skerrion', 'skerrion', 'mystisch'],
@@ -386,7 +388,8 @@ const musikInfo = () => {
   const vol = saved.musik.lautstaerke ?? settingsFor('hinten').musikLautstaerke ?? 35;
   const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik].filter(Boolean));
   return { titel: t === 'aus' ? 'aus' : (x ? x.id : 'standard'), datei: dateien[0] || '', dateien, reihenfolge: saved.musik.reihenfolge || 'zufall', weiter: saved.musik.weiter || 0,
-    lautstaerke: Number(vol), liste: MUSIK.map(({ id, name, dateien }) => ({ id, name, anzahl: (dateien || []).length || 1 })) };
+    lautstaerke: Number(vol), atmoAn: saved.atmo.an ?? (settingsFor('hinten').atmoAn !== false),
+    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien }) => ({ id, name, anzahl: (dateien || []).length || 1 })) };
 };
 function setMusik(m, quelle) {
   if (m.titel === 'an') m.titel = saved.musik.titel === 'aus' ? (saved.musik.vorher || 'standard') : saved.musik.titel; // Schnellknopf: letzten Titel wieder starten
@@ -396,7 +399,10 @@ function setMusik(m, quelle) {
   if (m.reihenfolge === 'zufall' || m.reihenfolge === 'nacheinander') saved.musik.reihenfolge = m.reihenfolge;
   if (m.weiter) saved.musik.weiter = Date.now();
   if (m.lautstaerke !== undefined) saved.musik.lautstaerke = Math.max(0, Math.min(100, Math.round(Number(m.lautstaerke) || 0)));
+  if (typeof m.atmoAn === 'boolean') saved.atmo.an = m.atmoAn;
+  if (m.atmoLautstaerke !== undefined && m.atmoLautstaerke !== null) saved.atmo.lautstaerke = Math.max(0, Math.min(100, Math.round(Number(m.atmoLautstaerke) || 0)));
   saveSettings(); broadcast('musik', musikInfo());
+  if (typeof m.atmoAn === 'boolean' && quelle) remember({ art: 'modus', quelle, text: 'Hintergrund-Geräusche ' + (m.atmoAn ? 'an' : 'aus') });
   if (m.titel !== undefined && quelle) remember({ art: 'modus', quelle, text: 'Musik: ' + (saved.musik.titel === 'aus' ? 'aus' : (MUSIK.find(x => x.id === saved.musik.titel) || {}).name) });
 }
 // Fenster (1 = Spiel, 2 = Drucker-Kamera) per Knopf erzwingen: true/false, null = wie im Studio eingestellt („Fenster zeigen“)
@@ -1629,7 +1635,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.mp3$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
     if (p === '/api/musik' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
-      setMusik({ titel: b.titel, lautstaerke: b.lautstaerke, reihenfolge: b.reihenfolge, weiter: b.weiter }, 'knopf');
+      setMusik({ titel: b.titel, lautstaerke: b.lautstaerke, reihenfolge: b.reihenfolge, weiter: b.weiter, atmoAn: typeof b.atmoAn === 'boolean' ? b.atmoAn : undefined, atmoLautstaerke: b.atmoLautstaerke }, 'knopf');
       return json(res, 200, { ok: true, musik: musikInfo() });
     }
     if (p === '/api/spiele' && req.method === 'POST') {

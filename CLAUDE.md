@@ -381,3 +381,6 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   404-Seite escaped Host/Pfad (`htmlEsc`). Render-Server: `start.sh` warnt im Log bei leerem `OBS_WS_PASSWORT`/`VNC_PASSWORT` (kein Zufallspasswort, damit die
   bestehende Kopplung Live-Studio ↔ Render-OBS nicht bricht) – **Empfehlung an Michael: beide Passwörter in der Unraid-Vorlage setzen** (OBS-Passwort auch in Live-Studio → Render-Server).
   Getestet: Gesamttest „ALLES OK“, curl (fremder Host 421, IP/powerserver/.local/[::1] 200, Origin fremd 403, Token weg nach Adresswechsel, PIN-Ablauf).
+- 19.12.2026: **Hintergrund-Geräusche (Atmo) am Tablet** (Wunsch Michael): Zeile unter dem Musik-Regler „🔇 Geräusche aus / 🌲 Geräusche an“ + eigener Lautstärkeregler. Server `saved.atmo {an, lautstaerke}` (null = Wert aus Hintergrund-Einstellungen `atmoAn`/`atmoLautstaerke`),
+  läuft über die Musik-Nachricht (`musikInfo().atmoAn/atmoLautstaerke`, `/api/musik {atmoAn, atmoLautstaerke}`), Hintergrund-Overlay `atmoX` (Start aus `MM_MUSIK`, bleibt nach Neuladen), blendet weich aus/ein.
+  Fix: nach schnellem Hintergrundwechsel liefen zwei Atmo-Spuren gleichzeitig (Einblenden nach `play()` nur, wenn die Spur noch aktuell ist). Geprüft (Headless): an/aus, Lautstärke, Neuladen, Gesamttest ALLES OK.

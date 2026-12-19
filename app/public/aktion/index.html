@@ -78,6 +78,7 @@ header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-t
   <h2 id="musikTitel" style="display:none">Musik</h2>
   <section id="musikExtra" class="vol-row" style="display:none"><button id="musikWeiter" class="quick">⏭ Nächstes Stück</button><button id="musikReihe" class="quick aus">🔀 Zufall</button><span id="musikInfo" class="hint"></span></section>
   <section id="musikRegler" class="vol-row" style="display:none"><span class="vol-ico">🔈</span><input id="musikVol" type="range" min="0" max="100" step="1"><b id="musikVolWert">35 %</b></section>
+  <section id="atmoRegler" class="vol-row" style="display:none"><button id="atmoSchalter" class="quick">🌲 Geräusche an</button><span class="vol-ico">🍃</span><input id="atmoVol" type="range" min="0" max="100" step="5"><b id="atmoVolWert">30 %</b></section>
   <div class="grid" id="musik" style="display:none"></div>
   <h2>Ansagen</h2>
   <div class="grid scenes" id="scenes"></div>
@@ -327,7 +328,17 @@ if (window.MM_MUSIK) {
   show(window.MM_MUSIK);
   let tm = null;
   vol.oninput = () => { wert.textContent = vol.value + ' %'; clearTimeout(tm); tm = setTimeout(() => send({ lautstaerke: Number(vol.value) }), 120); };
-  if (window.Overlay) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (c.startsWith('musik:')) try { show(JSON.parse(c.slice(6))); } catch (e) {} });
+  // Hintergrund-Geräusche (Atmo: Kaminfeuer, Wind …): an/aus + eigene Lautstärke
+  const aBox = document.getElementById('atmoRegler'), aB = document.getElementById('atmoSchalter'), aVol = document.getElementById('atmoVol'), aWert = document.getElementById('atmoVolWert');
+  aBox.style.display = '';
+  const atmoShow = m => { if (typeof m.atmoAn !== 'boolean') return; aB.dataset.an = m.atmoAn ? '1' : '';
+    aB.textContent = m.atmoAn ? '🔇 Geräusche aus' : '🌲 Geräusche an'; aB.classList.toggle('aus', !m.atmoAn);
+    if (document.activeElement !== aVol) { aVol.value = m.atmoLautstaerke; aWert.textContent = m.atmoLautstaerke + ' %'; } };
+  aB.onclick = () => { const an = !aB.dataset.an; atmoShow({ atmoAn: an, atmoLautstaerke: Number(aVol.value) }); send({ atmoAn: an }, an ? 'Hintergrund-Geräusche an' : 'Hintergrund-Geräusche blenden aus'); };
+  let atm = null;
+  aVol.oninput = () => { aWert.textContent = aVol.value + ' %'; clearTimeout(atm); atm = setTimeout(() => send({ atmoLautstaerke: Number(aVol.value) }), 120); };
+  atmoShow(window.MM_MUSIK);
+  if (window.Overlay) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (c.startsWith('musik:')) try { const m = JSON.parse(c.slice(6)); show(m); atmoShow(m); } catch (e) {} });
 }
 
 // Kameras & Fenster: große Kacheln oben rechts, zeigen an, was gerade zu sehen ist

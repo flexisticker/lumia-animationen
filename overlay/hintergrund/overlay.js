@@ -33,8 +33,10 @@ function spiele(src, ms) {
   if (m.getAttribute('src') && !m.paused) fadeTo(0, ms, wechsel); else wechsel();
 }
 m.addEventListener('ended', () => { if (pl.liste.length > 1) { pl.i = naechster(); spiele(pl.liste[pl.i], 10); } });
+var atmoX = window.MM_MUSIK && typeof window.MM_MUSIK.atmoAn === 'boolean' ? { an: window.MM_MUSIK.atmoAn, vol: num(window.MM_MUSIK.atmoLautstaerke, 30) } : null;   // Atmo-Stand vom Tablet, kommt mit der Musik-Nachricht
 function setMusik(x) {
   if (!x) return;
+  if (typeof x.atmoAn === 'boolean') { const vorher = atmoX; atmoX = { an: x.atmoAn, vol: num(x.atmoLautstaerke, 30) }; if (typeof atmoAnpassen === 'function') try { atmoAnpassen(vorher); } catch (e) {} }
   musikZiel = Math.max(0, Math.min(1, num(x.lautstaerke, 35) / 100));
   const aus = (x.titel === 'standard' && D.musikAn === false) || !(x.dateien || [x.datei]).filter(Boolean).length;
   const liste = aus ? [] : (x.dateien && x.dateien.length ? x.dateien : [x.datei]);
@@ -196,7 +198,13 @@ function setMode(v) {
 // Reihenfolge: eigene Atmo am Spiel › eigene Atmo je Modus › /atmo/<name>.mp3 passend zum Videonamen (z. B. wow-forever.mp4 → /atmo/wow-forever.mp3)
 const atmoEl = [document.getElementById('atmoA'), document.getElementById('atmoB')];
 let atmoIdx = 0, atmoAkt = '';
-const atmoVol = () => Math.max(0, Math.min(1, num(D.atmoLautstaerke, 30) / 100));
+const atmoVol = () => Math.max(0, Math.min(1, (atmoX ? atmoX.vol : num(D.atmoLautstaerke, 30)) / 100));
+const atmoEin = () => (atmoX ? atmoX.an : D.atmoAn !== false);
+// Tablet hat Atmo umgeschaltet bzw. Lautstärke geändert → weich nachziehen
+function atmoAnpassen(vorher) {
+  if (!vorher || vorher.an !== atmoX.an) return atmoWahl();
+  const el = atmoEl[atmoIdx]; if (atmoAkt && el && !el.paused) atmoFade(el, atmoVol(), 400);
+}
 function atmoFade(el, ziel, ms, fertig) {
   clearInterval(el._fade); const von = el.volume, t0 = performance.now();
   el._fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = Math.max(0, Math.min(1, von + (ziel - von) * k)); if (k >= 1) { clearInterval(el._fade); fertig && fertig(); } }, 50);
@@ -204,7 +212,7 @@ function atmoFade(el, ziel, ms, fertig) {
 function atmoAusVideo(src) { const t = String(src || '').match(/\/hintergrund\/(?:spiele\/)?([a-z0-9-]+?)(?:-quer)?\.(?:mp4|webm)$/i); return t ? '/atmo/' + t[1].toLowerCase() + '.mp3' : ''; }
 function atmoWahl() {
   let url = '';
-  if (D.atmoAn !== false) {
+  if (atmoEin()) {
     if (mode === 'zocken') url = (curSpiel && curSpiel.atmo) || (!curSpiel && D.atmoZocken) || atmoAusVideo((curSpiel && pick(curSpiel.video, curSpiel.videoQuer)) || zockDefault) || D.atmoZocken || '';
     else url = D.atmoParty || (D.videoAn !== false ? atmoAusVideo(pick(D.video, D.videoQuer)) : '');
   }
@@ -214,7 +222,9 @@ function atmoWahl() {
   atmoFade(alt, 0, 1500, () => { alt.pause(); });
   if (!url) return;
   neu.onerror = () => {};   // keine Datei für diesen Hintergrund → einfach still
-  neu.src = url; neu.volume = 0; neu.play().then(() => atmoFade(neu, atmoVol(), 2000)).catch(() => setTimeout(() => { if (atmoAkt === url) neu.play().then(() => atmoFade(neu, atmoVol(), 2000)).catch(() => {}); }, 2000));
+  // Erst einblenden, wenn diese Spur dann noch die aktuelle ist (sonst liefen nach schnellem Wechsel zwei Spuren gleichzeitig)
+  const ein = () => { if (atmoAkt === url && atmoEl[atmoIdx] === neu) atmoFade(neu, atmoVol(), 2000); else { neu.pause(); neu.volume = 0; } };
+  neu.src = url; neu.volume = 0; neu.play().then(ein).catch(() => setTimeout(() => { if (atmoAkt === url && atmoEl[atmoIdx] === neu) neu.play().then(ein).catch(() => {}); }, 2000));
 }
 async function poll() {
   try { if (window.Overlay && Overlay.getVariable) { const v = await Overlay.getVariable('mm_modus'); if (v) setMode(v); } } catch (e) {}
