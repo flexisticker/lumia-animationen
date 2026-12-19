@@ -407,3 +407,5 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   Tagesziel quer jetzt Standard Y 16 % (lag auf dem Banner). Geprüft (Headless hoch + quer: Liste, Abstimmung → chill, Abspann, alle Effekte, Geschenk Confetti → Konfetti), Gesamttest ALLES OK.
 - 19.12.2026: **EDM Hype +6 Titel** (Wunsch Michael, Stable Audio 2.5, ca. 1,20 $): `hype-5…10.mp3` (Big-Room-Festival, Electro-House, Melodic Progressive, Hardstyle-artig 150 BPM, Future Bass, Dance-Pop/Disco-House),
   gleiche Nachbearbeitung (Stille weg, Fades 1,5/4 s, loudnorm I −16 TP −1,5, MP3 160k). Playlist EDM Hype jetzt 10 Titel.
+- 19.12.2026: **Effekt stoppen** (Michael: Effekte ließen sich nicht abbrechen): `/api/aktion {id:'effekt:aus'}` → `effektLaeuft` leer, Hue-Effekt (`hueAlert.kat === 'effekt'`) beendet, SSE `extra {typ:'effekt', effekt:'aus'}` →
+  Overlay `effektStart('aus')` leert sofort Partikel + Disco. Knopf „⏹️ Effekt stoppen“ im Tablet-Bereich „✨ Effekte“ und auf der Studio-Übersicht. Geprüft (Headless): Schnee/Disco weg, danach wieder startbar.

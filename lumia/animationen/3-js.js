@@ -775,6 +775,7 @@ function efGroesse() { efCv.width = Math.min(innerWidth, 1920); efCv.height = Ma
 addEventListener('resize', efGroesse); efGroesse();
 const EF_FARBEN = { konfetti: ['#ff2e63', '#ffd54f', '#00e5ff', '#7cff6b', '#b388ff', '#ff9f43'], herzen: ['#ff2e63', '#ff6fa5', '#ff9ec7', '#e0115f'], sterne: ['#ffd54f', '#fff3c4', '#ffe082', '#b388ff'] };
 function effektStart(art, ms) {
+  if (art === 'aus') { efBis = 0; efArt = ''; clearTimeout(disco.t); disco.classList.remove('an'); efTeile.length = 0; return; }
   efArt = art; efBis = performance.now() + ms;
   disco.classList.toggle('an', art === 'disco');
   if (art === 'disco') { clearTimeout(disco.t); disco.t = setTimeout(() => disco.classList.remove('an'), ms); }

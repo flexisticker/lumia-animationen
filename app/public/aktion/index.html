@@ -202,7 +202,7 @@ const btnBox = document.getElementById('buttons');
 lines.forEach(([id, label, ico]) => button(btnBox, { id, label: label || id, ico }));
 
 // Geschenk-Effekte von Hand (Schnee, Konfetti …) – laufen ~30 s, Licht macht mit
-const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩']];
+const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩'], ['effekt:aus', 'Effekt stoppen', '⏹️']];
 if (D.effekteAn === false) document.getElementById('effTitel').style.display = 'none';
 else EFFEKT_KNOEPFE.forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
 

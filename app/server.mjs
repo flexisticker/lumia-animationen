@@ -1704,6 +1704,12 @@ const server = http.createServer(async (req, res) => {
       // Geschenk-Effekt von Hand (Tablet/Studio): Server startet ihn, damit Licht und alle Quellen gleich laufen
       if (typeof a.id === 'string' && a.id.startsWith('effekt:')) {
         const id = a.id.slice(7); const e = EFFEKTE[id];
+        if (id === 'aus') {
+          effektLaeuft = { id: '', bis: 0 };
+          if (hueAlert && hueAlert.kat === 'effekt') { hueAlert = null; hueGesendet = {}; hueTick(); }
+          broadcast('extra', { typ: 'effekt', effekt: 'aus', ms: 0 }, ['vorne']); remember({ art: 'aktion', quelle: 'knopf', text: '⏹ Effekt gestoppt' });
+          return json(res, 200, { ok: true, label: '⏹ Effekt gestoppt' });
+        }
         if (!e) return json(res, 400, { fehler: 'Unbekannter Effekt' });
         const ok = effektStarten(id, {});
         return json(res, 200, { ok, label: ok ? e.ico + ' ' + e.name : 'Geschenk-Effekte sind ausgeschaltet' });
