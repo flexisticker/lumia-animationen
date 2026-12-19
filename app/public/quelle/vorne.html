@@ -48,7 +48,7 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
 
 /* Namens-Karte */
 #cards { z-index: 3; position: fixed; inset: 0; pointer-events: none; }
-.card { position: absolute; left: 50%; top: var(--cardTop, 62%); transform: translate(-50%, -50%);
+.card { position: absolute; left: var(--cardLeft, 50%); top: var(--cardTop, 62%); transform: translate(-50%, -50%) scale(var(--cardScale, 1));
   display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
 .avatar { width: 15vh; height: 15vh; border-radius: 50%; object-fit: cover; background: #222;
   border: .7vh solid #fff; box-shadow: 0 0 0 .5vh var(--c1), 0 0 6vh var(--c1);
@@ -68,7 +68,7 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
 @keyframes rise { from { opacity: 0; transform: translateY(2vh); } to { opacity: 1; transform: none; } }
 @keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes bump { 0% { transform: scale(1.8); } 100% { transform: scale(1); } }
-@keyframes out { to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); filter: blur(1vh); } }
+@keyframes out { to { opacity: 0; transform: translate(-50%, -50%) scale(calc(var(--cardScale, 1) * 1.15)); filter: blur(1vh); } }
 
 /* Like-Fontäne */
 #likes { z-index: 2; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -78,8 +78,8 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
   opacity: 0; transition: opacity .6s; }
 .scene.show { opacity: 1; }
 .scene.dim { background: radial-gradient(ellipse at center, rgba(20,8,40,.55), rgba(10,4,20,.85)); }
-.scene-box { text-align: center; padding: 0 6vw; transform: scale(.6); transition: transform .7s cubic-bezier(.2,1.6,.4,1); }
-.scene.show .scene-box { transform: scale(1); }
+.scene-box { position: absolute; left: var(--szX, 50%); top: var(--szY, 50%); translate: -50% -50%; width: max-content; max-width: 100vw; box-sizing: border-box; text-align: center; padding: 0 6vw; transform: scale(calc(.6 * var(--szScale, 1))); transition: transform .7s cubic-bezier(.2,1.6,.4,1); }
+.scene.show .scene-box { transform: scale(var(--szScale, 1)); }
 .scene-title { font-size: 9vh; font-weight: 800; line-height: 1.02;
   background: linear-gradient(90deg, var(--b1), var(--b3), var(--b2), var(--b1)) 0 0 / 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -111,17 +111,17 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
 .liketag .pf-icon { margin: 0; }
 .pf-tiktok { background: #010101; box-shadow: -3px 0 0 #25f4ee, 3px 0 0 #fe2c55; }
 .pf-twitch { background: #9146ff; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
-.liketag { position: absolute; right: 4vw; bottom: 26vh; display: flex; align-items: center; gap: .6em; font-weight: 800; font-size: 2.2vh; line-height: 1; color: #fff;
-  text-shadow: 0 2px 6px rgba(0,0,0,.7); opacity: 0; transform: translateY(1vh); transition: opacity .3s, transform .3s; z-index: 30; pointer-events: none; }
-.liketag .pf { margin: 0; font-size: 1.7vh; }
-.liketag.show { opacity: 1; transform: none; }
+.liketag { position: absolute; left: var(--likeX, 82%); top: var(--likeY, 73%); white-space: nowrap; display: flex; align-items: center; gap: .6em; font-weight: 800; font-size: calc(2.2vh * var(--likeScale, 1)); line-height: 1; color: #fff;
+  text-shadow: 0 2px 6px rgba(0,0,0,.7); opacity: 0; transform: translate(-50%, calc(-50% + 1vh)); transition: opacity .3s, transform .3s; z-index: 30; pointer-events: none; }
+.liketag .pf { margin: 0; font-size: calc(1.7vh * var(--likeScale, 1)); }
+.liketag.show { opacity: 1; transform: translate(-50%, -50%); }
 
 /* Start/Ende mit Spiel-Hintergrund */
 .scene-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s; }
 .scene.voll .scene-bg { opacity: 1; }
 .scene.voll { background: none; }
 .scene.voll::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(10,4,20,.25), rgba(10,4,20,.7)); }
-.scene-box { position: relative; z-index: 1; }
+.scene-box { z-index: 1; }
 .scene-spiel { display: inline-block; margin-bottom: 2.2vh; padding: .35em 1.1em; border-radius: 999px; font-size: 3.4vh; font-weight: 800; color: #fff;
   background: linear-gradient(90deg, var(--b1), var(--b2)); box-shadow: 0 .6vh 2vh rgba(0,0,0,.45); }
 .scene-uhr { margin-top: 2.5vh; font-size: 8vh; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 .5vh 2vh rgba(0,0,0,.6); }
@@ -249,7 +249,6 @@ root.setProperty('--b2', D.bannerFarbe2 || '#7c4dff');
 root.setProperty('--b3', D.bannerFarbe3 || '#ffd54f');
 root.setProperty('--bannerSize', num(D.bannerGroesse, 7) + 'vh');
 root.setProperty('--bannerTop', num(D.bannerAbstand, 3) + 'vh');
-root.setProperty('--cardTop', num(D.namePosition, 62) + '%');
 if (!on('bannerAn')) banner.classList.add('off');
 const slogans = String(D.slogans || '').split('\n').map(s => s.trim()).filter(Boolean);
 // Logo statt Schriftzug: animiert, Slogans wechseln darunter
@@ -378,6 +377,16 @@ let playing = null;
 function entryById(id) { return LIST.find(a => a.id === id); }
 // Format der Quelle: Adresse …-quer / …-hoch (bzw. ?format=), sonst nach Fenstergröße
 const FORMAT = /-quer\b|format=quer/.test(location.pathname + location.search) ? 'quer' : /-hoch\b|format=hoch/.test(location.pathname + location.search) ? 'hoch' : (innerWidth > innerHeight ? 'quer' : 'hoch');
+// Lage & Größe der Text-Einblendungen je Format (Studio → Lage der Texte)
+{
+  const lg = (hoch, quer, d) => num(FORMAT === 'quer' ? D[quer] : D[hoch], d);
+  root.setProperty('--cardLeft', lg('nameX', 'nameQX', 50) + '%'); root.setProperty('--cardTop', lg('namePosition', 'nameQY', 62) + '%');
+  root.setProperty('--cardScale', lg('nameGroesse', 'nameQGroesse', 100) / 100);
+  root.setProperty('--likeX', lg('likeTagX', 'likeTagQX', FORMAT === 'quer' ? 88 : 82) + '%'); root.setProperty('--likeY', lg('likeTagY', 'likeTagQY', FORMAT === 'quer' ? 75 : 73) + '%');
+  root.setProperty('--likeScale', lg('likeTagGroesse', 'likeTagQGroesse', 100) / 100);
+  root.setProperty('--szX', lg('szeneX', 'szeneQX', 50) + '%'); root.setProperty('--szY', lg('szeneY', 'szeneQY', 50) + '%');
+  root.setProperty('--szScale', lg('szeneGroesse', 'szeneQGroesse', 100) / 100);
+}
 function videoUrl(a) {
   const m = D.medienAdresse || '';
   // Mitgelieferte Animationen gibt es zusätzlich fertig freigestellt (WebM mit Alphakanal) → Browser spielt sie direkt ab, ohne Rechenarbeit je Bild

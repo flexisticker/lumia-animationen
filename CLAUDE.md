@@ -384,3 +384,7 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
 - 19.12.2026: **Hintergrund-Geräusche (Atmo) am Tablet** (Wunsch Michael): Zeile unter dem Musik-Regler „🔇 Geräusche aus / 🌲 Geräusche an“ + eigener Lautstärkeregler. Server `saved.atmo {an, lautstaerke}` (null = Wert aus Hintergrund-Einstellungen `atmoAn`/`atmoLautstaerke`),
   läuft über die Musik-Nachricht (`musikInfo().atmoAn/atmoLautstaerke`, `/api/musik {atmoAn, atmoLautstaerke}`), Hintergrund-Overlay `atmoX` (Start aus `MM_MUSIK`, bleibt nach Neuladen), blendet weich aus/ein.
   Fix: nach schnellem Hintergrundwechsel liefen zwei Atmo-Spuren gleichzeitig (Einblenden nach `play()` nur, wenn die Spur noch aktuell ist). Geprüft (Headless): an/aus, Lautstärke, Neuladen, Gesamttest ALLES OK.
+- 19.12.2026: **Lage der Text-Einblendungen einstellbar** (Wunsch Michael): vorne neuer Bereich „Lage der Texte (Namenskarte, Like-Schild, Ansagen)“ (`lage`), je Format hochkant/quer:
+  Namenskarte `nameX`/`namePosition` (Y, alter Wert bleibt)/`nameGroesse`, quer `nameQX/QY/QGroesse`; Like-Schild `likeTagX/Y/Groesse` (+ `likeTagQ…`, Standard hoch 82/73, quer 88/75 – Mitte des Schilds statt vorher rechts/unten verankert);
+  Ansagen-Text `szeneX/Y/Groesse` (+ `szeneQ…`). Overlay setzt CSS-Variablen `--cardLeft/--cardTop/--cardScale`, `--likeX/--likeY/--likeScale`, `--szX/--szY/--szScale` nach FORMAT. Werte = Mitte der Einblendung in % des Bildes.
+  Geprüft (Headless, hoch + quer, Standard und verschoben, Positionen nachgemessen), Gesamttest ALLES OK.

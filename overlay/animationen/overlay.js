@@ -18,7 +18,6 @@ root.setProperty('--b2', D.bannerFarbe2 || '#7c4dff');
 root.setProperty('--b3', D.bannerFarbe3 || '#ffd54f');
 root.setProperty('--bannerSize', num(D.bannerGroesse, 7) + 'vh');
 root.setProperty('--bannerTop', num(D.bannerAbstand, 3) + 'vh');
-root.setProperty('--cardTop', num(D.namePosition, 62) + '%');
 if (!on('bannerAn')) banner.classList.add('off');
 const slogans = String(D.slogans || '').split('\n').map(s => s.trim()).filter(Boolean);
 // Logo statt Schriftzug: animiert, Slogans wechseln darunter
@@ -147,6 +146,16 @@ let playing = null;
 function entryById(id) { return LIST.find(a => a.id === id); }
 // Format der Quelle: Adresse …-quer / …-hoch (bzw. ?format=), sonst nach Fenstergröße
 const FORMAT = /-quer\b|format=quer/.test(location.pathname + location.search) ? 'quer' : /-hoch\b|format=hoch/.test(location.pathname + location.search) ? 'hoch' : (innerWidth > innerHeight ? 'quer' : 'hoch');
+// Lage & Größe der Text-Einblendungen je Format (Studio → Lage der Texte)
+{
+  const lg = (hoch, quer, d) => num(FORMAT === 'quer' ? D[quer] : D[hoch], d);
+  root.setProperty('--cardLeft', lg('nameX', 'nameQX', 50) + '%'); root.setProperty('--cardTop', lg('namePosition', 'nameQY', 62) + '%');
+  root.setProperty('--cardScale', lg('nameGroesse', 'nameQGroesse', 100) / 100);
+  root.setProperty('--likeX', lg('likeTagX', 'likeTagQX', FORMAT === 'quer' ? 88 : 82) + '%'); root.setProperty('--likeY', lg('likeTagY', 'likeTagQY', FORMAT === 'quer' ? 75 : 73) + '%');
+  root.setProperty('--likeScale', lg('likeTagGroesse', 'likeTagQGroesse', 100) / 100);
+  root.setProperty('--szX', lg('szeneX', 'szeneQX', 50) + '%'); root.setProperty('--szY', lg('szeneY', 'szeneQY', 50) + '%');
+  root.setProperty('--szScale', lg('szeneGroesse', 'szeneQGroesse', 100) / 100);
+}
 function videoUrl(a) {
   const m = D.medienAdresse || '';
   // Mitgelieferte Animationen gibt es zusätzlich fertig freigestellt (WebM mit Alphakanal) → Browser spielt sie direkt ab, ohne Rechenarbeit je Bild

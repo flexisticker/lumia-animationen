@@ -36,7 +36,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -94,11 +94,26 @@ add('ttsYtGeschenk', { type: 'input', label: 'YouTube verschenkte Mitgliedschaft
 add('ttsYtSuperchat', { type: 'input', label: 'YouTube Super Chat ({BETRAG})', value: 'Danke {NAME} für den Super Chat!', ...vis('sprache') });
 add('ttsSonst', { type: 'input', label: 'Andere Ereignisse (leer = nichts sagen)', value: '', ...vis('sprache') });
 add('geschenkText', { type: 'input', label: 'Text unter dem Namen', value: 'schickt {GESCHENK}', ...vis('name') });
-add('namePosition', { type: 'slider', label: 'Höhe der Einblendung', value: 62, options: { min: 20, max: 85, step: 1, suffix: ' %' }, ...vis('name') });
 add('nameFarbe1', { type: 'colorpicker', label: 'Farbe 1', value: '#ff3d7f', ...vis('name') });
 add('nameFarbe2', { type: 'colorpicker', label: 'Farbe 2', value: '#ffb347', ...vis('name') });
 add('anzeigeSekunden', { type: 'number', label: 'Dauer ohne Video (Sekunden)', value: 5, ...vis('name') });
 
+// Lage & Größe der Text-Einblendungen, getrennt für hochkant (TikTok) und quer (Twitch). X/Y = Mitte der Einblendung in % des Bildes
+{
+  const P = (min, max) => ({ type: 'slider', options: { min, max, step: 0.5, suffix: ' %' }, ...vis('lage') });
+  const G = { type: 'slider', options: { min: 40, max: 200, step: 5, suffix: ' %' }, ...vis('lage') };
+  for (const [fmt, q, tx] of [['hoch', '', 'Hochkant'], ['quer', 'Q', 'Quer']]) {
+    add('name' + q + 'X', { ...P(5, 95), label: `${tx} · Namenskarte (Alerts): von links`, value: 50 });
+    add(q ? 'nameQY' : 'namePosition', { ...P(5, 95), label: `${tx} · Namenskarte: von oben`, value: 62 });
+    add('name' + q + 'Groesse', { ...G, label: `${tx} · Namenskarte: Größe`, value: 100 });
+    add('likeTag' + q + 'X', { ...P(5, 95), label: `${tx} · Like-Schild („Name +5 ❤“): von links`, value: q ? 88 : 82 });
+    add('likeTag' + q + 'Y', { ...P(5, 95), label: `${tx} · Like-Schild: von oben`, value: q ? 75 : 73 });
+    add('likeTag' + q + 'Groesse', { ...G, label: `${tx} · Like-Schild: Größe`, value: 100 });
+    add('szene' + q + 'X', { ...P(5, 95), label: `${tx} · Ansagen-Text (Pause, BRB, Start …): von links`, value: 50 });
+    add('szene' + q + 'Y', { ...P(5, 95), label: `${tx} · Ansagen-Text: von oben`, value: 50 });
+    add('szene' + q + 'Groesse', { ...G, label: `${tx} · Ansagen-Text: Größe`, value: 100 });
+  }
+}
 add('likeAn', { type: 'checkbox', label: 'Like-Fontäne an', value: true, ...vis('likes') });
 add('likePosition', { type: 'dropdown', label: 'Fontäne kommt von', value: 'rechts', options: { links: 'links', mitte: 'Mitte', rechts: 'rechts' }, ...vis('likes') });
 add('likeEinsZuEins', { type: 'checkbox', label: 'Genau 1 Herz je Like (TikTok-Likes)', value: true, ...vis('likes') });
