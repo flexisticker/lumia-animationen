@@ -174,3 +174,49 @@ body.leicht .scene-title, body.leicht .scene-sub { animation-duration: 0s !impor
 .ziel.feier .ziel-bahn { animation: zielFeier .6s ease-in-out 4; }
 @keyframes zielFeier { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); box-shadow: inset 0 0 0 .12em #fff, 0 0 2em var(--z2, #ffd54f); } }
 body.leicht .ziel-glanz, body.zockruhe .ziel-glanz { animation: none; opacity: 0; }
+
+/* Geschenk-Effekte */
+.effekt { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 3; }
+.disco { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 1.2s; mix-blend-mode: screen; overflow: hidden; }
+.disco.an { opacity: .55; }
+.disco i { position: absolute; left: 50%; top: -30%; width: 160vmax; height: 160vmax; translate: -50% -50%; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 8%, rgba(255,0,200,.55) 9% 11%, transparent 12% 30%, rgba(0,229,255,.5) 31% 33%, transparent 34% 55%, rgba(255,213,79,.5) 56% 58%, transparent 59% 78%, rgba(124,255,107,.45) 79% 81%, transparent 82%);
+  animation: discoDreh 6s linear infinite; filter: blur(.6vmin); }
+.disco i:nth-child(2) { left: 10%; animation-duration: 8s; animation-direction: reverse; opacity: .8; }
+.disco i:nth-child(3) { left: 90%; animation-duration: 7s; opacity: .8; }
+@keyframes discoDreh { to { transform: rotate(360deg); } }
+/* Musikwunsch */
+.wunsch { position: fixed; z-index: 6; left: var(--wuX, 50%); top: var(--wuY, 30%); translate: -50% -50%; width: min(86vw, 44vh); pointer-events: none;
+  background: rgba(14,8,30,.82); border: .15vh solid rgba(255,255,255,.22); border-radius: 2vh; padding: 1.6vh 2vh; color: #fff; font-size: 2vh;
+  box-shadow: 0 1vh 3vh rgba(0,0,0,.5); opacity: 0; transform: scale(.9); transition: opacity .4s, transform .4s; }
+body.quer .wunsch { width: min(34vw, 60vh); }
+.wunsch.show { opacity: 1; transform: none; }
+.wunsch h3 { margin: 0 0 .6em; font-size: 1.15em; display: flex; justify-content: space-between; gap: 1em; }
+.wunsch .wu-hint { opacity: .8; font-size: .85em; margin-bottom: .6em; }
+.wunsch .wu-zeile { display: grid; grid-template-columns: 1fr auto; gap: .2em .8em; margin: .35em 0; font-weight: 700; }
+.wunsch .wu-bahn { grid-column: 1 / -1; height: .5em; border-radius: 1em; background: rgba(255,255,255,.12); overflow: hidden; }
+.wunsch .wu-bahn b { display: block; height: 100%; background: linear-gradient(90deg, #ff3d7f, #ffd54f); transition: width .5s; }
+.wunsch .wu-chips { display: flex; flex-wrap: wrap; gap: .4em; }
+.wunsch .wu-chips span { background: rgba(255,255,255,.12); border-radius: 1em; padding: .2em .6em; font-size: .85em; }
+.wunsch .wu-chips code { color: #ffd54f; font-weight: 800; }
+.wunsch .wu-sieg { font-size: 1.3em; font-weight: 800; text-align: center; }
+/* Abspann */
+.abspann { position: fixed; z-index: 21; left: 50%; top: var(--abY, 72%); translate: -50% -50%; width: min(88vw, 52vh); color: #fff; text-align: center;
+  pointer-events: none; opacity: 0; transition: opacity .8s; text-shadow: 0 .2vh .8vh rgba(0,0,0,.8); }
+body.quer .abspann { width: min(46vw, 80vh); }
+.abspann.show { opacity: 1; }
+.ab-titel { font-size: 2.6vh; font-weight: 800; margin-bottom: 1vh; }
+.ab-fenster { height: 26vh; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(transparent, #000 15%, #000 85%, transparent); }
+.ab-liste { animation: abRoll var(--abSek, 20s) linear infinite; }
+.ab-liste.ruhig { animation: none; }
+@keyframes abRoll { from { transform: translateY(26vh); } to { transform: translateY(-100%); } }
+.ab-eintrag { margin: 1.4vh 0; }
+.ab-eintrag .ab-name { font-size: 2.6vh; font-weight: 800; display: inline-flex; align-items: center; gap: .4em; }
+.ab-eintrag .ab-name .pf-icon { width: 1em; height: 1em; }
+.ab-eintrag .ab-text { font-size: 1.7vh; opacity: .85; }
+.ab-eintrag.platz1 .ab-name { font-size: 3.4vh; color: #ffd54f; }
+.ab-eintrag.platz2 .ab-name, .ab-eintrag.platz3 .ab-name { font-size: 3vh; }
+
+/* Ende-Ansage mit Abspann: Ansagetext rutscht nach oben, darunter rollen die Namen */
+body.mit-abspann .scene-box { top: 30% !important; transition: top .6s; }
+body.quer.mit-abspann .scene-box { top: 28% !important; }

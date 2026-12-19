@@ -105,8 +105,11 @@ function start(m) {
       h('button', { class: 'b', onclick: async () => { if (!confirm('Tagesziel auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
       h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert, Texte und Lage stellst du unter Animationen & Einblendungen → „Tagesziel-Balken“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
   }
-  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
+  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));
+  m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco']]
+    .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
+    h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Animationen & Einblendungen → „Geschenk-Effekte“ ein. Musikwunsch per Chat, Abspann und Begrüßung des ersten Chatters haben dort eigene Bereiche.'));
   m.append(h('h2', {}, 'Letzte Ereignisse'), h('div', { class: 'card log', id: 'log' }, ...(S.log || []).map(logLine)));
 }
 const logLine = e => h('div', {}, new Date(e.at).toLocaleTimeString('de-DE') + ' · ' + ({ alert: '🎁', aktion: '👆', modus: '🎮', fehler: '⚠️' }[e.art] || '') + ' ' + (e.alert || '') + ' ' + (e.text || '') + (e.quelle ? ' (' + e.quelle + ')' : ''));

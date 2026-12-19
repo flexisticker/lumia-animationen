@@ -30,7 +30,7 @@ function button(box, { id, label, ico }, extra = {}) {
 }
 
 const SCENES = [['szene:start', 'Startet gleich', '⏳'], ['szene:pause', 'Kurze Pause', '☕'], ['szene:gleich', 'Gleich weiter', '⏱️'],
-  ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
+  ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
 const sceneBox = document.getElementById('scenes');
 SCENES.forEach(([id, label, ico]) => {
   const b = button(sceneBox, { id, label, ico });
@@ -43,6 +43,11 @@ SCENES.forEach(([id, label, ico]) => {
 const lines = String(D.knoepfe || '').split('\n').map(l => l.split('|').map(s => s.trim())).filter(l => l[0]);
 const btnBox = document.getElementById('buttons');
 lines.forEach(([id, label, ico]) => button(btnBox, { id, label: label || id, ico }));
+
+// Geschenk-Effekte von Hand (Schnee, Konfetti …) – laufen ~30 s, Licht macht mit
+const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩']];
+if (D.effekteAn === false) document.getElementById('effTitel').style.display = 'none';
+else EFFEKT_KNOEPFE.forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
 
 // Weihnachten: Animationen + reine Sounds (sound:<name> spielt /sounds/<name>.mp3)
 const XMAS_SOUNDS = [['sound:hohoho', 'Ho ho ho!', '🎅'], ['sound:schlitten', 'Schlittenglocken', '🔔'], ['sound:glocken', 'Kirchenglocken', '🛎️'],

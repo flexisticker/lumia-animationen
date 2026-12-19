@@ -245,6 +245,7 @@ function next() {
 const speech = new Audio(); let speechQueue = [], speaking = false;
 function sprechName(n) { return String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || 'du'; }
 function ttsText(item) {
+  if (item.ttsEigen !== undefined) return String(item.ttsEigen || '').replace(/\{NAME\}/g, sprechName(item.user));
   const a = item.alert, r = item.roh || {};
   const tpl = { 'tiktok-gift': D.ttsGeschenk, 'tiktok-follower': D.ttsFolgen, 'twitch-follower': D.ttsFolgen, 'tiktok-share': D.ttsTeilen, 'tiktok-superFan': D.ttsSuperfan,
     'twitch-giftSubscription': D.ttsGiftsub, 'twitch-bits': D.ttsBits, 'twitch-raid': D.ttsRaid }[a];
@@ -464,6 +465,7 @@ function handleAlert(data) {
 // optional JSON {"id":"airhorn","name":"Sandra","text":"gewinnt!"}
 function handleContent(raw) {
   let c = raw; try { c = JSON.parse(raw); } catch (e) { c = { id: String(raw).trim() }; }
+  if (String(raw).startsWith('extra:')) { try { extraZeigen(JSON.parse(String(raw).slice(6))); } catch (e) { console.warn(e); } return; }
   if (String(raw).startsWith('ziel:')) { try { zielZeigen(JSON.parse(String(raw).slice(5))); } catch (e) {} return; }
   if (String(raw).startsWith('modus:')) { curMode = String(raw).slice(6); spUpdate(); chatUpdate(); return; }
   if (String(raw).startsWith('spiel:')) { try { const alt = curSpiel; curSpiel = JSON.parse(String(raw).slice(6));
@@ -477,6 +479,7 @@ function handleContent(raw) {
   if (c.id === 'streamprint') { spZwang = c.an === undefined ? !spManual : c.an; if (c.an === undefined) spManual = !spManual; spUpdate(); return; }
   if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
+  if (c.id === 'abspann') { abspannZeigen(true); return; }
   const anim = entryById(c.id);
   if (anim) enqueue({ anim, user: c.name || '', text: c.text || '', amount: 1, knopf: true });
 }
@@ -569,6 +572,7 @@ function sceneGame(id) {
 }
 function showScene(id) {
   clearTimeout(sceneTimer);
+  if (id === 'ende' && D.abspannAn !== false) abspannZeigen(false); else abspannWeg();
   if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
@@ -670,7 +674,7 @@ const zielBox = document.getElementById('ziel');
 {
   const lg = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d);
   const st = zielBox.style;
-  st.setProperty('--zielX', lg('zielX', 'zielQX', 50) + '%'); st.setProperty('--zielY', lg('zielY', 'zielQY', FORMAT === 'quer' ? 7 : 14) + '%');
+  st.setProperty('--zielX', lg('zielX', 'zielQX', 50) + '%'); st.setProperty('--zielY', lg('zielY', 'zielQY', FORMAT === 'quer' ? 16 : 14) + '%');
   st.setProperty('--zielB', lg('zielBreite', 'zielQBreite', FORMAT === 'quer' ? 36 : 72) + '%'); st.setProperty('--zielS', lg('zielGroesse', 'zielQGroesse', 100) / 100);
   st.setProperty('--z1', D.zielFarbe1 || '#ff3d7f'); st.setProperty('--z2', D.zielFarbe2 || '#ffd54f');
 }
@@ -690,4 +694,115 @@ function zielZeigen(z) {
     const anim = entryById(D.zielAnim || 'likeziel');
     if (anim) enqueue({ anim, user: '🎯 Ziel geschafft!', text: zielFuellen(D.zielText ?? '{ZIEL} {EINHEIT} – danke euch! 🎉', z, z.feier), amount: 1 });
   }
+}
+
+// ---------- Extras vom Server: erster Chatter, Musikwunsch, Geschenk-Effekte ----------
+{
+  const st = document.body.style, q = FORMAT === 'quer';
+  document.body.classList.toggle('quer', q);
+  st.setProperty('--wuX', num(q ? D.wunschQX : D.wunschX, q ? 82 : 50) + '%'); st.setProperty('--wuY', num(q ? D.wunschQY : D.wunschY, 30) + '%');
+  st.setProperty('--abY', num(q ? D.abspannQY : D.abspannY, q ? 74 : 72) + '%');
+}
+const wunschBox = document.getElementById('wunsch');
+let wunschUhr = null, wunschWeg = null;
+function wunschZeigen(html, ms) {
+  clearTimeout(wunschWeg); wunschBox.replaceChildren(...html); wunschBox.classList.add('show');
+  if (ms) wunschWeg = setTimeout(() => { wunschBox.classList.remove('show'); clearInterval(wunschUhr); }, ms);
+}
+function extraZeigen(x) {
+  if (!x || typeof x !== 'object') return;
+  if (x.typ === 'erster') {
+    const anim = entryById(D.erstAnim || 'konfetti') || entryById('konfetti') || LIST[0];
+    if (anim) enqueue({ anim, user: x.name, avatar: x.avatar, amount: 1, text: D.erstText ?? 'ist heute als Erstes im Chat! 🥇', plattform: PF_NAME[x.plattform] ? x.plattform : '', alert: 'chat-erster', ttsEigen: D.ttsErster ?? 'Willkommen {NAME}, du bist heute als Erstes im Chat!' });
+    return;
+  }
+  if (x.typ === 'neu') { sayThanks({ user: x.name, ttsEigen: D.ttsNeu ?? 'Hallo {NAME}, schön dass du da bist!' }); return; }
+  if (x.typ === 'wunschliste') {
+    const chips = el('div', 'wu-chips');
+    for (const g of x.genres || []) { const c = el('span'); c.append(el('code', '', x.befehl + ' ' + g.id), ' ' + g.name); chips.append(c); }
+    wunschZeigen([el('h3', '', '🎵 Wünsch dir die Musik!'), el('div', 'wu-hint', 'Schreib in den Chat:'), chips], (x.sek || 12) * 1000);
+    return;
+  }
+  if (x.typ === 'wunsch') {
+    clearInterval(wunschUhr);
+    const ende = Date.now() + (x.rest || 0) * 1000, uhr = el('span', '', ''), kopf = el('h3', '', '🎵 Musikwunsch'); kopf.append(uhr);
+    const tick = () => { const r = Math.max(0, Math.round((ende - Date.now()) / 1000)); uhr.textContent = '⏱ ' + r + ' s'; if (!r) clearInterval(wunschUhr); };
+    tick(); wunschUhr = setInterval(tick, 1000);
+    const max = Math.max(1, ...(x.stand || []).map(g => g.n)), zeilen = (x.stand || []).slice(0, 5).map(g => {
+      const z = el('div', 'wu-zeile'); const bahn = el('div', 'wu-bahn'); const b = el('b'); b.style.width = (g.n / max * 100) + '%'; bahn.append(b);
+      z.append(el('span', '', g.name), el('span', '', g.n + (g.n === 1 ? ' Stimme' : ' Stimmen')), bahn); return z; });
+    wunschZeigen([kopf, el('div', 'wu-hint', 'Abstimmen: „' + x.befehl + ' <genre>“ in den Chat'), ...zeilen], (x.rest || 30) * 1000 + 1500);
+    return;
+  }
+  if (x.typ === 'wunschergebnis') {
+    clearInterval(wunschUhr);
+    wunschZeigen([el('h3', '', '🎵 Musikwunsch'), el('div', 'wu-sieg', '▶ ' + x.name), el('div', 'wu-hint', x.von ? 'gewünscht von ' + x.von : x.stimmen + ' von ' + x.gesamt + ' Stimmen')], 7000);
+    return;
+  }
+  if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
+  if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
+}
+
+// ---------- Abspann: Top-Unterstützer bei der Ende-Ansage ----------
+const abspann = document.getElementById('abspann');
+let abspannTimer = null;
+async function abspannZeigen(allein) {
+  clearTimeout(abspannTimer);
+  let d = { liste: [] }; try { d = await (await fetch('/api/top')).json(); } catch (e) {}
+  const liste = abspann.querySelector('.ab-liste'); liste.replaceChildren();
+  const l = d.liste || [];
+  if (!l.length && !D.abspannLeer) { abspannWeg(); return; }
+  abspann.querySelector('.ab-titel').textContent = D.abspannTitel ?? '💖 Danke an eure Unterstützung';
+  l.forEach((u, i) => {
+    const e = el('div', 'ab-eintrag platz' + (i + 1)), n = el('div', 'ab-name');
+    if (PF_ICON[u.plattform]) n.append(pfIcon(u.plattform));
+    n.append((i < 3 ? ['🥇 ', '🥈 ', '🥉 '][i] : '') + u.name); e.append(n, el('div', 'ab-text', u.text)); liste.append(e);
+  });
+  if (!l.length) liste.append(el('div', 'ab-eintrag', D.abspannLeer));
+  liste.classList.toggle('ruhig', l.length <= 2);
+  abspann.style.setProperty('--abSek', Math.max(6, num(D.abspannSek, 20)) + 's');
+  abspann.classList.add('show'); document.body.classList.toggle('mit-abspann', !allein);
+  if (allein) abspannTimer = setTimeout(abspannWeg, Math.max(6, num(D.abspannSek, 20)) * 2000);
+}
+function abspannWeg() { clearTimeout(abspannTimer); abspann.classList.remove('show'); document.body.classList.remove('mit-abspann'); }
+
+// ---------- Geschenk-Effekte (Canvas-Partikel + Disco-Lichter) ----------
+const efCv = document.getElementById('effekt'), efc = efCv.getContext('2d'), disco = document.getElementById('disco');
+const efTeile = []; let efArt = '', efBis = 0, efLauf = false, efLetzt = 0;
+function efGroesse() { efCv.width = Math.min(innerWidth, 1920); efCv.height = Math.round(efCv.width * innerHeight / innerWidth); }
+addEventListener('resize', efGroesse); efGroesse();
+const EF_FARBEN = { konfetti: ['#ff2e63', '#ffd54f', '#00e5ff', '#7cff6b', '#b388ff', '#ff9f43'], herzen: ['#ff2e63', '#ff6fa5', '#ff9ec7', '#e0115f'], sterne: ['#ffd54f', '#fff3c4', '#ffe082', '#b388ff'] };
+function effektStart(art, ms) {
+  efArt = art; efBis = performance.now() + ms;
+  disco.classList.toggle('an', art === 'disco');
+  if (art === 'disco') { clearTimeout(disco.t); disco.t = setTimeout(() => disco.classList.remove('an'), ms); }
+  if (!efLauf) { efLauf = true; efLetzt = performance.now(); requestAnimationFrame(efSchleife); }
+}
+function efNeu(art) {
+  const W = efCv.width, H = efCv.height, s = H / 900, f = EF_FARBEN[art] || ['#fff'];
+  const t = { art, x: Math.random() * W, y: -20 * s, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .1, c: f[Math.floor(Math.random() * f.length)], ph: Math.random() * 6.3 };
+  if (art === 'schnee') Object.assign(t, { r: (1.5 + Math.random() * 3.5) * s, vy: (0.6 + Math.random() * 1.2) * s, vx: 0, a: .6 + Math.random() * .4 });
+  else if (art === 'konfetti') Object.assign(t, { w: (6 + Math.random() * 6) * s, h: (10 + Math.random() * 8) * s, vy: (2 + Math.random() * 2.5) * s, vx: (Math.random() - .5) * 2 * s });
+  else if (art === 'herzen') Object.assign(t, { r: (0.8 + Math.random() * 1.1) * s, vy: (1.2 + Math.random() * 1.5) * s, vx: 0 });
+  else Object.assign(t, { r: (5 + Math.random() * 9) * s, vy: (1 + Math.random() * 2) * s, vx: (Math.random() - .5) * s });
+  efTeile.push(t);
+}
+function efStern(x, y, r, rot) { efc.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; efc.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } efc.closePath(); efc.fill(); }
+function efSchleife(t) {
+  const dt = Math.min(3, (t - efLetzt) / 16.7); efLetzt = t;
+  const W = efCv.width, H = efCv.height, aktiv = t < efBis && efArt && efArt !== 'disco';
+  if (aktiv && efTeile.length < 700) { const rate = { schnee: 3, konfetti: 2.2, herzen: .8, sterne: .9 }[efArt] || 1; let n = rate * num(D.effMenge, 100) / 100 * dt * (W / 1080);
+    while (n > 0) { if (n >= 1 || Math.random() < n) efNeu(efArt); n--; } }
+  efc.clearRect(0, 0, W, H);
+  for (let i = efTeile.length - 1; i >= 0; i--) {
+    const p = efTeile[i]; p.ph += .03 * dt; p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.ph) * (p.art === 'schnee' ? .6 : p.art === 'konfetti' ? 1.2 : .4) * H / 900) * dt; p.rot += p.vr * dt;
+    efc.save(); efc.fillStyle = p.c;
+    if (p.art === 'schnee') { efc.globalAlpha = p.a; efc.shadowColor = '#fff'; efc.shadowBlur = p.r * 2; efc.beginPath(); efc.arc(p.x, p.y, p.r, 0, 6.3); efc.fill(); }
+    else if (p.art === 'konfetti') { efc.translate(p.x, p.y); efc.rotate(p.rot); efc.scale(1, Math.abs(Math.cos(p.ph * 3)) + .15); efc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+    else if (p.art === 'herzen') { efc.translate(p.x, p.y); efc.rotate(Math.sin(p.ph) * .3); efc.scale(p.r * 1.6, p.r * 1.6); efc.shadowColor = p.c; efc.shadowBlur = 8; efc.beginPath(); efc.moveTo(0, 6); efc.bezierCurveTo(-14, -4, -8, -16, 0, -8); efc.bezierCurveTo(8, -16, 14, -4, 0, 6); efc.fill(); }
+    else { efc.globalAlpha = .6 + .4 * Math.sin(p.ph * 4); efc.shadowColor = p.c; efc.shadowBlur = p.r * 1.5; efStern(p.x, p.y, p.r, p.rot); }
+    efc.restore();
+    if (p.y > H + 40) efTeile.splice(i, 1);
+  }
+  if (aktiv || efTeile.length) requestAnimationFrame(efSchleife); else { efLauf = false; efc.clearRect(0, 0, W, H); }
 }

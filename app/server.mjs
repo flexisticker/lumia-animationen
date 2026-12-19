@@ -280,6 +280,7 @@ function chatIn(e, quelle) {
     name, text, avatar: /^https?:\/\//.test(x.avatar || '') ? String(x.avatar).slice(0, 400) : '', farbe: /^#[0-9a-f]{3,8}$/i.test(x.userColor || '') ? x.userColor : '', quelle, at: Date.now() };
   chatLog.push(m); if (chatLog.length > 40) chatLog.shift();
   broadcast('chat', m, ['vorne', 'studio']);
+  chatExtras(m);
 }
 // Wand-Monitor im Hintergrund: die letzten Unterstützer (Follows, Geschenke, Subs, Bits, Raids …)
 // bleibt den ganzen Stream erhalten (auch über Neustart/Update), neuer Stream = nach mehr als `monPauseStd` (6) Stunden ohne Ereignis
@@ -387,6 +388,136 @@ function zielZaehlen(a, source) {
   if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; return zielAddieren({ geschenke: m, muenzen: (n(s.coins) || n(s.value) || 1) * m }); }
 }
 
+// ---------- Top-Unterstützer des Streams (Abspann bei der Ende-Ansage) ----------
+// Punkte: TikTok-Münzen 1:1, Twitch-Bits 1:1, Sub 500, Geschenk-Sub 500 je Stück, Raid 10 je Zuschauer, YouTube-Mitglied 500, Super Chat 100 je €/$,
+// Follow/Teilen/Superfan je ein paar Punkte, Likes 1 je 100. Test-Ereignisse zählen mit, fliegen aber beim ersten echten Ereignis wieder raus.
+saved.top ||= { letzt: 0, nutzer: {} };
+let topSpeichern = null;
+function topEintrag(a, source) {
+  const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = String(a.alert || ''), yt = ytArt(al);
+  const name = String(s.displayname || s.username || '').normalize('NFKC').slice(0, 40).trim(); if (!name) return;
+  const plattform = al.startsWith('twitch-') ? 'twitch' : yt ? 'youtube' : 'tiktok', test = source === 'test';
+  if (saved.top.letzt && Date.now() - saved.top.letzt > streamPause()) saved.top.nutzer = {};
+  if (!test && Object.values(saved.top.nutzer).some(u => u.test)) for (const [k, u] of Object.entries(saved.top.nutzer)) if (u.test) delete saved.top.nutzer[k];
+  const add = {};
+  if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; add.muenzen = (n(s.coins) || n(s.value) || 1) * m; add.punkte = add.muenzen; }
+  else if (al === 'tiktok-like') { add.likes = n(s.likeCount) || n(s.amount) || n(d.value) || 1; add.punkte = add.likes / 100; }
+  else if (al === 'tiktok-follower' || al === 'twitch-follower' || yt === 'abo') { add.follow = 1; add.punkte = 5; }
+  else if (al === 'tiktok-share') { add.teilen = 1; add.punkte = 5; }
+  else if (al === 'tiktok-superFan') { add.punkte = 300; add.superfan = 1; }
+  else if (al === 'twitch-bits') { add.bits = n(s.amount || d.value) || 1; add.punkte = add.bits; }
+  else if (al === 'twitch-subscriber') { add.subs = 1; add.punkte = 500; }
+  else if (al === 'twitch-giftSubscription') { add.subs = n(s.giftAmount || s.amount || d.value) || 1; add.punkte = 500 * add.subs; }
+  else if (al === 'twitch-raid') { add.raid = n(s.viewers || s.amount || d.value) || 1; add.punkte = 10 * add.raid; }
+  else if (yt === 'mitglied' || yt === 'geschenk') { add.subs = yt === 'geschenk' ? n(s.giftAmount || s.amount || d.value) || 1 : 1; add.punkte = 500 * add.subs; }
+  else if (yt === 'superchat' || yt === 'sticker') { add.betrag = ytBetrag(s, d) || 1; add.punkte = 100 * add.betrag; }
+  else return;
+  const k = plattform + ':' + name.toLowerCase();
+  const u = saved.top.nutzer[k] ||= { name, plattform, punkte: 0, test };
+  for (const [x, v] of Object.entries(add)) u[x] = (u[x] || 0) + v;
+  if (!test) u.test = false;
+  const keys = Object.keys(saved.top.nutzer); if (keys.length > 2000) { keys.sort((x, y) => saved.top.nutzer[x].punkte - saved.top.nutzer[y].punkte); delete saved.top.nutzer[keys[0]]; }
+  saved.top.letzt = Date.now(); clearTimeout(topSpeichern); topSpeichern = setTimeout(saveSettings, 3000);
+}
+function topListe(max = 10) {
+  if (saved.top.letzt && Date.now() - saved.top.letzt > streamPause()) return [];
+  const z = v => Math.round(v).toLocaleString('de-DE');
+  return Object.values(saved.top.nutzer).filter(u => u.punkte >= 1).sort((a, b) => b.punkte - a.punkte).slice(0, Math.max(1, Math.min(50, max))).map(u => ({
+    name: u.name, plattform: u.plattform, punkte: Math.round(u.punkte),
+    text: [u.muenzen && z(u.muenzen) + ' Münzen', u.bits && z(u.bits) + ' Bits', u.subs && z(u.subs) + (u.plattform === 'youtube' ? ' Mitgliedschaft(en)' : ' Sub(s)'), u.betrag && u.betrag.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' € Super Chat',
+      u.raid && 'Raid mit ' + z(u.raid), u.superfan && 'Superfan', u.likes && z(u.likes) + ' Likes', u.follow && 'Follow', u.teilen && 'geteilt'].filter(Boolean).slice(0, 3).join(' · ') }));
+}
+
+// ---------- Chat-Extras: erster Chatter, Musikwunsch per Befehl ----------
+saved.chatTag ||= { letzt: 0, erster: '', gesehen: [] };
+const chatV = () => settingsFor('vorne');
+function chatExtras(m) {
+  const v = chatV(), k = m.plattform + ':' + m.name.toLowerCase();
+  if (saved.chatTag.letzt && Date.now() - saved.chatTag.letzt > streamPause()) saved.chatTag = { letzt: 0, erster: '', gesehen: [] };
+  saved.chatTag.letzt = Date.now();
+  if (!saved.chatTag.gesehen.includes(k)) {
+    const erster = !saved.chatTag.gesehen.length;
+    saved.chatTag.gesehen.push(k); if (saved.chatTag.gesehen.length > 3000) saved.chatTag.gesehen.shift();
+    if (erster) saved.chatTag.erster = m.name;
+    saveSettings();
+    if (erster && v.erstAn !== false) { broadcast('extra', { typ: 'erster', name: m.name, plattform: m.plattform, avatar: m.avatar }, ['vorne']); remember({ art: 'aktion', quelle: 'chat', text: '🥇 Erster im Chat: ' + m.name }); }
+    else if (!erster && v.neuAn === true) broadcast('extra', { typ: 'neu', name: m.name, plattform: m.plattform }, ['vorne']);
+  }
+  wunschChat(m, v);
+}
+// Musikwunsch: „!musik chill“ – sofort oder als Abstimmung (jede:r eine Stimme, letzte zählt), danach Sperre
+const WUNSCH_ALIAS = { party: 'standard', standard: 'standard', edm: 'hype', hype: 'hype', techno: 'hype', funk: 'funk', funky: 'funk', disco: 'funk', chill: 'chill', chillig: 'chill',
+  lofi: 'lofi', 'lo-fi': 'lofi', talk: 'lofi', fantasy: 'fantasy', abenteuer: 'fantasy', space: 'space', weltraum: 'space', weltall: 'space', synthwave: 'synthwave', retro: 'synthwave',
+  '8bit': 'chiptune', '8-bit': 'chiptune', chiptune: 'chiptune', jumprun: 'chiptune', mittelalter: 'mittelalter', mystisch: 'mystisch', mystic: 'mystisch', weihnachten: 'weihnachten', xmas: 'weihnachten', christmas: 'weihnachten' };
+const wunsch = { laeuft: false, ende: 0, stimmen: new Map(), timer: null, sperreBis: 0, listeBis: 0 };
+const wunschErlaubt = v => { const l = String(v.wunschGenres || '').toLowerCase().split(/[\s,;]+/).filter(Boolean); return MUSIK.filter(x => !l.length || l.includes(x.id)); };
+function wunschGenre(w, v) {
+  const t = String(w || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]/g, '');
+  if (!t) return null;
+  const erlaubt = wunschErlaubt(v), id = WUNSCH_ALIAS[t] || (erlaubt.find(x => x.id === t || x.name.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(t)) || {}).id;
+  return erlaubt.find(x => x.id === id) || null;
+}
+const wunschStand = () => { const z = {}; for (const g of wunsch.stimmen.values()) z[g] = (z[g] || 0) + 1;
+  return Object.entries(z).map(([id, n]) => ({ id, name: (MUSIK.find(x => x.id === id) || {}).name || id, n })).sort((a, b) => b.n - a.n); };
+function wunschChat(m, v) {
+  if (v.wunschAn === false) return;
+  const bef = String(v.wunschBefehl || '!musik').trim().toLowerCase(), t = m.text.trim();
+  if (!t.toLowerCase().startsWith(bef) || (t.length > bef.length && t[bef.length] !== ' ')) return;
+  const arg = t.slice(bef.length).trim().split(/\s+/)[0] || '';
+  const jetzt = Date.now();
+  if (!arg) { if (jetzt > wunsch.listeBis) { wunsch.listeBis = jetzt + 30000; broadcast('extra', { typ: 'wunschliste', befehl: bef, genres: wunschErlaubt(v).map(x => ({ id: x.id, name: x.name })), sek: 12 }, ['vorne']); } return; }
+  if (saved.musik.titel === 'aus') return;   // Musik ist aus → keine Wünsche
+  const g = wunschGenre(arg, v); if (!g) return;
+  if (!wunsch.laeuft && jetzt < wunsch.sperreBis) return;
+  if ((v.wunschModus || 'abstimmung') === 'sofort') {
+    wunsch.sperreBis = jetzt + Math.max(0, Number(v.wunschSperreMin ?? 5)) * 60000;
+    setMusik({ titel: g.id }, 'Musikwunsch ' + m.name);
+    broadcast('extra', { typ: 'wunschergebnis', name: g.name, von: m.name }, ['vorne']); return;
+  }
+  if (!wunsch.laeuft) {
+    wunsch.laeuft = true; wunsch.stimmen = new Map(); wunsch.ende = jetzt + Math.max(15, Math.min(300, Number(v.wunschDauer) || 45)) * 1000;
+    wunsch.timer = setTimeout(wunschEnde, wunsch.ende - jetzt);
+  }
+  wunsch.stimmen.set(m.plattform + ':' + m.name.toLowerCase(), g.id);
+  broadcast('extra', { typ: 'wunsch', befehl: bef, ende: wunsch.ende, rest: Math.round((wunsch.ende - jetzt) / 1000), stand: wunschStand(), stimmen: wunsch.stimmen.size }, ['vorne']);
+}
+function wunschEnde() {
+  clearTimeout(wunsch.timer); if (!wunsch.laeuft) return;
+  const v = chatV(), st = wunschStand(); wunsch.laeuft = false;
+  wunsch.sperreBis = Date.now() + Math.max(0, Number(v.wunschSperreMin ?? 5)) * 60000;
+  if (!st.length) return broadcast('extra', { typ: 'wunschaus' }, ['vorne']);
+  const top = st.filter(x => x.n === st[0].n), sieger = top[Math.floor(Math.random() * top.length)];
+  setMusik({ titel: sieger.id }, 'Musikwunsch (Abstimmung)');
+  broadcast('extra', { typ: 'wunschergebnis', name: sieger.name, stimmen: sieger.n, gesamt: wunsch.stimmen.size }, ['vorne']);
+}
+
+// ---------- Geschenk-Effekte: Geschenk schaltet für ~30 s Schnee, Konfetti, Herzen, Sterne oder Disco frei (+ Hue) ----------
+const EFFEKTE = { schnee: { ico: '❄️', name: 'Schneefall', hue: { effekt: 'funkeln', farbe1: '#bfe9ff', farbe2: '#ffffff' } },
+  konfetti: { ico: '🎊', name: 'Konfetti', hue: { effekt: 'regenbogen' } }, herzen: { ico: '💗', name: 'Herzregen', hue: { effekt: 'atmen', farbe1: '#ff2e63', farbe2: '#ff9ec7' } },
+  sterne: { ico: '✨', name: 'Sternenregen', hue: { effekt: 'funkeln', farbe1: '#ffd54f', farbe2: '#7c4dff' } }, disco: { ico: '🪩', name: 'Disco', hue: { effekt: 'wechsel', farbe1: '#ff00c8', farbe2: '#00e5ff' } } };
+let effektLaeuft = { id: '', bis: 0 };
+function effektStarten(id, info = {}) {
+  const e = EFFEKTE[id]; if (!e) return false;
+  const v = chatV(); if (v.effAn === false) return false;
+  const dauer = Math.max(5, Math.min(120, Number(v.effDauer) || 30)) * 1000, jetzt = Date.now();
+  // gleicher Effekt läuft schon → verlängern; anderer → ersetzen
+  const bis = (effektLaeuft.id === id && effektLaeuft.bis > jetzt ? effektLaeuft.bis : jetzt) + dauer;
+  effektLaeuft = { id, bis: Math.min(bis, jetzt + 180000) };
+  broadcast('extra', { typ: 'effekt', effekt: id, ms: effektLaeuft.bis - jetzt, name: info.name || '', geschenk: info.geschenk || '' }, ['vorne']);
+  if (v.effHue !== false && typeof hueBereit === 'function' && hueBereit() && saved.hue.alerts !== false)
+    { hueAlert = { def: { farbe1: '#ff3d7f', farbe2: '#7c4dff', hell: 100, blitz: false, ...e.hue }, start: jetzt, bis: effektLaeuft.bis, spur: [], blitz: false, kat: 'effekt' }; hueGesendet = {}; hueTick(); }
+  remember({ art: 'aktion', quelle: info.name ? 'geschenk' : 'knopf', text: e.ico + ' ' + e.name + (info.name ? ' von ' + info.name : '') });
+  return true;
+}
+function effektVonGeschenk(a) {
+  if (a.alert !== 'tiktok-gift') return;
+  const v = chatV(), s = a.extraSettings || {}, gn = String(s.giftName || '').toLowerCase().trim(), muenzen = (Number(s.coins) || Number(s.value) || 0) * (Number(s.giftAmount) || 1);
+  let id = '';
+  for (const z of String(v.effZuordnung || '').split('\n')) { const [g, e] = z.split('=').map(x => x.trim().toLowerCase()); if (g && e && g === gn && EFFEKTE[e]) { id = e; break; } }
+  if (!id && Number(v.effAbMuenzen) > 0 && muenzen >= Number(v.effAbMuenzen)) { const l = Object.keys(EFFEKTE); id = l[Math.floor(Math.random() * l.length)]; }
+  if (id) effektStarten(id, { name: s.displayname || s.username || '', geschenk: s.giftName || '' });
+}
+
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
   broadcast('alert', alert, ['vorne']);
@@ -394,6 +525,8 @@ function fireAlert(alert, source) {
   forwardStreamPrint(alert, source);
   geschenkGesehen(alert, source);
   zielZaehlen(alert, source);
+  topEintrag(alert, source);
+  effektVonGeschenk(alert);
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
   remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
@@ -1568,6 +1701,13 @@ const server = http.createServer(async (req, res) => {
         saveSettings(); fensterMelden();
         a.label = ({ 1: 'Spielfenster ', 2: 'Drucker-Kamera ', 3: 'Schreibtisch-Kamera ' })[nr] + (an ? 'an' : 'aus');
       }
+      // Geschenk-Effekt von Hand (Tablet/Studio): Server startet ihn, damit Licht und alle Quellen gleich laufen
+      if (typeof a.id === 'string' && a.id.startsWith('effekt:')) {
+        const id = a.id.slice(7); const e = EFFEKTE[id];
+        if (!e) return json(res, 400, { fehler: 'Unbekannter Effekt' });
+        const ok = effektStarten(id, {});
+        return json(res, 200, { ok, label: ok ? e.ico + ' ' + e.name : 'Geschenk-Effekte sind ausgeschaltet' });
+      }
       broadcast('aktion', a, ['vorne', 'hinten']); remember({ art: 'aktion', quelle: 'knopf', text: a.label || a.id });
       return json(res, 200, { ok: true, label: a.label });
     }
@@ -1689,6 +1829,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.mp3$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
+    if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
