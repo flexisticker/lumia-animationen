@@ -405,3 +405,5 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   **Geschenk-Effekte** (`EFFEKTE` schnee/konfetti/herzen/sterne/disco, `effektStarten`): Zuordnung `effZuordnung` (geschenkname = effekt), optional ab `effAbMuenzen` zufällig, Dauer `effDauer` (gleicher Effekt verlängert, max. 3 min),
   Hue macht mit (`effHue`, setzt `hueAlert` direkt). Overlay: Canvas `#effekt` (Partikel) + `#disco` (drehende Lichtkegel, mix-blend screen). Knöpfe Tablet-Bereich „✨ Effekte“ (`effekteAn`) + Studio-Übersicht, `/api/aktion {id:'effekt:<id>'}`.
   Tagesziel quer jetzt Standard Y 16 % (lag auf dem Banner). Geprüft (Headless hoch + quer: Liste, Abstimmung → chill, Abspann, alle Effekte, Geschenk Confetti → Konfetti), Gesamttest ALLES OK.
+- 19.12.2026: **EDM Hype +6 Titel** (Wunsch Michael, Stable Audio 2.5, ca. 1,20 $): `hype-5…10.mp3` (Big-Room-Festival, Electro-House, Melodic Progressive, Hardstyle-artig 150 BPM, Future Bass, Dance-Pop/Disco-House),
+  gleiche Nachbearbeitung (Stille weg, Fades 1,5/4 s, loudnorm I −16 TP −1,5, MP3 160k). Playlist EDM Hype jetzt 10 Titel.
