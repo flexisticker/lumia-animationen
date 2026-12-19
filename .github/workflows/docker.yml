@@ -46,6 +46,8 @@ jobs:
         with:
           context: renderer
           push: true
+          secrets: |
+            GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}
           tags: |
             ghcr.io/flexisticker/live-studio-renderer:latest
             ghcr.io/flexisticker/live-studio-renderer:${{ github.sha }}

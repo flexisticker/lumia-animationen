@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Live-Studio Render-Server: OBS ohne Bildschirm auf dem Unraid-Server. Rechnet die Live-Studio-Browserquellen
 # und schickt das fertige Bild (mit Durchsichtigkeit + Ton) per NDI an das OBS auf dem Stream-PC.
 # Web-Oberfläche zum Nachsehen: http://<server>:6080/vnc.html  ·  OBS-WebSocket: Port 4455 (Live-Studio richtet alles darüber ein)
@@ -23,7 +24,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/DistroAV/DistroAV/master/CI/lib
     && echo 'Prüfung:' && (ldconfig -p | grep -i libndi; dpkg -l | grep -i -E 'distroav|obs-ndi'; find / -xdev -name '*distroav*.so' 2>/dev/null | head -3) || true
 # Shaderfilter (exeldro/obs-shaderfilter) für den SRT-Weg: macht aus der Durchsichtigkeit ein Graubild, das die Grafikkarte mitverpacken kann
 COPY shaderfilter-get.sh /tmp/shaderfilter-get.sh
-RUN bash /tmp/shaderfilter-get.sh && rm -f /tmp/shaderfilter-get.sh
+RUN --mount=type=secret,id=GITHUB_TOKEN bash /tmp/shaderfilter-get.sh && rm -f /tmp/shaderfilter-get.sh
 # Benutzer wie bei Unraid üblich (nobody:users = 99:100), OBS läuft nicht als root (Chromium der Browserquellen mag das nicht)
 RUN (getent group users || groupadd -g 100 users) && useradd -u 99 -g 100 -o -d /home/obs -m -s /bin/bash obs || true \
     && mkdir -p /config /home/obs/.config && chown -R 99:100 /config /home/obs
