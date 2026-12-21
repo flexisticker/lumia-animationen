@@ -828,7 +828,8 @@ function slConnect() {
       obsStatus(); oretry = setTimeout(obsConnect, fehler ? 30000 : 5000);
     },
     onEreignis: (art, daten) => {
-      if (!sl || !sl.ue) return; sl.ue.leeren();
+      if (!sl || !sl.ue) return;
+      if (/(scene|source|item)(Added|Removed)$/.test(art)) sl.ue.leeren();
       if (art.endsWith('sceneSwitched')) obsScene((daten && daten.name) || '');
       else if (art.endsWith('streamingStatusChange')) { obsAusgabe.stream = istLive(daten); obsLiveMelden(); }
       else { clearTimeout(sl.t); sl.t = setTimeout(slSzenenLaden, 300); }
@@ -1787,7 +1788,7 @@ const server = http.createServer(async (req, res) => {
       if (!istStreamlabs() || !sl || obs.status !== 'verbunden') return json(res, 200, { ok: false, fehler: 'Streamlabs ist nicht verbunden' });
       let basis = ''; try { const u = new URL(String(b.basis || '')); if (/^https?:$/.test(u.protocol) && hostErlaubt(u.host) && !/^(localhost|127\.|\[::1\])/i.test(u.host)) basis = u.origin; } catch {}
       if (!basis) return json(res, 200, { ok: false, fehler: 'Studio bitte über die Heimnetz-Adresse öffnen (z. B. http://192.168.1.10:8120), nicht über localhost – diese Adresse bekommt Streamlabs.' });
-      const r = await slEinrichten(sl.senden, sl.ue, basis); await slSzenenLaden();
+      const r = await slEinrichten(sl.senden, sl.ue, basis).catch(e => ({ ok: false, fehler: String(e.message || e).slice(0, 300) })); quellenStand = {}; lageStand = ''; obsQuellenSync(); obsLageSync(); await slSzenenLaden();
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'obs', text: r.ok ? 'Streamlabs eingerichtet' : 'Streamlabs einrichten: ' + r.fehler });
       return json(res, 200, r);
     }

@@ -5,8 +5,9 @@ import http from 'node:http'; import crypto from 'node:crypto';
 const DUAL = !!process.env.SL_DUAL;
 let nid = 100, live = false;
 const quellen = [['s1', 'Spiel-Capture', 'game_capture', 1920, 1080], ['s2', 'Drucker-Cam', 'dshow_input', 1280, 720], ['s3', 'Schreibtisch-Cam', 'dshow_input', 1920, 1080]].map(([sourceId, name, type, width, height]) => ({ sourceId, id: sourceId, name, type, width, height, settings: {}, muted: false }));
-const knoten = (sceneId, sourceId) => { const q = quellen.find(x => x.sourceId === sourceId); const n = [{ id: 'n' + nid, sceneItemId: 'i' + nid++, sourceId, sceneId, name: q.name, visible: true, sceneNodeType: 'item', display: 'horizontal', transform: {} }];
-  if (DUAL) n.push({ id: 'n' + nid, sceneItemId: 'i' + nid++, sourceId, sceneId, name: q.name, visible: true, sceneNodeType: 'item', display: 'vertical', transform: {} }); return n; };
+const knoten = (sceneId, sourceId, nurQuer) => { const q = quellen.find(x => x.sourceId === sourceId); const n = [{ id: 'n' + nid, sceneItemId: 'i' + nid++, sourceId, sceneId, name: q.name, visible: true, sceneNodeType: 'item', display: 'horizontal', transform: {} }];
+  if (DUAL && !nurQuer) n.push({ id: 'n' + nid, sceneItemId: 'i' + nid++, sourceId, sceneId, name: q.name, visible: true, sceneNodeType: 'item', display: 'vertical', transform: {} }); return n; };
+let punkte = 2; setInterval(() => (punkte = 2), 1000);
 const szenen = [{ id: 'sc1', name: 'Just Chatting', nodes: [] }, { id: 'sc2', name: 'Gaming', nodes: [] }];
 szenen[0].nodes.push(...knoten('sc1', 's2'), ...knoten('sc1', 's3')); szenen[1].nodes.push(...knoten('sc2', 's1'), ...knoten('sc2', 's2'));
 let aktiv = 'sc1'; const alle = [];
@@ -34,8 +35,11 @@ srv.on('upgrade', (req, sock) => {
       if (m.method === 'auth') { auth = args[0] === 'test-token'; if (auth) alle.push(send); auth ? ok(true) : err('Invalid token'); continue; }
       if (!auth) { err('Authorization required'); continue; }
       if (!['getScenes', 'getSources', 'getSource', 'activeSceneId', 'getModel', 'baseResolutions', 'getSettingsFormData'].includes(m.method)) console.log('ANFRAGE', m.method, resource, JSON.stringify(args).slice(0, 200));
-      if (['sceneSwitched', 'sceneAdded', 'sceneRemoved', 'sourceAdded', 'sourceRemoved', 'sourceUpdated', 'streamingStatusChange'].includes(m.method)) ok({ _type: 'SUBSCRIPTION', resourceId: resource + '.' + m.method });
-      else if (m.method === 'getScenes') ok(szenen.map(s => ({ _type: 'HELPER', resourceId: `Scene["${s.id}"]`, ...s, nodes: s.nodes.map(n => ({ ...n, resourceId: `SceneItem["${s.id}","${n.sceneItemId}","${n.sourceId}"]` })) })));
+      if (['sceneSwitched', 'sceneAdded', 'sceneRemoved', 'itemAdded', 'itemRemoved', 'sourceAdded', 'sourceRemoved', 'sourceUpdated', 'streamingStatusChange'].includes(m.method)) ok({ _type: 'SUBSCRIPTION', resourceId: resource + '.' + m.method });
+      else if (m.method === 'getScenes' && punkte < 1) { console.log('LIMIT getScenes'); err('Reached the limit of calls for "ScenesService.getScenes"'); }
+      else if (m.method === 'state' && resource === 'DualOutputService') ok({ dualOutputMode: DUAL });
+      else if (m.method === 'createOrAssignOutputNode' && resource === 'DualOutputService') { const sc = szenen.find(s => s.id === args[3]), n = sc && sc.nodes.find(x => x.id === args[0].id); if (!n) { err('no node'); continue; } const v = { ...n, id: 'n' + nid, sceneItemId: 'i' + nid++, display: 'vertical', visible: true, transform: {} }; sc.nodes.unshift(v); ok(v); ereignis('ScenesService.itemAdded', v); }
+      else if (m.method === 'getScenes' && punkte--) ok(szenen.map(s => ({ _type: 'HELPER', resourceId: `Scene["${s.id}"]`, ...s, nodes: s.nodes.map(n => ({ ...n, resourceId: `SceneItem["${s.id}","${n.sceneItemId}","${n.sourceId}"]` })) })));
       else if (m.method === 'activeSceneId') ok(aktiv);
       else if (m.method === 'makeSceneActive') { const sc = szenen.find(s => s.id === args[0]); if (!sc) { err('no scene'); continue; } aktiv = sc.id; ok(true); ereignis('ScenesService.sceneSwitched', { id: sc.id, name: sc.name }); }
       else if (m.method === 'getSources') ok(quellen.map(q => ({ _type: 'HELPER', resourceId: `Source["${q.sourceId}"]`, ...q })));
@@ -47,7 +51,7 @@ srv.on('upgrade', (req, sock) => {
       else if (m.method === 'createSource') { const q = { sourceId: 'q' + nid++, name: args[0], type: args[1], settings: args[2], width: args[2].width, height: args[2].height, muted: false }; q.id = q.sourceId; quellen.push(q); ok({ _type: 'HELPER', resourceId: `Source["${q.sourceId}"]`, ...q }); ereignis('SourcesService.sourceAdded', q); }
       else if (m.method === 'updateSettings') { const q = quellen.find(x => resource === `Source["${x.sourceId}"]`); if (!q) { err('no source'); continue; } Object.assign(q.settings, args[0]); ok(null); }
       else if (m.method === 'setMuted') { const q = quellen.find(x => resource === `AudioSource["${x.sourceId}"]`); if (q) q.muted = !!args[0]; ok(null); }
-      else if (m.method === 'addSource') { const sc = szenen.find(s => resource === `Scene["${s.id}"]`); if (!sc) { err('no scene'); continue; } const n = knoten(sc.id, args[0]); sc.nodes.push(...n); ok({ ...n[0], resourceId: `SceneItem["${sc.id}","${n[0].sceneItemId}","${n[0].sourceId}"]` }); }
+      else if (m.method === 'addSource') { const sc = szenen.find(s => resource === `Scene["${s.id}"]`); if (!sc) { err('no scene'); continue; } const n = knoten(sc.id, args[0], true); sc.nodes.unshift(...n); ereignis('ScenesService.itemAdded', n[0]); ok({ ...n[0], resourceId: `SceneItem["${sc.id}","${n[0].sceneItemId}","${n[0].sourceId}"]` }); }
       else err('unknown method ' + m.method);
     } });
 });

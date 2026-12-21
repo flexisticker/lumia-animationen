@@ -15,7 +15,7 @@ export function streamlabsVerbinden({ host, port, token, onOffen, onZu, onEreign
   ws.onopen = async () => {
     const a = await senden('auth', 'TcpServerService', [token || '']);
     if (!a.ok || a.data === false) { ws.onclose = null; try { ws.close(); } catch {} onZu && onZu({ fehler: 'Streamlabs: API-Token falsch (Einstellungen → Remote Control → Token anzeigen)' }); return; }
-    for (const [res, ev] of [['ScenesService', 'sceneSwitched'], ['ScenesService', 'sceneAdded'], ['ScenesService', 'sceneRemoved'], ['SourcesService', 'sourceAdded'], ['SourcesService', 'sourceRemoved'], ['SourcesService', 'sourceUpdated'], ['StreamingService', 'streamingStatusChange']]) await senden(ev, res);
+    for (const [res, ev] of [['ScenesService', 'sceneSwitched'], ['ScenesService', 'sceneAdded'], ['ScenesService', 'sceneRemoved'], ['ScenesService', 'itemAdded'], ['ScenesService', 'itemRemoved'], ['SourcesService', 'sourceAdded'], ['SourcesService', 'sourceRemoved'], ['SourcesService', 'sourceUpdated'], ['StreamingService', 'streamingStatusChange']]) await senden(ev, res);
     onOffen && onOffen();
   };
   ws.onmessage = e => {
@@ -36,15 +36,30 @@ const parseWxH = v => { const m = String(v || '').match(/(\d{3,5})\s*[x×]\s*(\d
 
 // Übersetzer mit kurzem Zwischenspeicher der Szenen (eine Runde Abfragen = ein getScenes)
 export function slUebersetzer(senden, optionen = {}) {
-  let cache = null, cacheZeit = 0;
-  const szenen = async () => {
-    if (cache && Date.now() - cacheZeit < 800) return cache;
-    const r = await senden('getScenes', 'ScenesService'); if (!r.ok) throw new Error(r.fehler);
-    cache = (r.data || []).map(s => ({ id: s.id, name: s.name, nodes: (s.nodes || []).filter(n => n.sceneNodeType !== 'folder' && n.sourceId) }));
-    cacheZeit = Date.now(); return cache;
+  // Streamlabs erlaubt nur 2 × getScenes je Sekunde („Reached the limit of calls“) → Abfragen bündeln, Abstand halten, bei Grenze wiederholen
+  let cache = null, cacheZeit = 0, laeuft = null, letzte = 0, stand = 0;
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const holen = async () => {
+    for (let versuch = 0; ; versuch++) {
+      const warte = letzte + 600 - Date.now(); if (warte > 0) await pause(warte);
+      const vorher = stand; letzte = Date.now();
+      const r = await senden('getScenes', 'ScenesService');
+      if (!r.ok) { if (versuch < 3 && /limit/i.test(r.fehler)) { await pause(1000); continue; } throw new Error(r.fehler); }
+      if (vorher !== stand && versuch < 3) continue; // während der Abfrage hat sich etwas geändert
+      cache = (r.data || []).map(s => ({ id: s.id, name: s.name, nodes: (s.nodes || []).filter(n => n.sceneNodeType !== 'folder' && n.sourceId) }));
+      cacheZeit = Date.now(); return cache;
+    }
   };
-  const leeren = () => { cache = null; };
-  const dual = async () => (await szenen()).some(s => s.nodes.some(vertikal));
+  const szenen = async () => {
+    if (cache && Date.now() - cacheZeit < 3000) return cache;
+    laeuft ||= holen().finally(() => { laeuft = null; });
+    return laeuft;
+  };
+  const leeren = () => { cache = null; stand++; };
+  const dual = async () => {
+    if ((await szenen()).some(s => s.nodes.some(vertikal))) return true;
+    const r = await senden('state', 'DualOutputService'); return !!(r.ok && r.data && r.data.dualOutputMode);
+  };
   // Leinwand-Größen: erst die Dual-Output-Auflösungen, dann die Video-Einstellungen, sonst Vorgabe/Studio-Eintrag
   const aufloesung = async () => {
     const o = optionen(), out = { horizontal: parseWxH(o.quer), vertical: parseWxH(o.hoch) };
@@ -95,7 +110,7 @@ export function slUebersetzer(senden, optionen = {}) {
         case 'GetGroupSceneItemList': return ok({ sceneItems: [] });
         case 'SetSceneItemEnabled': {
           const k = await knoten(d); if (!k) return nein('Streamlabs: Quelle in der Szene nicht gefunden');
-          const r = await senden('setVisibility', itemRes(k.sc, k.n), [!!d.sceneItemEnabled]); leeren(); return r.ok ? ok() : r;
+          const r = await senden('setVisibility', itemRes(k.sc, k.n), [!!d.sceneItemEnabled]); return r.ok ? ok() : r;
         }
         case 'GetVideoSettings': { const a = await aufloesung(); return ok({ baseWidth: a.horizontal.w, baseHeight: a.horizontal.h, fpsNumerator: 30, fpsDenominator: 1 }); }
         case 'SetSceneItemTransform': {
@@ -108,7 +123,7 @@ export function slUebersetzer(senden, optionen = {}) {
           const cx = Math.max(0, (sw * s - bw) / s / 2), cy = Math.max(0, (sh * s - bh) / s / 2);
           const r = await senden('setTransform', itemRes(k.sc, k.n), [{ position: { x: Math.round(t.positionX || 0), y: Math.round(t.positionY || 0) }, scale: { x: s, y: s },
             crop: { left: Math.round(cx), right: Math.round(cx), top: Math.round(cy), bottom: Math.round(cy) }, rotation: 0 }]);
-          leeren(); return r.ok ? ok() : r;
+          return r.ok ? ok() : r;
         }
         case 'SetCurrentProgramScene': {
           const sc = (await szenen()).find(s => s.name === d.sceneName); if (!sc) return nein('Streamlabs: Szene „' + d.sceneName + '“ gibt es nicht');
@@ -162,6 +177,18 @@ export async function slEinrichten(senden, ue, basis) {
     if (neu) log.push('✓ Szene „' + sc.name + '“: ' + neu + ' Quelle(n) eingefügt');
   }
   ue.leeren();
+  // Dual Output: addSource legt nur den Quer-Eintrag an. Den Hochkant-Eintrag desselben Bildes erzeugt Streamlabs über den DualOutputService
+  // (createOrAssignOutputNode braucht vom Eintrag nur id + sourceId). Szenen ganz ohne Hochkant-Einträge bekommen alle Quellen (von unten nach oben).
+  if (dual) for (const sc of await ue.szenen()) {
+    const hoch = sc.nodes.filter(vertikal), leer = !hoch.length; let neu = 0;
+    for (const n of sc.nodes.filter(x => !vertikal(x)).reverse()) {
+      if (hoch.some(v => v.sourceId === n.sourceId) || !(leer || Object.values(ids).includes(n.sourceId))) continue;
+      const r = await senden('createOrAssignOutputNode', 'DualOutputService', [{ id: n.id || n.sceneItemId, sourceId: n.sourceId }, 'vertical', false, sc.id]);
+      if (r.ok) neu++; else { log.push('⚠️ ' + sc.name + ' hochkant: ' + r.fehler); break; }
+    }
+    if (neu) log.push('✓ Szene „' + sc.name + '“: ' + neu + ' Quelle(n) in die Hochkant-Leinwand gelegt');
+  }
+  ue.leeren();
   // Einpassen und je Leinwand nur das passende Format zeigen
   let vertGefunden = false;
   for (const sc of await ue.szenen()) for (const n of sc.nodes) {
@@ -169,11 +196,10 @@ export async function slEinrichten(senden, ue, basis) {
     const disp = vertikal(n) ? 'vertical' : 'horizontal'; if (disp === 'vertical') vertGefunden = true;
     const soll = leinwand[disp] || leinwand.horizontal, f = name.endsWith('hoch') ? 'hoch' : 'quer', L = disp === 'vertical' ? a.vertical : a.horizontal, g = groesse(f);
     const res = n.resourceId || `SceneItem["${sc.id}","${n.sceneItemId}","${n.sourceId}"]`;
-    await senden('setVisibility', res, [f === soll]);
+    const sv = await senden('setVisibility', res, [f === soll]); if (!sv.ok) log.push('⚠️ ' + sc.name + ' · ' + name + ': ' + sv.fehler);
     if (f === soll) await senden('setTransform', res, [{ position: { x: 0, y: 0 }, scale: { x: L.w / g.w, y: L.h / g.h }, crop: { left: 0, right: 0, top: 0, bottom: 0 }, rotation: 0 }]);
   }
-  ue.leeren();
-  if (dual && !vertGefunden) log.push('⚠️ Dual Output ist an, aber die Quellen tauchen in der Hochkant-Leinwand nicht auf – dort einmal von Hand hinzufügen (Quelle → „Vorhandene hinzufügen“).');
+  if (dual && !vertGefunden) log.push('⚠️ Dual Output ist an, aber die Quellen tauchen in der Hochkant-Leinwand nicht auf – bitte diese Meldungen weitergeben.');
   log.push('Leinwand: ' + a.horizontal.w + '×' + a.horizontal.h + (dual ? ' + Hochkant ' + a.vertical.w + '×' + a.vertical.h : '') + ' · Kameras/Spiel bitte unter den Live-Studio-Quellen lassen.');
   return { ok: true, log };
 }
