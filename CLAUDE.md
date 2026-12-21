@@ -423,3 +423,6 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   `dual-output/dual-output.ts`): `Scene.addSource` legt per API nur den Eintrag `display: 'horizontal'` an. Jetzt danach `DualOutputService.createOrAssignOutputNode({id, sourceId}, 'vertical', false, sceneId)` (interner Dienst, über die Fernsteuerung erreichbar);
   Szenen ganz ohne Hochkant-Einträge bekommen alle Quellen. Dual Output erkannt an Hochkant-Knoten oder `DualOutputService.state.dualOutputMode`. **`getScenes` ist auf 2 Aufrufe/s begrenzt** („Reached the limit of calls“) →
   Abfragen gebündelt, 600 ms Abstand, Wiederholung, Zwischenspeicher 3 s. Feldnamen display/baseResolutions/setMuted im Quellcode bestätigt. Nachbau verhält sich jetzt genauso. Mit echtem Streamlabs noch zu bestätigen.
+- 21.12.2026: **Knistern in Lo-Fi/Chill** (Michael: Störgeräusche, am schlimmsten Lo-Fi Talk + Lo-Fi Chill): steckte in den Dateien (Prompt „Vinyl“, bis ~1.000 Knackser/min). Alle 14 `lofi*`/`chill*` mit `werkzeuge/entknistern.py` bereinigt
+  (kurze Impulse im Hochton absenken + adeclick + afftdn, 192k; nur einmal anwenden, Originale in der Git-Historie), gemessen 40–100 % weniger. Höreindruck nur von Michael prüfbar. Musik-Adressen tragen jetzt `?v=<Größe>` (`mitStand`) gegen den 1-Tage-Cache.
+  **Neue Lo-Fi-Titel ohne „vinyl/crackle/tape“ im Prompt erzeugen.**

@@ -567,10 +567,12 @@ function lumiaConnect() {
 // ---------- Modus, Spiel, OBS ----------
 const spielInfo = () => { const sp = saved.spiele.find(x => x.id === saved.spiel); return sp ? { id: sp.id, name: sp.name, kategorie: sp.kategorie || '', wandMonitor: hatBildschirm(sp), video: sp.video || '', videoQuer: sp.videoQuer || '', ohneFenster: !!sp.ohneFenster, atmo: sp.atmo || '', jingle: sp.jingle || '', start: sp.start || '', ende: sp.ende || '' } : null; };
 // Musik: Titel + Lautstärke für alle hinteren Quellen (Lautstärke null = Wert aus den Hintergrund-Einstellungen)
+// Dateigröße an die Adresse hängen: überarbeitete Titel kommen sofort, statt bis zu 1 Tag aus dem Zwischenspeicher der Browserquelle
+const mitStand = f => { if (!/^\/musik\/[\w.-]+$/.test(f)) return f; try { return f + '?v=' + fs.statSync(path.join(MEDIA, f)).size; } catch { return f; } };
 const musikInfo = () => {
   const t = saved.musik.titel, x = MUSIK.find(m => m.id === t);
   const vol = saved.musik.lautstaerke ?? settingsFor('hinten').musikLautstaerke ?? 35;
-  const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik, ...((x || MUSIK[0]).zusatz || [])].filter(Boolean));
+  const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik, ...((x || MUSIK[0]).zusatz || [])].filter(Boolean)).map(mitStand);
   return { titel: t === 'aus' ? 'aus' : (x ? x.id : 'standard'), datei: dateien[0] || '', dateien, reihenfolge: saved.musik.reihenfolge || 'zufall', weiter: saved.musik.weiter || 0,
     lautstaerke: Number(vol), atmoAn: saved.atmo.an ?? (settingsFor('hinten').atmoAn !== false),
     atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
