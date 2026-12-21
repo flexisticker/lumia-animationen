@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const PUBLIC = path.join(ROOT, 'public');
@@ -632,8 +633,8 @@ async function obsQuellenSync() {
       if (quellenStand[name] === an) continue;
       szenen ||= await obsSzenenAlle();
       const vorkommen = await quellVorkommen(name, szenen);
-      for (const v of vorkommen) { const r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) remember({ art: 'fehler', quelle: 'obs', text: 'OBS-Quelle „' + name + '“ nicht geschaltet – ' + r.fehler }); }
-      if (!vorkommen.length) remember({ art: 'fehler', quelle: 'obs', text: 'OBS-Quelle „' + name + '“ in keiner Szene gefunden (auch nicht in der Hochkant-Leinwand)' });
+      for (const v of vorkommen) { const r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ nicht geschaltet – ' + r.fehler }); }
+      if (!vorkommen.length) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ in keiner Szene gefunden (auch nicht in der Hochkant-Leinwand)' });
       quellenStand[name] = an;
     }
   } finally { quellenLaeuft = false; if (quellenNochmal) { quellenNochmal = false; obsQuellenSync(); } }
@@ -740,16 +741,16 @@ function setModus(modus, spielId, quelle, fromObs) {
     let scene = m === 'zocken' ? (sp && sp.szene) || (sp && sp.ohneFenster ? saved.obs.szeneParty || saved.obs.szeneZocken : saved.obs.szeneZocken) : saved.obs.szeneParty;
     let geraten = false;
     if (!scene && saved.obs.an && saved.obs.steuern && obs.status === 'verbunden') { scene = rateSzene(m === 'zocken' && !(sp && sp.ohneFenster) ? 'zocken' : 'party'); geraten = !!scene; }
-    if (!saved.obs.an) obsInfo = 'OBS-Kopplung ist aus (Studio → OBS & Fenster-Quellen)';
-    else if (!saved.obs.steuern) obsInfo = '„Modus schaltet die OBS-Szene“ ist aus';
-    else if (!scene) obsInfo = 'Keine OBS-Szene für ' + (sp ? '„' + sp.name + '“' : 'diesen Hintergrund') + ' eingestellt (Studio → OBS & Fenster-Quellen)';
-    else if (obs.status !== 'verbunden') obsInfo = 'OBS nicht verbunden' + (obs.fehler ? ': ' + obs.fehler : '');
+    if (!saved.obs.an) obsInfo = appName() + '-Kopplung ist aus (Studio → OBS & Fenster-Quellen)';
+    else if (!saved.obs.steuern) obsInfo = '„Hintergrund schaltet die ' + appName() + '-Szene“ ist aus';
+    else if (!scene) obsInfo = 'Keine ' + appName() + '-Szene für ' + (sp ? '„' + sp.name + '“' : 'diesen Hintergrund') + ' eingestellt (Studio → OBS & Fenster-Quellen)';
+    else if (obs.status !== 'verbunden') obsInfo = appName() + ' nicht verbunden' + (obs.fehler ? ': ' + obs.fehler : '');
     else if (obs.szenen.length && !obs.szenen.includes(scene)) {
       // Name weicht ab (Groß/klein, Leerzeichen) oder Szene umbenannt → passende suchen
       const norm = x => String(x).toLowerCase().replace(/\s+/g, ' ').trim();
       const treffer = obs.szenen.find(n => norm(n) === norm(scene)) || rateSzene(m === 'zocken' && !(sp && sp.ohneFenster) ? 'zocken' : 'party');
       if (treffer) { const alt = scene; scene = treffer; geraten = norm(treffer) !== norm(alt); }
-      else obsInfo = 'OBS-Szene „' + scene + '“ gibt es nicht (vorhanden: ' + obs.szenen.join(', ') + ')';
+      else obsInfo = appName() + '-Szene „' + scene + '“ gibt es nicht (vorhanden: ' + obs.szenen.join(', ') + ')';
     }
     if (!obsInfo && scene && saved.obs.an && saved.obs.steuern && obs.status === 'verbunden') {
       return obsRequest('SetCurrentProgramScene', { sceneName: scene }).then(r => {
@@ -771,6 +772,7 @@ const obsWartet = new Map();
 // Anfrage an OBS; Promise mit der Antwort (oder Fehlertext nach 2 s)
 function obsRequest(requestType, requestData) {
   if (requestType === 'SetCurrentProgramScene') { lastSetScene = requestData.sceneName; lastSetAt = Date.now(); }
+  if (istStreamlabs()) return sl && sl.ue ? sl.ue.uebersetzen(requestType, requestData || {}) : Promise.resolve({ ok: false, fehler: 'Streamlabs nicht verbunden' });
   const requestId = String(++reqId);
   obsSend(6, { requestType, requestId, requestData });
   return new Promise(res => {
@@ -799,9 +801,46 @@ function obsScene(name) {
 }
 const obsAusgabe = { stream: false, vcam: false };
 const obsLiveMelden = () => diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam));
+// Streamlabs Desktop statt OBS: gleiche Funktionen über die Streamlabs-Fernsteuerung (app/streamlabs.mjs)
+const istStreamlabs = () => saved.obs.app === 'streamlabs';
+const appName = () => (istStreamlabs() ? 'Streamlabs' : 'OBS');
+let sl = null;
+async function slSzenenLaden() {
+  if (!sl || !sl.ue) return;
+  sl.ue.leeren(); const r = await sl.ue.uebersetzen('GetSceneList', {});
+  if (r.ok) { obs.szenen = r.data.scenes.map(x => x.sceneName).reverse(); obs.aktuell = r.data.currentProgramSceneName || obs.aktuell; }
+  const q = await sl.ue.uebersetzen('GetInputList', {}); if (q.ok) obs.quellen = (q.data.inputs || []).map(x => x.inputName).sort();
+  obsStatus();
+}
+function slConnect() {
+  const { host, port } = saved.obs;
+  Object.assign(obs, { status: 'verbinde', fehler: '' }); obsStatus();
+  if (!secret.slToken) { Object.assign(obs, { status: 'fehler', fehler: 'API-Token fehlt (Streamlabs → Einstellungen → Remote Control → Token anzeigen)' }); return obsStatus(); }
+  const c = streamlabsVerbinden({ host, port: Number(port) || 59650, token: secret.slToken,
+    onOffen: async () => {
+      Object.assign(obs, { status: 'verbunden', fehler: '' }); await slSzenenLaden();
+      const a = await obsRequest('GetStreamStatus', {}); obsAusgabe.stream = !!(a.ok && a.data.outputActive); obsAusgabe.vcam = false; obsLiveMelden();
+      quellenStand = {}; obsQuellenSync(); lageStand = ''; obsLageSync();
+    },
+    onZu: ({ fehler, code } = {}) => {
+      if (sl !== c) return;
+      Object.assign(obs, { status: fehler ? 'fehler' : 'getrennt', fehler: fehler || (code === 1006 ? 'Keine Verbindung – läuft Streamlabs? Adresse/Port (59650) und Windows-Firewall prüfen' : '') });
+      obsStatus(); oretry = setTimeout(obsConnect, fehler ? 30000 : 5000);
+    },
+    onEreignis: (art, daten) => {
+      if (!sl || !sl.ue) return; sl.ue.leeren();
+      if (art.endsWith('sceneSwitched')) obsScene((daten && daten.name) || '');
+      else if (art.endsWith('streamingStatusChange')) { obsAusgabe.stream = istLive(daten); obsLiveMelden(); }
+      else { clearTimeout(sl.t); sl.t = setTimeout(slSzenenLaden, 300); }
+    } });
+  c.ue = slUebersetzer(c.senden, () => ({ quer: saved.obs.leinwandQuer, hoch: saved.obs.leinwandHoch }));
+  sl = c;
+}
 function obsConnect() {
   clearTimeout(oretry);
   if (ows) { try { ows.onclose = null; ows.close(); } catch {} ows = null; }
+  if (sl) { const alt = sl; sl = null; alt.schliessen(); }
+  if (istStreamlabs()) { if (!saved.obs.an || !saved.obs.host) { Object.assign(obs, { status: 'aus', fehler: saved.obs.an ? 'Adresse fehlt' : '' }); return obsStatus(); } return slConnect(); }
   const { host, port, an } = saved.obs;
   if (!an || !host) { Object.assign(obs, { status: 'aus', fehler: an ? 'Adresse fehlt' : '' }); return obsStatus(); }
   Object.assign(obs, { status: 'verbinde', fehler: '' }); obsStatus();
@@ -1548,7 +1587,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!secret.obsPasswort }, obsStatus: obs,
+      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
@@ -1608,6 +1647,7 @@ const server = http.createServer(async (req, res) => {
       if (b.passwortLoeschen) { delete secret.renderPasswort; writeJson(SECRET_FILE, secret); }
       saveSettings(); return json(res, 200, { ok: true });
     }
+    if (p === '/api/render/empfang' && req.method === 'POST' && istStreamlabs()) return json(res, 200, { ok: false, fehler: 'Mit Streamlabs nicht möglich – Streamlabs kann die nötigen OBS-Plugins (Shaderfilter, Source Clone) nicht laden. Die Live-Studio-Quellen laufen dort direkt als Browserquellen am PC.' });
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
       const r = typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Empfang am PC eingerichtet' : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
@@ -1741,16 +1781,31 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.lage === 'boolean') saved.obs.lage = b.lage;
       quellenStand = {}; lageStand = ''; saveSettings(); obsQuellenSync(); obsLageSync(); return json(res, 200, { ok: true, quellen: saved.obs.quellen });
     }
+    // Streamlabs: Browserquellen von Live-Studio in allen Szenen anlegen und einpassen
+    if (p === '/api/streamlabs/einrichten' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 4000)).toString() || '{}');
+      if (!istStreamlabs() || !sl || obs.status !== 'verbunden') return json(res, 200, { ok: false, fehler: 'Streamlabs ist nicht verbunden' });
+      let basis = ''; try { const u = new URL(String(b.basis || '')); if (/^https?:$/.test(u.protocol) && hostErlaubt(u.host) && !/^(localhost|127\.|\[::1\])/i.test(u.host)) basis = u.origin; } catch {}
+      if (!basis) return json(res, 200, { ok: false, fehler: 'Studio bitte über die Heimnetz-Adresse öffnen (z. B. http://192.168.1.10:8120), nicht über localhost – diese Adresse bekommt Streamlabs.' });
+      const r = await slEinrichten(sl.senden, sl.ue, basis); await slSzenenLaden();
+      remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'obs', text: r.ok ? 'Streamlabs eingerichtet' : 'Streamlabs einrichten: ' + r.fehler });
+      return json(res, 200, r);
+    }
     if (p === '/api/obs' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), altObs = (saved.obs?.host || '') + ':' + (saved.obs?.port || 4455);
-      saved.obs = { host: String(b.host || '').trim().slice(0, 100), port: Number(b.port) || 4455, an: !!b.an,
+      const app = b.app === 'streamlabs' ? 'streamlabs' : 'obs', altApp = saved.obs.app === 'streamlabs' ? 'streamlabs' : 'obs';
+      const wxh = v => (/^\s*\d{3,5}\s*[x×]\s*\d{3,5}\s*$/.test(String(v || '')) ? String(v).replace(/\s/g, '').replace('×', 'x') : '');
+      saved.obs = { app, host: String(b.host || '').trim().slice(0, 100), port: Number(b.port) || (app === 'streamlabs' ? 59650 : 4455), an: !!b.an,
+        leinwandQuer: wxh(b.leinwandQuer ?? saved.obs.leinwandQuer), leinwandHoch: wxh(b.leinwandHoch ?? saved.obs.leinwandHoch),
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
         lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false };
       quellenStand = {};
-      if (!(typeof b.passwort === 'string' && b.passwort) && secret.obsPasswort && altObs !== saved.obs.host + ':' + saved.obs.port) { delete secret.obsPasswort; writeJson(SECRET_FILE, secret); }
-      if (typeof b.passwort === 'string' && b.passwort) { secret.obsPasswort = b.passwort; writeJson(SECRET_FILE, secret); }
-      if (b.passwortLoeschen) { delete secret.obsPasswort; writeJson(SECRET_FILE, secret); }
+      // Geheimnis je Programm: OBS-Passwort bzw. Streamlabs-API-Token. Neue Adresse ohne neues Geheimnis → altes verwerfen (kein Abfluss an fremde Adresse)
+      const gk = app === 'streamlabs' ? 'slToken' : 'obsPasswort';
+      if (!(typeof b.passwort === 'string' && b.passwort) && secret[gk] && (altObs !== saved.obs.host + ':' + saved.obs.port || altApp !== app)) { delete secret[gk]; writeJson(SECRET_FILE, secret); }
+      if (typeof b.passwort === 'string' && b.passwort) { secret[gk] = b.passwort.trim().slice(0, 500); writeJson(SECRET_FILE, secret); }
+      if (b.passwortLoeschen) { delete secret[gk]; writeJson(SECRET_FILE, secret); }
       saveSettings(); obsConnect(); return json(res, 200, { ok: true });
     }
     // ---------- Hue ----------

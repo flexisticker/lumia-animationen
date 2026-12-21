@@ -10,3 +10,8 @@ DATA_DIR=/tmp/lstest MEDIA_DIR=$PWD/medien PORT=8147 node app/server.mjs &
 NODE_PATH=$(npm root -g) node werkzeuge/test/gesamttest.cjs   # Ergebnis: „ALLES OK“ oder Liste mit ✗
 ```
 Mit frischem DATA_DIR starten (der Test verändert Einstellungen).
+
+## Streamlabs-Nachbau
+
+`SL_DUAL=1 node werkzeuge/test/streamlabs-nachbau.mjs` (Port 59651, Token `test-token`, mit Dual Output 1920×1080 + 720×1280).
+Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream?an=1`, `/wechsel?name=Gaming`, `/zustand` (Szenen, Knoten, Quellen).
