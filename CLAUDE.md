@@ -418,3 +418,4 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   eingepasst, je Leinwand nur das passende Format sichtbar, bei zwei Formaten Quer-Quellen stumm (`AudioSource.setMuted`), wiederholbar. Render-Server-Empfang (SRT) mit Streamlabs gesperrt (keine OBS-Plugins).
   Nur gegen Nachbau getestet (`werkzeuge/test/streamlabs-nachbau.mjs`), Gesamttest ALLES OK. **Ungeprüft mit echtem Streamlabs:** Methoden-/Feldnamen (display, baseResolutions, setMuted, addSource), ob neue Quellen bei Dual Output automatisch in der Hochkant-Leinwand landen.
   Fernzugriff auf Michaels PC aus der Cloud-Sitzung ging nicht (Ordner „Claude Ordner“ auf SuperPC wird Cloud-Sitzungen nicht angeboten).
+- 21.12.2026: Fix: Container startete nicht (`Cannot find module '/app/streamlabs.mjs'`) – Dockerfile kopierte nur `server.mjs`. **Neue Dateien unter `app/` immer auch im Dockerfile kopieren** (geprüft mit nachgebautem /app-Aufbau).
