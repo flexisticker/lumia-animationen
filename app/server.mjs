@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import dgram from 'node:dgram';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
@@ -1031,6 +1032,33 @@ function obsSitzung(host, port, passwort) {
     ws.onerror = () => {};
   });
 }
+// Anklopfen beim SRT-Ausgang („Induction“-Paket): ein wartender Ausgang antwortet, ohne dass eine Verbindung entsteht; sendet er schon oder steht er, kommt nichts.
+// Nötig, weil OBS „Ausgang aus“ meldet, solange er auf den ersten PC wartet – ein zweites StartStream in dieser Zeit legt den Ausgang (und OBS) lahm.
+let anklopfenGeht = false, startOffen = false;
+function srtWartet(host, port, frist = 1200) { return new Promise(res => {
+  const u = dgram.createSocket('udp4'), p = Buffer.alloc(64); let zu = false;
+  const ende = x => { if (zu) return; zu = true; clearInterval(iv); clearTimeout(to); try { u.close(); } catch {} if (x) anklopfenGeht = true; res(x); };
+  p.writeUInt32BE(0x80000000, 0); p.writeUInt32BE(4, 16); p.writeUInt32BE(2, 20); p.writeUInt32BE(1, 24); p.writeUInt32BE(1500, 28); p.writeUInt32BE(8192, 32); p.writeUInt32BE(1, 36); p.writeUInt32BE(0x4c53, 40);
+  const senden = () => { if (!zu) u.send(p, Number(port), host, () => {}); };
+  const iv = setInterval(senden, 300), to = setTimeout(() => ende(false), frist);
+  u.on('message', (m, von) => { if (von.port === Number(port) && m.length >= 16 && m.readUInt32BE(0) === 0x80000000) ende(true); });
+  u.on('error', () => ende(false)); senden(); }); }
+// Stand des Ausgangs: sendet | wartet (auf den PC) | haengt (an, aber weder Daten noch Antwort) | aus | unklar (OBS antwortet nicht)
+async function ausgangStand(s, R) {
+  const a = await s.anfrage('GetStreamStatus'); if (!a.ok) return { stand: 'unklar', mbit: 0 };
+  if (await srtWartet(R.host, R.srtPort)) return { stand: 'wartet', mbit: 0 };
+  const t = Date.now(); await new Promise(r => setTimeout(r, 1500)); const b = await s.anfrage('GetStreamStatus'); if (!b.ok) return { stand: 'unklar', mbit: 0 };
+  const mbit = (Number(b.data.outputBytes || 0) - Number(a.data.outputBytes || 0)) * 8 / Math.max(1, Date.now() - t) / 1000;
+  return { stand: !b.data.outputActive ? 'aus' : mbit > 0.05 ? 'sendet' : 'haengt', mbit };
+}
+// Nur starten, wenn der Ausgang wirklich steht. Konnte noch nie angeklopft werden (UDP gesperrt?), höchstens ein Startversuch.
+async function ausgangStarten(s, R) {
+  const st = await s.anfrage('GetStreamStatus'); if (!st.ok) return st;
+  if (st.data.outputActive) { startOffen = false; return { ok: true }; }
+  if (await srtWartet(R.host, R.srtPort)) return { ok: true };
+  if (startOffen && !anklopfenGeht) return { ok: true };
+  startOffen = true; return s.anfrage('StartStream');
+}
 async function renderEinrichten(basisUrl) {
   const R = saved.render;
   if (!R.host) return { ok: false, fehler: 'Adresse des Render-Servers fehlt' };
@@ -1039,6 +1067,10 @@ async function renderEinrichten(basisUrl) {
   try {
     const v = await s.anfrage('GetVersion'); log.push('OBS ' + ((v.data || {}).obsVersion || '?'));
     // laufender Ausgang blockiert Änderungen an Bildrate/Arbeitsfläche → erst anhalten (bei SRT startet er am Ende neu)
+    // Wartet er gerade auf den PC, würde Anhalten/Neustarten OBS einfrieren → kurz auf die Einwahl warten, sonst nur Einstellungen setzen
+    let wartet = R.modus === 'srt' && await srtWartet(R.host, R.srtPort);
+    for (let i = 0; wartet && i < 6; i++) { if (i === 2) await pcNeuEinwaehlen(); await new Promise(r => setTimeout(r, 1000)); wartet = await srtWartet(R.host, R.srtPort); }
+    if (wartet) return { ok: false, fehler: 'Der Render-Server wartet auf dein OBS am PC, darum kann gerade nichts geändert werden. OBS am PC öffnen und „Empfang einrichten“ drücken – oder „⟳ Render-Server neu starten“ und danach nochmal hier drücken.', log };
     const st0 = await s.anfrage('GetStreamStatus'); if (st0.ok && st0.data.outputActive) { await s.anfrage('StopStream'); await new Promise(r => setTimeout(r, 2000)); }
     const fk = await s.anfrage('GetSourceFilterKindList');
     const kinds = (fk.data && fk.data.sourceFilterKinds) || [];
@@ -1087,6 +1119,8 @@ async function renderEinrichten(basisUrl) {
   } finally { s.schliessen(); }
 }
 // Atlas-Szenen im Render-OBS + Ausgang über die Grafikkarte (NVENC) als SRT an den PC
+// Medienquelle am PC neu starten = neue Einwahl beim Render-Server
+const pcNeuEinwaehlen = () => obs.status === 'verbunden' ? obsRequest('TriggerMediaInputAction', { inputName: 'Live-Studio Atlas (SRT)', mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART' }).catch(() => null) : null;
 async function atlasEinrichten(s, R, log, fps) {
   const fk = await s.anfrage('GetSourceFilterKindList');
   if (!((fk.data && fk.data.sourceFilterKinds) || []).includes('shader_filter')) return { ok: false, fehler: 'Im Render-OBS fehlt das Plugin „Shaderfilter“ – Render-Server-Image aktualisieren' };
@@ -1122,7 +1156,7 @@ async function atlasEinrichten(s, R, log, fps) {
   const url = `srt://0.0.0.0:${R.srtPort}?mode=listener&latency=${R.latenzMs * 1000}&pkt_size=1316`;
   const ss = await s.anfrage('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server: url, key: '', use_auth: false } });
   if (!ss.ok) return { ok: false, fehler: 'Stream-Ziel nicht setzbar: ' + ss.fehler };
-  const go = await s.anfrage('StartStream');
+  const go = await ausgangStarten(s, R);
   await new Promise(r => setTimeout(r, 3000));
   const st = await s.anfrage('GetStreamStatus');
   const laeuft = st.ok && st.data.outputActive;
@@ -1185,30 +1219,32 @@ async function empfangPruefen() {
   const foto = async (frage, quelle, titel) => { const daten = await obsFoto(frage, quelle); if (daten) bilder.push({ titel, daten }); else log.push('⚠️ Kein Foto von ' + titel); };
   const warte = ms => new Promise(r => setTimeout(r, ms));
   const medien = async () => { const st = await obsRequest('GetMediaInputStatus', { inputName: atlas }); return st.ok ? String(st.data.mediaState || '').replace('OBS_MEDIA_STATE_', '') : 'FEHLT'; };
+  let sendet = false;
   // 1. Render-Server
   const s = await obsSitzung(R.host, R.port, secret.renderPasswort);
   if (s.fehler) log.push('⚠️ 1. Render-Server: ' + s.fehler);
   else try {
     if (R.modus !== 'srt') log.push('⚠️ 1. Übertragung steht auf NDI – oben „SRT über die Grafikkarte“ wählen und „Render-Server einrichten“ drücken');
-    let st = await s.anfrage('GetStreamStatus');
-    if (st.ok && !st.data.outputActive && R.modus === 'srt') { const go = await s.anfrage('StartStream'); await warte(3000); st = await s.anfrage('GetStreamStatus');
-      log.push((st.ok && st.data.outputActive ? '✓ ' : '⚠️ ') + '1. Render-Server: Ausgang stand still, neu gestartet' + (go.ok ? '' : ' – ' + go.fehler)); }
-    // Nach dem Einrichten wählt sich der PC neu ein, das dauert mit Neuverbinden bis ca. 20 s
-    for (let i = 0; i < 20 && (await medien()) !== 'PLAYING'; i++) await warte(1000);
-    const b1 = await s.anfrage('GetStreamStatus'); await warte(1500); const b2 = await s.anfrage('GetStreamStatus');
-    const mbit = b1.ok && b2.ok ? (Number(b2.data.outputBytes || 0) - Number(b1.data.outputBytes || 0)) * 8 / 1.5 / 1e6 : 0;
-    log.push(b2.ok && b2.data.outputActive && mbit > 0.05 ? '✓ 1. Render-Server sendet (' + mbit.toFixed(1) + ' Mbit/s)' : '⚠️ 1. Render-Server sendet keine Daten' + (b2.ok && b2.data.outputActive ? ' (Ausgang ist an, aber kein PC verbunden)' : ' (Ausgang ist aus – „⟳ Render-Server neu starten“)'));
+    let A = await ausgangStand(s, R);
+    if (A.stand === 'aus' && R.modus === 'srt') { const go = await ausgangStarten(s, R); log.push((go.ok ? '✓ ' : '⚠️ ') + '1. Render-Server: Ausgang stand still, neu gestartet' + (go.ok ? '' : ' – ' + go.fehler)); }
+    // Der PC wählt sich jede Sekunde neu ein; klappt das nicht, einmal die Medienquelle am PC anstoßen (bis ca. 20 s)
+    for (let i = 0; i < 7 && A.stand !== 'sendet'; i++) { if (i === 2 && await medien() !== 'FEHLT') await pcNeuEinwaehlen(); await warte(1500); A = await ausgangStand(s, R); }
+    sendet = A.stand === 'sendet';
+    log.push(sendet ? '✓ 1. Render-Server sendet (' + A.mbit.toFixed(1) + ' Mbit/s)'
+      : A.stand === 'wartet' ? '⚠️ 1. Render-Server ist bereit und wartet, aber dein PC kommt nicht bei ihm an (' + R.host + ', UDP-Port ' + R.srtPort + '). Am PC prüfen: Windows-Firewall bzw. Virenscanner für OBS, VPN aus, PC im richtigen Netz.'
+      : A.stand === 'haengt' ? '⚠️ 1. Der Ausgang des Render-Servers hängt (an, sendet aber nichts) – „⟳ Render-Server neu starten“ drücken, eine Minute warten, nochmal prüfen'
+      : '⚠️ 1. Render-Server sendet nicht (Ausgang ist aus) – „⟳ Render-Server neu starten“ drücken, eine Minute warten, nochmal prüfen');
     const sz = await s.anfrage('GetCurrentProgramScene'), name = sz.ok && (sz.data.currentProgramSceneName || sz.data.sceneName);
     if (R.modus === 'srt' && name && name !== 'Live-Studio Atlas') log.push('⚠️ 1. Im Render-OBS läuft die falsche Szene („' + name + '“) – „Render-Server einrichten“ drücken');
     await foto(s.anfrage, 'Live-Studio Atlas', '1. Render-Server zeichnet');
   } finally { s.schliessen(); }
   // 2. Medienquelle am PC
   const z = await medien();
-  log.push(z === 'PLAYING' ? '✓ 2. Dein OBS spielt den Stream ab' : z === 'FEHLT' ? '⚠️ 2. In deinem OBS fehlt „' + atlas + '“ – „Empfang einrichten“ drücken' : '⚠️ 2. Dein OBS bekommt den Stream nicht (' + z.toLowerCase() + ') – Weg vom PC zu ' + R.host + ', Port ' + R.srtPort + ' (UDP)');
-  if (z !== 'FEHLT') await foto(obsRequest, atlas, '2. Kommt am PC an');
+  log.push(z === 'PLAYING' && sendet ? '✓ 2. Dein OBS spielt den Stream ab' : z === 'FEHLT' ? '⚠️ 2. In deinem OBS fehlt „' + atlas + '“ – „Empfang einrichten“ drücken' : '⚠️ 2. Dein OBS bekommt keinen Stream – Weg vom PC zu ' + R.host + ', Port ' + R.srtPort + ' (UDP)');
+  if (z !== 'FEHLT' && sendet) await foto(obsRequest, atlas, '2. Kommt am PC an');
   // 3. LS-Quellen am PC
   const tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
-  if (z !== 'FEHLT') for (const f of R.formate) { await foto(obsRequest, 'LS ' + f, '3. LS ' + f);
+  if (z !== 'FEHLT' && sendet) for (const f of R.formate) { await foto(obsRequest, 'LS ' + f, '3. LS ' + f);
     if (f === tonF) { const m = await obsRequest('GetInputMute', { inputName: 'LS ' + f }); if (m.ok && m.data.inputMuted) log.push('⚠️ 3. „LS ' + f + '“ ist in OBS stumm geschaltet – darüber kommt der Ton'); } }
   // 4. Liegen sie sichtbar in den eigenen Szenen?
   const sl2 = await obsRequest('GetSceneList', {}), laufend = sl2.ok ? sl2.data.currentProgramSceneName : '', wo = {}; let da = false;
@@ -1303,12 +1339,18 @@ async function pcVorneLokal(lokal) {
   return log;
 }
 // Wächter: SRT-Ausgang im Render-OBS läuft? Sonst neu starten (z. B. nach Neustart des Containers oder wenn der PC später kommt)
-let renderWache = false;
+let renderWache = false, haengtSeit = 0;
 setInterval(async () => {
   const R = saved.render; if (R.modus !== 'srt' || !R.host || !R.aktiv || renderWache) return;
   renderWache = true;
-  try { const s = await obsSitzung(R.host, R.port, secret.renderPasswort); if (s.fehler) return;
-    try { const st = await s.anfrage('GetStreamStatus'); if (st.ok && !st.data.outputActive) await s.anfrage('StartStream'); } finally { s.schliessen(); }
+  try { const s = await obsSitzung(R.host, R.port, secret.renderPasswort); if (s.fehler) { startOffen = false; haengtSeit = 0; return; }
+    try { const A = await ausgangStand(s, R);
+      if (A.stand === 'aus') await ausgangStarten(s, R); else startOffen = false;
+      // an, aber über eine Minute weder Daten noch Antwort (z. B. lange Neuverbinden-Pause von OBS) → einmal aus und an
+      if (A.stand !== 'haengt' || !anklopfenGeht) haengtSeit = 0;
+      else if (!haengtSeit) haengtSeit = Date.now();
+      else if (Date.now() - haengtSeit > 55000) { haengtSeit = 0; await s.anfrage('StopStream'); await new Promise(r => setTimeout(r, 2500)); await ausgangStarten(s, R); }
+    } finally { s.schliessen(); }
   } catch {} finally { renderWache = false; }
 }, 30000);
 async function renderNeuLaden() {

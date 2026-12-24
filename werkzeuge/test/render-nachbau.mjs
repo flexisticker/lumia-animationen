@@ -2,6 +2,8 @@
 // Aufruf: node werkzeuge/test/render-nachbau.mjs [port]   (Standard 4467)
 import http from 'node:http'; import crypto from 'node:crypto';
 const port = Number(process.argv[2]) || 4467; const da = new Set();
+// WARTET=1: Ausgang lauscht wie echtes OBS auf den ersten PC (meldet „aus“, antwortet aber auf das Anklopfen per UDP 9710)
+if (process.env.WARTET) { const u = (await import('node:dgram')).createSocket('udp4'); u.on('message', (m, r) => u.send(m, r.port, r.address)); u.bind(9710); }
 const srv = http.createServer((q, r) => r.end('render-nachbau')); srv.on('upgrade', (req, sock) => {
   const key = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + key + '\r\n\r\n');

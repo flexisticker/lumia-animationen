@@ -437,3 +437,9 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   **Behalten:** die entknisterten Lo-Fi-/Chill-Dateien. Render-Server-Image wird nicht mehr neu gebaut, sondern `latest` zeigt fest auf das Image `:7733028…` (Workflow-Job `renderer`).
 - 24.12.2026 spät: **Zurücksetzen wieder aufgehoben** (Michael: alter Stand half nicht, lag also nicht an der neuen Version). Code, Render-Server-Image (wird wieder gebaut) und Tests wie 5d9b6eb; die Einträge 21.–24.12. gelten wieder.
   Bild/Ton-Ausfall weiter ungeklärt; Michael vermutet Streamlabs auf dem PC und deinstalliert es.
+- 24.12.2026 nachts: **Doppelstart des SRT-Ausgangs behoben** (sehr wahrscheinliche Ursache für „kein Hintergrund am PC“, bei Michael noch zu bestätigen). OBS meldet `outputActive: false`, solange der lauschende Ausgang auf den ersten PC wartet;
+  Wächter (alle 30 s) und „Render-Server einrichten“ schickten dann erneut `StartStream`. Mit echtem OBS 30 nachgestellt: „failed to start“, Knopf „Stream starten“, 00:00:00, Fehlerfenster (wie auf Michaels Screenshot); laut Quellcode von OBS 32 blockiert es dort die Oberfläche.
+  Jetzt `srtWartet()` = SRT-Induction-Paket per UDP (wartender Ausgang antwortet, es entsteht keine Verbindung), `ausgangStand()` sendet|wartet|haengt|aus|unklar, `ausgangStarten()` startet nur, wenn er wirklich steht – **nie direkt `StartStream` rufen**.
+  „Einrichten“ bricht mit Hinweis ab, solange der Ausgang wartet. Prüfung nennt den Fall, stößt die Medienquelle am PC neu an (`pcNeuEinwaehlen`); „✓ 2. spielt ab“ nur noch bei echten Daten (OBS meldet PLAYING schon beim Verbinden).
+  Hängt er über eine Minute, schaltet der Wächter ihn einmal aus und an. Geprüft: echtes OBS 30 + ffmpeg als PC (nur 1 Start in 80 s, Bild kommt an), Nachbauten (`WARTET=1`), Gesamttest ALLES OK. Nicht geprüft: OBS 32 mit NVENC.
+  Michael nutzt solange alle Quellen als Browserquelle direkt am PC (hoch + quer).
