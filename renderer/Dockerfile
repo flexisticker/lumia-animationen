@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 DISPLAY=:1 HOME=/home/obs \
     __GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl jq sudo software-properties-common gpg-agent \
-      xvfb x11vnc novnc websockify openbox wmctrl dbus-x11 xauth fonts-dejavu fonts-noto-color-emoji \
+      xvfb x11vnc novnc websockify openbox dbus-x11 xauth fonts-dejavu fonts-noto-color-emoji \
       avahi-daemon libnss3 libxss1 libasound2t64 pulseaudio \
       libgl1 libegl1 libgl1-mesa-dri libegl-mesa0 libglx-mesa0 mesa-utils \
       xserver-xorg-core kmod pkg-config libglvnd-dev procps \

@@ -14,7 +14,7 @@ async function load() {
 const NAV = [
   ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['test', '🧪', 'Testen'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
-  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
+  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['obs', '🎥', 'OBS & Fenster-Quellen'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
@@ -69,7 +69,7 @@ function start(m) {
   const L = S.status, O = S.obsStatus || {}, H = S.hue || {};
   m.append(h('div', { class: 'kacheln' },
     kachel('lumia', '🔌', 'Lumia (Alerts)', !S.lumia.an ? 'Aus – ohne Lumia kommen keine TikTok-/Twitch-Ereignisse an.' : L.status === 'verbunden' ? 'Verbunden · ' + (L.ereignisse || 0) + ' Ereignisse seit dem Start' : (L.fehler || 'Nicht verbunden')),
-    kachel('obs', '🎥', S.obs.app === 'streamlabs' ? 'Streamlabs' : 'OBS', !S.obs.an ? 'Aus – Szenenwechsel und Quellen schalten gehen nur mit OBS-Kopplung.' : O.status === 'verbunden' ? 'Verbunden · Szene „' + (O.aktuell || '?') + '“' : (O.fehler || 'Nicht verbunden')),
+    kachel('obs', '🎥', 'OBS', !S.obs.an ? 'Aus – Szenenwechsel und Quellen schalten gehen nur mit OBS-Kopplung.' : O.status === 'verbunden' ? 'Verbunden · Szene „' + (O.aktuell || '?') + '“' : (O.fehler || 'Nicht verbunden')),
     kachel('licht', '💡', 'Licht (Hue)', !H.gekoppelt ? 'Noch nicht gekoppelt.' : !H.an ? 'Gekoppelt, aber aus.' : H.status === 'fehler' ? H.fehler : (H.lampen || []).length + ' Lampe(n) · ' + (H.live ? 'folgt dem Stream' : 'pausiert')),
     kachel('sprache', '🗣️', 'Sprachausgabe', !(S.tts && S.tts.schluessel) ? 'Kein ElevenLabs-Schlüssel – Danke-Stimme ist aus.' : S.tts.stimme ? 'Stimme: ' + (S.tts.stimmeName || S.tts.stimme) : 'Schlüssel da, aber keine Stimme gewählt.'),
     kachel('quellen', '🔗', 'Browserquellen', 'Vorne: ' + zahl('vorne', 'hoch') + ' hoch / ' + zahl('vorne', 'quer') + ' quer · Hinten: ' + zahl('hinten', 'hoch') + ' hoch / ' + zahl('hinten', 'quer') + ' quer · Tablet: ' + zahl('aktion'))));
@@ -134,13 +134,7 @@ async function renderPage(m) {
   const srtBox = h('div', {}, field('SRT-Port (UDP)', srtPort), field('Puffer (ms) – höher = ruhiger, aber später', latenz), field('Bitrate (kbit/s)', kbps), field('Codec', codec));
   const sichtbar = () => { srtBox.style.display = modus.value === 'srt' ? '' : 'none'; };
   modus.onchange = sichtbar; sichtbar();
-  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', { class: l.startsWith('⚠') ? 'warntext' : '' }, l)),
-    ...(r.bilder || []).map(b => h('div', { style: 'display:inline-block;margin:10px 10px 0 0;vertical-align:top' }, h('div', { class: 'hint' }, b.titel), h('img', { src: b.daten, alt: b.titel, style: 'max-width:240px;max-height:240px;border:1px solid #666;background:#444' }))));
-    ausgabe.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast(r.ok ? titel : r.fehler, r.ok && !(r.log || []).some(l => l.startsWith('⚠')) ? '' : 'warn'); };
-  // Knopf mit sichtbarem Ablauf: sperrt sich, zeigt „läuft“, und meldet auch Verbindungsfehler
-  const ablauf = (daten, titel, vorher) => async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = '⏳ läuft …';
-    try { if (vorher) await vorher(); const a = await post('/api/render/empfang', daten); zeige(await a.json().catch(() => ({ ok: false, fehler: 'Live-Studio antwortet nicht richtig (Code ' + a.status + ')' })), titel); }
-    catch (x) { zeige({ ok: false, fehler: 'Live-Studio nicht erreichbar: ' + x.message }); } finally { b.disabled = false; b.textContent = t; } };
+  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', {}, l))); };
   const speichern = () => post('/api/render', { host: host.value, port: port.value, passwort: pw.value, url: url.value, fps: fps.value, formate: boxen.filter(([, c]) => c.checked).map(([f]) => f),
     modus: modus.value, ziel: ziel.value, srtPort: srtPort.value, latenzMs: latenz.value, kbps: kbps.value, codec: codec.value });
   m.append(h('h1', {}, 'Render-Server'),
@@ -167,14 +161,13 @@ async function renderPage(m) {
       h('p', {}, '3. „NDI-Quellen ersetzen“ setzt in allen Szenen (auch Hochkant) die passende LS-Quelle an die Stelle der NDI-Quelle und blendet NDI nur aus – zurück geht jederzeit mit „Zurück zu NDI“.'),
       h('p', { class: 'hint' }, 'Dein OBS wählt sich beim Render-Server ein und verbindet sich nach einem Abbruch selbst neu. Reihenfolge egal – beide Knöpfe dürfen jederzeit wiederholt werden.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', onclick: ablauf({}, 'Empfang am PC eingerichtet', speichern) }, 'Empfang einrichten'),
-        h('button', { class: 'b', onclick: ablauf({ umstellen: true }, 'Empfang eingerichtet und NDI-Quellen ersetzt', speichern) }, 'Empfang einrichten + NDI-Quellen ersetzen'),
-        h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI'),
-        h('button', { class: 'b', onclick: ablauf({ pruefen: true }, 'Prüfung fertig') }, '🔍 Bild & Ton prüfen')),
+        h('button', { class: 'b p', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', {}).then(x => x.json()), 'Empfang am PC eingerichtet'); } }, 'Empfang einrichten'),
+        h('button', { class: 'b', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', { umstellen: true }).then(x => x.json()), 'Empfang eingerichtet und NDI-Quellen ersetzt'); } }, 'Empfang einrichten + NDI-Quellen ersetzen'),
+        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { nurTauschen: true, richtung: 'ndi' }).then(x => x.json()), 'Zurück zu NDI') }, 'Zurück zu NDI')),
       h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alerts und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', onclick: ablauf({ vorneLokal: true }, 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
-        h('button', { class: 'b', onclick: ablauf({ vorneLokal: false }, 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
+        h('button', { class: 'b p', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: true }).then(x => x.json()), 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
+        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: false }).then(x => x.json()), 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
     h('h2', {}, 'In deinem OBS (Stream-PC) bei NDI'),
     h('div', { class: 'card' }, ...[
       '1. Plugin „DistroAV“ installieren (kostenlos, github.com/DistroAV/DistroAV) – es bringt die NDI-Laufzeit mit.',
@@ -346,7 +339,7 @@ function settingsPage(bereich, title, hint) {
 // ---------- Spiele & OBS ----------
 function obsStatusPill(st) {
   const map = { verbunden: ['ok', 'verbunden'], verbinde: ['warn', 'verbinde …'], getrennt: ['err', 'getrennt'], fehler: ['err', 'Fehler'], aus: ['', 'aus'] };
-  const [c, t] = map[(st || {}).status] || ['', '?']; return h('span', { class: 'pill ' + c }, (S.obs.app === 'streamlabs' ? 'Streamlabs' : 'OBS') + ': ' + t + (st && st.aktuell ? ' · Szene „' + st.aktuell + '“' : ''));
+  const [c, t] = map[(st || {}).status] || ['', '?']; return h('span', { class: 'pill ' + c }, 'OBS: ' + t + (st && st.aktuell ? ' · Szene „' + st.aktuell + '“' : ''));
 }
 function sceneSelect(value, onchange, leer) {
   const sel = h('select', { onchange: e => onchange(e.target.value) });
@@ -357,15 +350,10 @@ function sceneSelect(value, onchange, leer) {
 }
 function obsPage(m) {
   const O = { ...S.obs };
-  m.append(h('h1', {}, 'OBS / Streamlabs & Fenster-Quellen'), h('p', { class: 'hint' }, 'Gilt für OBS Studio und Streamlabs Desktop (Auswahl unten). Szene wechseln = Modus wechselt automatisch. Modus/Spiel am Tablet = OBS springt in die passende Szene. Und: Fenster auf/zu = die zugehörige OBS-Quelle wird mit ein-/ausgeschaltet.'));
+  m.append(h('h1', {}, 'OBS & Fenster-Quellen'), h('p', { class: 'hint' }, 'OBS-Szene wechseln = Modus wechselt automatisch. Modus/Spiel am Tablet = OBS springt in die passende Szene. Und: Fenster auf/zu = die zugehörige OBS-Quelle wird mit ein-/ausgeschaltet.'));
   const host = h('input', { type: 'text', value: O.host || '', placeholder: 'IP des Stream-PCs, z. B. 192.168.175.20' });
-  const SL = O.app === 'streamlabs';
-  const port = h('input', { type: 'number', value: O.port || (SL ? 59650 : 4455) });
-  const pw = h('input', { type: 'password', placeholder: O.passwort ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : SL ? 'API-Token aus Streamlabs' : 'Passwort aus OBS' });
-  const app = h('select', { onchange: () => { port.value = app.value === 'streamlabs' ? 59650 : 4455; pw.placeholder = app.value === 'streamlabs' ? 'API-Token aus Streamlabs' : 'Passwort aus OBS'; } },
-    h('option', { value: 'obs', ...(SL ? {} : { selected: '' }) }, 'OBS Studio'), h('option', { value: 'streamlabs', ...(SL ? { selected: '' } : {}) }, 'Streamlabs Desktop'));
-  const lwQ = h('input', { type: 'text', value: O.leinwandQuer || '', placeholder: 'automatisch (z. B. 1920x1080)' });
-  const lwH = h('input', { type: 'text', value: O.leinwandHoch || '', placeholder: 'automatisch (z. B. 1080x1920)' });
+  const port = h('input', { type: 'number', value: O.port || 4455 });
+  const pw = h('input', { type: 'password', placeholder: O.passwort ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : 'Passwort aus OBS' });
   const an = h('input', { type: 'checkbox' }); an.checked = !!O.an;
   const folgen = h('input', { type: 'checkbox' }); folgen.checked = O.folgen !== false;
   const steuern = h('input', { type: 'checkbox' }); steuern.checked = O.steuern !== false;
@@ -404,30 +392,15 @@ function obsPage(m) {
       h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel, Drucker und Schreibtisch werden in OBS genau in ihr Fenster gesetzt (Breite/Höhe/Mitte aus „Hintergrund & Kameras“). Aus = du stellst die Quellen in OBS selbst ein.')),
     zeile('spiel', '🪟', 'Spielfenster', F[1]), zeile('drucker', '🖨️', 'Drucker-Kamera', F[2]), zeile('schreibtisch', '🖥️', 'Schreibtisch-Kamera', F[3]), zeile('monitor', '📺', 'Drucker im Wand-Monitor', F['monitor-drucker']),
     !verbunden ? h('p', { class: 'hint warntext' }, 'OBS ist gerade nicht verbunden – deshalb gibt es keine Auswahlliste. Du kannst die Namen trotzdem eintippen, geschaltet wird sobald OBS verbunden ist.') : null));
-  if (SL) {
-    const out = h('div', {});
-    m.append(h('h2', {}, 'Streamlabs per Knopfdruck einrichten'), h('div', { class: 'card' },
-      h('p', { class: 'hint' }, 'Legt in Streamlabs die Browserquellen „Live-Studio Hintergrund“ und „Live-Studio Animationen“ an (hochkant und/oder quer, passend zu deinen Leinwänden), fügt sie in alle Szenen ganz oben ein, passt sie auf die Leinwand ein und blendet in der Hochkant-Leinwand nur die Hochkant-Quellen ein. Mehrfach drücken ist ungefährlich – vorhandene Quellen werden nur aktualisiert.'),
-      h('div', { class: 'row' }, h('button', { class: 'b p', ...(verbunden ? {} : { disabled: '' }), onclick: async e => {
-        e.target.disabled = true; out.innerHTML = ''; out.append(h('p', { class: 'hint' }, 'Richte ein …'));
-        const r = await (await post('/api/streamlabs/einrichten', { basis: location.origin })).json(); e.target.disabled = false; out.innerHTML = '';
-        if (!r.ok) { out.append(h('p', { class: 'hint warntext' }, r.fehler)); toast(r.fehler, 'warn'); return; }
-        for (const z of r.log || []) out.append(h('div', { class: z.startsWith('⚠') ? 'hint warntext' : 'hint' }, z)); toast('Streamlabs eingerichtet'); } }, '✨ In Streamlabs einrichten'),
-        verbunden ? null : h('span', { class: 'hint' }, 'Erst unten verbinden.')),
-      out,
-      h('p', { class: 'hint' }, 'Danach in Streamlabs prüfen: Kameras und Spiel liegen unter den Live-Studio-Quellen. Die Szenen aus OBS holst du dir einmalig in Streamlabs über Einstellungen → Szenensammlungen → „Aus OBS importieren“.')));
-  }
   m.append(h('h2', {}, 'Verbindung & Szenen'), h('div', { class: 'card' },
-    field('Programm', app), field('Verbindung an', an), field('IP-Adresse des Stream-PCs', host), field('Port', port), field(SL ? 'API-Token' : 'Passwort', pw),
-    SL ? field('Leinwand quer (nur falls falsch erkannt)', lwQ) : null, SL ? field('Leinwand hochkant / Dual Output (nur falls falsch erkannt)', lwH) : null,
+    field('Verbindung an', an), field('IP-Adresse des Stream-PCs', host), field('Port', port), field('Passwort', pw),
     field('Szene für Hintergründe mit Spielfenster (Spiele, Werkstatt)', sceneSelect(sz, v => (sz = v), '– automatisch (Name enthält „Gaming“, „Zock“ …) –')),
     field('Szene für Hintergründe ohne Spielfenster (Talk, Party, Specials)', sceneSelect(sp, v => (sp = v), '– automatisch (Name enthält „Party“, „Chat“ …) –')),
     field('OBS-Szene schaltet den Hintergrund', folgen), field('Hintergrund schaltet die OBS-Szene', steuern),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', onclick: async () => {
-      await post('/api/obs', { app: app.value, leinwandQuer: lwQ.value, leinwandHoch: lwH.value, host: host.value, port: port.value, an: an.checked, passwort: pw.value, szeneZocken: sz, szeneParty: sp, folgen: folgen.checked, steuern: steuern.checked, quellen: qu });
-      pw.value = ''; toast('Gespeichert – verbinde mit ' + (app.value === 'streamlabs' ? 'Streamlabs' : 'OBS') + ' …'); setTimeout(reload, 1500); } }, 'Speichern & verbinden'), obsStatusPill(S.obsStatus)),
+      await post('/api/obs', { host: host.value, port: port.value, an: an.checked, passwort: pw.value, szeneZocken: sz, szeneParty: sp, folgen: folgen.checked, steuern: steuern.checked, quellen: qu });
+      pw.value = ''; toast('Gespeichert – verbinde mit OBS …'); setTimeout(reload, 1500); } }, 'Speichern & verbinden'), obsStatusPill(S.obsStatus)),
     S.obsStatus.fehler ? h('p', { class: 'hint warntext' }, S.obsStatus.fehler) : null,
-    SL ? h('p', { class: 'hint' }, 'In Streamlabs Desktop: Einstellungen (Zahnrad) → Remote Control → auf den QR-Code klicken → „Details anzeigen“ → Token kopieren und hier eintragen. Port 59650. Fragt Windows nach der Firewall, „Zulassen“ (privates Netzwerk). Was mit Streamlabs nicht geht: Empfang vom Render-Server (braucht OBS-Plugins).') :
     h('p', { class: 'hint' }, 'In OBS: Werkzeuge → WebSocket-Server-Einstellungen → „WebSocket-Server aktivieren“, Port 4455, Passwort festlegen (dort auch „Verbindungsinfo anzeigen“). Die Szenen-Listen füllen sich nach dem Verbinden. Eigene Szene je Spiel stellst du unter „Spiele“ ein.')));
 }
 function spielePage(m) {

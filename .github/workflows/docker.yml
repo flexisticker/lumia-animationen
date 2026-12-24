@@ -42,12 +42,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: renderer
-          push: true
-          secrets: |
-            GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}
-          tags: |
-            ghcr.io/flexisticker/live-studio-renderer:latest
-            ghcr.io/flexisticker/live-studio-renderer:${{ github.sha }}
+      # Festgehalten auf dem Stand vom 19.12.2026 (vor dem Streamlabs-Umbau, lief nachweislich): „latest“ zeigt auf genau dieses Image.
+      # Ein Neubau würde neuere OBS-/Plugin-Versionen ziehen. Für Änderungen unter renderer/ hier wieder docker/build-push-action mit context: renderer einsetzen
+      # (secrets GITHUB_TOKEN, Tags latest + sha; siehe Git-Historie vor dem 24.12.2026).
+      - uses: docker/setup-buildx-action@v3
+      - name: Bewährtes Render-Server-Image als latest setzen
+        run: docker buildx imagetools create -t ghcr.io/flexisticker/live-studio-renderer:latest ghcr.io/flexisticker/live-studio-renderer:7733028bab7a4fb180343bc579d8b0c9dd7703bf
