@@ -134,7 +134,12 @@ async function renderPage(m) {
   const srtBox = h('div', {}, field('SRT-Port (UDP)', srtPort), field('Puffer (ms) – höher = ruhiger, aber später', latenz), field('Bitrate (kbit/s)', kbps), field('Codec', codec));
   const sichtbar = () => { srtBox.style.display = modus.value === 'srt' ? '' : 'none'; };
   modus.onchange = sichtbar; sichtbar();
-  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', {}, l))); };
+  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', { class: l.startsWith('⚠') ? 'warntext' : '' }, l)));
+    ausgabe.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast(r.ok ? titel : r.fehler, r.ok && !(r.log || []).some(l => l.startsWith('⚠')) ? '' : 'warn'); };
+  // Knopf mit sichtbarem Ablauf: sperrt sich, zeigt „läuft“, und meldet auch Verbindungsfehler
+  const ablauf = (daten, titel, vorher) => async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = '⏳ läuft …';
+    try { if (vorher) await vorher(); const a = await post('/api/render/empfang', daten); zeige(await a.json().catch(() => ({ ok: false, fehler: 'Live-Studio antwortet nicht richtig (Code ' + a.status + ')' })), titel); }
+    catch (x) { zeige({ ok: false, fehler: 'Live-Studio nicht erreichbar: ' + x.message }); } finally { b.disabled = false; b.textContent = t; } };
   const speichern = () => post('/api/render', { host: host.value, port: port.value, passwort: pw.value, url: url.value, fps: fps.value, formate: boxen.filter(([, c]) => c.checked).map(([f]) => f),
     modus: modus.value, ziel: ziel.value, srtPort: srtPort.value, latenzMs: latenz.value, kbps: kbps.value, codec: codec.value });
   m.append(h('h1', {}, 'Render-Server'),
@@ -161,13 +166,13 @@ async function renderPage(m) {
       h('p', {}, '3. „NDI-Quellen ersetzen“ setzt in allen Szenen (auch Hochkant) die passende LS-Quelle an die Stelle der NDI-Quelle und blendet NDI nur aus – zurück geht jederzeit mit „Zurück zu NDI“.'),
       h('p', { class: 'hint' }, 'Dein OBS wählt sich beim Render-Server ein und verbindet sich nach einem Abbruch selbst neu. Reihenfolge egal – beide Knöpfe dürfen jederzeit wiederholt werden.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', {}).then(x => x.json()), 'Empfang am PC eingerichtet'); } }, 'Empfang einrichten'),
-        h('button', { class: 'b', onclick: async () => { await speichern(); zeige(await post('/api/render/empfang', { umstellen: true }).then(x => x.json()), 'Empfang eingerichtet und NDI-Quellen ersetzt'); } }, 'Empfang einrichten + NDI-Quellen ersetzen'),
-        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { nurTauschen: true, richtung: 'ndi' }).then(x => x.json()), 'Zurück zu NDI') }, 'Zurück zu NDI')),
+        h('button', { class: 'b p', onclick: ablauf({}, 'Empfang am PC eingerichtet', speichern) }, 'Empfang einrichten'),
+        h('button', { class: 'b', onclick: ablauf({ umstellen: true }, 'Empfang eingerichtet und NDI-Quellen ersetzt', speichern) }, 'Empfang einrichten + NDI-Quellen ersetzen'),
+        h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI')),
       h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alerts und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: true }).then(x => x.json()), 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
-        h('button', { class: 'b', onclick: async () => zeige(await post('/api/render/empfang', { vorneLokal: false }).then(x => x.json()), 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
+        h('button', { class: 'b p', onclick: ablauf({ vorneLokal: true }, 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
+        h('button', { class: 'b', onclick: ablauf({ vorneLokal: false }, 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
     h('h2', {}, 'In deinem OBS (Stream-PC) bei NDI'),
     h('div', { class: 'card' }, ...[
       '1. Plugin „DistroAV“ installieren (kostenlos, github.com/DistroAV/DistroAV) – es bringt die NDI-Laufzeit mit.',

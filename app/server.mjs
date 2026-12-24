@@ -1147,8 +1147,9 @@ async function pcEmpfang(umstellen) {
     ffmpeg_options: 'analyzeduration=500000 probesize=2000000', close_when_inactive: false,
     restart_on_activate: false, clear_on_media_end: false, buffering_mb: R.latenzMs >= 800 ? 4 : 1, reconnect_delay_sec: 1 }; // Puffer macht SRT (latenzMs) – zusätzlicher Netzpuffer kostet nur Verzögerung (4 MB ≈ 0,8 s)
   const ci = await obsRequest('CreateInput', { sceneName: hilfe, inputName: atlas, inputKind: 'ffmpeg_source', inputSettings: ms, sceneItemEnabled: true });
-  if (!ci.ok) await obsRequest('SetInputSettings', { inputName: atlas, inputSettings: ms, overlay: true });
-  log.push('✓ Empfang „' + atlas + '“ holt den Stream von ' + R.host + ':' + R.srtPort);
+  // Schlägt auch das Aktualisieren fehl, den Grund melden (vorher stand trotzdem ✓ da)
+  const oder = async (erg, typ, daten, was) => { if (erg.ok) return true; const z = await obsRequest(typ, daten); if (z.ok) return true; log.push('⚠️ ' + was + ': ' + (z.fehler || erg.fehler)); return false; };
+  if (await oder(ci, 'SetInputSettings', { inputName: atlas, inputSettings: ms, overlay: true }, 'Empfang „' + atlas + '“')) log.push('✓ Empfang „' + atlas + '“ holt den Stream von ' + R.host + ':' + R.srtPort);
   // Ton über das erste genutzte Hochkant-Bild (der Stream hat nur eine Tonspur)
   const tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
   const A = R.atlas || atlasLayout(R);
@@ -1157,21 +1158,33 @@ async function pcEmpfang(umstellen) {
     const [x, y, aw, ah] = pf;
     const cs2 = { source: atlas, audio: f === tonF };
     const c = await obsRequest('CreateInput', { sceneName: hilfe, inputName: name, inputKind: 'source-clone', inputSettings: cs2, sceneItemEnabled: false });
-    if (!c.ok) await obsRequest('SetInputSettings', { inputName: name, inputSettings: cs2, overlay: true });
+    if (!(await oder(c, 'SetInputSettings', { inputName: name, inputSettings: cs2, overlay: true }, 'Quelle „' + name + '“'))) continue;
     const sh = { from_file: false, shader_text: shaderZusammen(A), override_entire_effect: false };
-    if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Durchsichtigkeit', filterKind: 'shader_filter', filterSettings: sh })).ok)
-      await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Durchsichtigkeit', filterSettings: sh, overlay: true });
+    await oder(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Durchsichtigkeit', filterKind: 'shader_filter', filterSettings: sh }),
+      'SetSourceFilterSettings', { sourceName: name, filterName: 'Durchsichtigkeit', filterSettings: sh, overlay: true }, name + ' · Durchsichtigkeit');
     const cr = { relative: true, left: x, top: y, right: A.w - x - aw, bottom: A.h - y - ah };
-    if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Zuschnitt', filterKind: 'crop_filter', filterSettings: cr })).ok)
-      await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Zuschnitt', filterSettings: cr, overlay: true });
+    await oder(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Zuschnitt', filterKind: 'crop_filter', filterSettings: cr }),
+      'SetSourceFilterSettings', { sourceName: name, filterName: 'Zuschnitt', filterSettings: cr, overlay: true }, name + ' · Zuschnitt');
     // verkleinert übertragen → wieder auf volle Größe (Szenen behalten ihre Lage/Größe)
     const sc = { resolution: w + 'x' + h, sampling: 'bicubic' };
-    if (!(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Volle Größe', filterKind: 'scale_filter', filterSettings: sc })).ok)
-      await obsRequest('SetSourceFilterSettings', { sourceName: name, filterName: 'Volle Größe', filterSettings: sc, overlay: true });
+    await oder(await obsRequest('CreateSourceFilter', { sourceName: name, filterName: 'Volle Größe', filterKind: 'scale_filter', filterSettings: sc }),
+      'SetSourceFilterSettings', { sourceName: name, filterName: 'Volle Größe', filterSettings: sc, overlay: true }, name + ' · Volle Größe');
     await obsRequest('SetSourceFilterEnabled', { sourceName: name, filterName: 'Volle Größe', filterEnabled: aw !== w });
     log.push('✓ Quelle „' + name + '“ (' + w + '×' + h + (f === tonF ? ', mit Ton' : '') + ')');
   }
   if (umstellen) log.push(...await pcQuellenTauschen(umstellen));
+  // Kommt wirklich ein Bild an? (Medienquelle bis ca. 8 s beobachten)
+  let zustand = '';
+  for (let i = 0; i < 8; i++) { const st = await obsRequest('GetMediaInputStatus', { inputName: atlas }); zustand = st.ok ? String(st.data.mediaState || '') : ''; if (!st.ok || zustand.endsWith('PLAYING')) break; await new Promise(r => setTimeout(r, 1000)); }
+  if (zustand.endsWith('PLAYING')) log.push('✓ Stream vom Render-Server kommt an');
+  else log.push('⚠️ Vom Render-Server kommt kein Bild an' + (zustand ? ' (' + zustand.replace('OBS_MEDIA_STATE_', '').toLowerCase() + ')' : '') + ' – oben „Render-Server einrichten“ drücken, danach diesen Knopf noch einmal. Hilft das nicht: „⟳ Render-Server neu starten“.');
+  // Der Knopf legt die Quellen nur in der Hilfsszene an → sagen, wo sie schon benutzt werden
+  const wo = {};
+  for (const sz of await obsSzenenAlle()) { if (sz.name === hilfe) continue;
+    const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
+    for (const it of r.data.sceneItems || []) if (/^LS (vorne|hinten)-(hoch|quer)$/.test(it.sourceName)) (wo[it.sourceName] ||= []).push(sz.name + (it.sceneItemEnabled === false ? ' (ausgeblendet)' : '')); }
+  if (Object.keys(wo).length) for (const [n, l] of Object.entries(wo)) log.push('„' + n + '“ liegt in: ' + l.join(', '));
+  else log.push('⚠️ In deinen eigenen Szenen liegt noch keine „LS …“-Quelle, darum siehst du dort nichts. In OBS die Szene „' + hilfe + '“ öffnen, „LS hinten-…“ kopieren (Strg+C) und in deiner Szene einfügen (Rechtsklick → „Einfügen (Referenz)“), dann einblenden.');
   return { ok: true, log };
 }
 // NDI-Quellen ⇄ neue SRT-Quellen in allen Szenen (auch Hochkant-Leinwand und Gruppen). richtung 'srt' oder 'ndi'.

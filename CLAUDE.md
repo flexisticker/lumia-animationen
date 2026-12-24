@@ -426,3 +426,6 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
 - 21.12.2026: **Knistern in Lo-Fi/Chill** (Michael: Störgeräusche, am schlimmsten Lo-Fi Talk + Lo-Fi Chill): steckte in den Dateien (Prompt „Vinyl“, bis ~1.000 Knackser/min). Alle 14 `lofi*`/`chill*` mit `werkzeuge/entknistern.py` bereinigt
   (kurze Impulse im Hochton absenken + adeclick + afftdn, 192k; nur einmal anwenden, Originale in der Git-Historie), gemessen 40–100 % weniger. Höreindruck nur von Michael prüfbar. Musik-Adressen tragen jetzt `?v=<Größe>` (`mitStand`) gegen den 1-Tage-Cache.
   **Neue Lo-Fi-Titel ohne „vinyl/crackle/tape“ im Prompt erzeugen.**
+- 24.12.2026: **Zurück zu OBS** (Wunsch Michael; Streamlabs-Anbindung bleibt wählbar). „Empfang einrichten“ schien nichts zu tun: Meldung lag außerhalb des Bildausschnitts, Fehler von OBS wurden als ✓ gemeldet, und der Knopf legt die LS-Quellen
+  nur in der Hilfsszene an. Jetzt: Knopf zeigt „⏳ läuft …“, Ergebnis scrollt ins Bild + Toast, Fehler je Quelle/Filter, Prüfung ob ein Bild ankommt (`GetMediaInputStatus`, bis 8 s), Liste der Szenen mit LS-Quellen bzw. Anleitung zum Einfügen.
+  Ursache bei Michael noch offen (Meldung angefragt).
