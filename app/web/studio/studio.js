@@ -134,7 +134,8 @@ async function renderPage(m) {
   const srtBox = h('div', {}, field('SRT-Port (UDP)', srtPort), field('Puffer (ms) – höher = ruhiger, aber später', latenz), field('Bitrate (kbit/s)', kbps), field('Codec', codec));
   const sichtbar = () => { srtBox.style.display = modus.value === 'srt' ? '' : 'none'; };
   modus.onchange = sichtbar; sichtbar();
-  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', { class: l.startsWith('⚠') ? 'warntext' : '' }, l)));
+  const zeige = (r, titel) => { ausgabe.style.display = ''; ausgabe.innerHTML = ''; ausgabe.append(h('div', {}, r.ok ? '✓ ' + titel : '⚠️ ' + r.fehler), ...(r.log || []).map(l => h('div', { class: l.startsWith('⚠') ? 'warntext' : '' }, l)),
+    ...(r.bilder || []).map(b => h('div', { style: 'display:inline-block;margin:10px 10px 0 0;vertical-align:top' }, h('div', { class: 'hint' }, b.titel), h('img', { src: b.daten, alt: b.titel, style: 'max-width:240px;max-height:240px;border:1px solid #666;background:#444' }))));
     ausgabe.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast(r.ok ? titel : r.fehler, r.ok && !(r.log || []).some(l => l.startsWith('⚠')) ? '' : 'warn'); };
   // Knopf mit sichtbarem Ablauf: sperrt sich, zeigt „läuft“, und meldet auch Verbindungsfehler
   const ablauf = (daten, titel, vorher) => async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = '⏳ läuft …';
@@ -168,7 +169,8 @@ async function renderPage(m) {
       h('div', { class: 'row' },
         h('button', { class: 'b p', onclick: ablauf({}, 'Empfang am PC eingerichtet', speichern) }, 'Empfang einrichten'),
         h('button', { class: 'b', onclick: ablauf({ umstellen: true }, 'Empfang eingerichtet und NDI-Quellen ersetzt', speichern) }, 'Empfang einrichten + NDI-Quellen ersetzen'),
-        h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI')),
+        h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI'),
+        h('button', { class: 'b', onclick: ablauf({ pruefen: true }, 'Prüfung fertig') }, '🔍 Bild & Ton prüfen')),
       h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alerts und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
       h('div', { class: 'row' },
         h('button', { class: 'b p', onclick: ablauf({ vorneLokal: true }, 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),

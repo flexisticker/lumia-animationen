@@ -428,4 +428,5 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   **Neue Lo-Fi-Titel ohne „vinyl/crackle/tape“ im Prompt erzeugen.**
 - 24.12.2026: **Zurück zu OBS** (Wunsch Michael; Streamlabs-Anbindung bleibt wählbar). „Empfang einrichten“ schien nichts zu tun: Meldung lag außerhalb des Bildausschnitts, Fehler von OBS wurden als ✓ gemeldet, und der Knopf legt die LS-Quellen
   nur in der Hilfsszene an. Jetzt: Knopf zeigt „⏳ läuft …“, Ergebnis scrollt ins Bild + Toast, Fehler je Quelle/Filter, Prüfung ob ein Bild ankommt (`GetMediaInputStatus`, bis 8 s), Liste der Szenen mit LS-Quellen bzw. Anleitung zum Einfügen.
-  Ursache bei Michael noch offen (Meldung angefragt).
+  Knopf „🔍 Bild & Ton prüfen“ (`empfangPruefen`, läuft auch nach „Empfang einrichten“, `/api/render/empfang {pruefen:true}`): Render-OBS sendet (Mbit/s)? → Medienquelle spielt? (bis 20 s Neuverbinden) → stumm? → LS-Quelle in der laufenden Szene sichtbar?
+  plus Fotos je Station (`GetSourceScreenshot`), startet einen stehenden SRT-Ausgang. Nur mit Nachbauten getestet. Michael: Einrichten klappt, aber weder Bild noch Ton; Ursache noch offen (Prüfergebnis angefragt).

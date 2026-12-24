@@ -778,7 +778,7 @@ function obsRequest(requestType, requestData) {
   const requestId = String(++reqId);
   obsSend(6, { requestType, requestId, requestData });
   return new Promise(res => {
-    const t = setTimeout(() => { obsWartet.delete(requestId); res({ ok: false, fehler: 'OBS antwortet nicht' }); }, 2000);
+    const t = setTimeout(() => { obsWartet.delete(requestId); res({ ok: false, fehler: 'OBS antwortet nicht' }); }, requestType === 'GetSourceScreenshot' ? 6000 : 2000);
     obsWartet.set(requestId, d => { const st = d && d.requestStatus; clearTimeout(t); obsWartet.delete(requestId); res(st && st.result ? { ok: true, data: d.responseData || {} } : { ok: false, fehler: 'OBS: ' + ((st && st.comment) || 'Code ' + (st && st.code)) }); });
   });
 }
@@ -1173,19 +1173,57 @@ async function pcEmpfang(umstellen) {
     log.push('✓ Quelle „' + name + '“ (' + w + '×' + h + (f === tonF ? ', mit Ton' : '') + ')');
   }
   if (umstellen) log.push(...await pcQuellenTauschen(umstellen));
-  // Kommt wirklich ein Bild an? (Medienquelle bis ca. 8 s beobachten)
-  let zustand = '';
-  for (let i = 0; i < 8; i++) { const st = await obsRequest('GetMediaInputStatus', { inputName: atlas }); zustand = st.ok ? String(st.data.mediaState || '') : ''; if (!st.ok || zustand.endsWith('PLAYING')) break; await new Promise(r => setTimeout(r, 1000)); }
-  if (zustand.endsWith('PLAYING')) log.push('✓ Stream vom Render-Server kommt an');
-  else log.push('⚠️ Vom Render-Server kommt kein Bild an' + (zustand ? ' (' + zustand.replace('OBS_MEDIA_STATE_', '').toLowerCase() + ')' : '') + ' – oben „Render-Server einrichten“ drücken, danach diesen Knopf noch einmal. Hilft das nicht: „⟳ Render-Server neu starten“.');
-  // Der Knopf legt die Quellen nur in der Hilfsszene an → sagen, wo sie schon benutzt werden
-  const wo = {};
+  const pr = await empfangPruefen(); log.push(...pr.log);
+  return { ok: true, log, bilder: pr.bilder };
+}
+// Ganze Strecke prüfen: Render-OBS (sendet? was zeichnet es?) → Medienquelle am PC → LS-Quellen → liegen sie sichtbar in der laufenden Szene?
+// Von jeder Station ein kleines Bild, damit man sieht, wo es schwarz wird. Ändert nichts, außer einen stehenden Ausgang zu starten.
+const obsFoto = async (frage, sourceName) => { const r = await frage('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: 480, imageCompressionQuality: 60 });
+  const d = r.ok ? String(r.data.imageData || '') : ''; return /^data:image\/jpe?g;base64,[A-Za-z0-9+/=\s]+$/.test(d) ? d : ''; };
+async function empfangPruefen() {
+  const R = saved.render, log = [], bilder = [], atlas = 'Live-Studio Atlas (SRT)', hilfe = 'Live-Studio Empfang';
+  const foto = async (frage, quelle, titel) => { const daten = await obsFoto(frage, quelle); if (daten) bilder.push({ titel, daten }); else log.push('⚠️ Kein Foto von ' + titel); };
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  const medien = async () => { const st = await obsRequest('GetMediaInputStatus', { inputName: atlas }); return st.ok ? String(st.data.mediaState || '').replace('OBS_MEDIA_STATE_', '') : 'FEHLT'; };
+  // 1. Render-Server
+  const s = await obsSitzung(R.host, R.port, secret.renderPasswort);
+  if (s.fehler) log.push('⚠️ 1. Render-Server: ' + s.fehler);
+  else try {
+    if (R.modus !== 'srt') log.push('⚠️ 1. Übertragung steht auf NDI – oben „SRT über die Grafikkarte“ wählen und „Render-Server einrichten“ drücken');
+    let st = await s.anfrage('GetStreamStatus');
+    if (st.ok && !st.data.outputActive && R.modus === 'srt') { const go = await s.anfrage('StartStream'); await warte(3000); st = await s.anfrage('GetStreamStatus');
+      log.push((st.ok && st.data.outputActive ? '✓ ' : '⚠️ ') + '1. Render-Server: Ausgang stand still, neu gestartet' + (go.ok ? '' : ' – ' + go.fehler)); }
+    // Nach dem Einrichten wählt sich der PC neu ein, das dauert mit Neuverbinden bis ca. 20 s
+    for (let i = 0; i < 20 && (await medien()) !== 'PLAYING'; i++) await warte(1000);
+    const b1 = await s.anfrage('GetStreamStatus'); await warte(1500); const b2 = await s.anfrage('GetStreamStatus');
+    const mbit = b1.ok && b2.ok ? (Number(b2.data.outputBytes || 0) - Number(b1.data.outputBytes || 0)) * 8 / 1.5 / 1e6 : 0;
+    log.push(b2.ok && b2.data.outputActive && mbit > 0.05 ? '✓ 1. Render-Server sendet (' + mbit.toFixed(1) + ' Mbit/s)' : '⚠️ 1. Render-Server sendet keine Daten' + (b2.ok && b2.data.outputActive ? ' (Ausgang ist an, aber kein PC verbunden)' : ' (Ausgang ist aus – „⟳ Render-Server neu starten“)'));
+    const sz = await s.anfrage('GetCurrentProgramScene'), name = sz.ok && (sz.data.currentProgramSceneName || sz.data.sceneName);
+    if (R.modus === 'srt' && name && name !== 'Live-Studio Atlas') log.push('⚠️ 1. Im Render-OBS läuft die falsche Szene („' + name + '“) – „Render-Server einrichten“ drücken');
+    await foto(s.anfrage, 'Live-Studio Atlas', '1. Render-Server zeichnet');
+  } finally { s.schliessen(); }
+  // 2. Medienquelle am PC
+  const z = await medien();
+  log.push(z === 'PLAYING' ? '✓ 2. Dein OBS spielt den Stream ab' : z === 'FEHLT' ? '⚠️ 2. In deinem OBS fehlt „' + atlas + '“ – „Empfang einrichten“ drücken' : '⚠️ 2. Dein OBS bekommt den Stream nicht (' + z.toLowerCase() + ') – Weg vom PC zu ' + R.host + ', Port ' + R.srtPort + ' (UDP)');
+  if (z !== 'FEHLT') await foto(obsRequest, atlas, '2. Kommt am PC an');
+  // 3. LS-Quellen am PC
+  const tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
+  if (z !== 'FEHLT') for (const f of R.formate) { await foto(obsRequest, 'LS ' + f, '3. LS ' + f);
+    if (f === tonF) { const m = await obsRequest('GetInputMute', { inputName: 'LS ' + f }); if (m.ok && m.data.inputMuted) log.push('⚠️ 3. „LS ' + f + '“ ist in OBS stumm geschaltet – darüber kommt der Ton'); } }
+  // 4. Liegen sie sichtbar in den eigenen Szenen?
+  const sl2 = await obsRequest('GetSceneList', {}), laufend = sl2.ok ? sl2.data.currentProgramSceneName : '', wo = {}; let da = false;
   for (const sz of await obsSzenenAlle()) { if (sz.name === hilfe) continue;
     const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
-    for (const it of r.data.sceneItems || []) if (/^LS (vorne|hinten)-(hoch|quer)$/.test(it.sourceName)) (wo[it.sourceName] ||= []).push(sz.name + (it.sceneItemEnabled === false ? ' (ausgeblendet)' : '')); }
-  if (Object.keys(wo).length) for (const [n, l] of Object.entries(wo)) log.push('„' + n + '“ liegt in: ' + l.join(', '));
-  else log.push('⚠️ In deinen eigenen Szenen liegt noch keine „LS …“-Quelle, darum siehst du dort nichts. In OBS die Szene „' + hilfe + '“ öffnen, „LS hinten-…“ kopieren (Strg+C) und in deiner Szene einfügen (Rechtsklick → „Einfügen (Referenz)“), dann einblenden.');
-  return { ok: true, log };
+    const posten = [...(r.data.sceneItems || [])];
+    for (const it of r.data.sceneItems || []) if (it.isGroup) { const g = await obsRequest('GetGroupSceneItemList', it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName });
+      if (g.ok) posten.push(...(g.data.sceneItems || []).map(x => ({ ...x, sceneItemEnabled: x.sceneItemEnabled !== false && it.sceneItemEnabled !== false }))); }
+    for (const it of posten) if (/^LS (vorne|hinten)-(hoch|quer)$/.test(it.sourceName)) { const an = it.sceneItemEnabled !== false;
+      if (an && sz.name === laufend) da = true;
+      (wo[it.sourceName] ||= []).push(sz.name + (an ? '' : ' (ausgeblendet)')); } }
+  for (const [n, l] of Object.entries(wo)) log.push('4. „' + n + '“ liegt in: ' + l.join(', '));
+  if (!Object.keys(wo).length) log.push('⚠️ 4. In deinen eigenen Szenen liegt noch keine „LS …“-Quelle, darum siehst und hörst du dort nichts. In OBS die Szene „' + hilfe + '“ öffnen, „LS hinten-…“ kopieren (Strg+C) und in deiner Szene einfügen (Rechtsklick → „Einfügen (Referenz)“), dann einblenden.');
+  else if (laufend && !da) log.push('⚠️ 4. In der gerade laufenden Szene „' + laufend + '“ ist keine LS-Quelle eingeblendet – dort das Auge einschalten oder die Quelle einfügen.');
+  return { ok: true, log, bilder };
 }
 // NDI-Quellen ⇄ neue SRT-Quellen in allen Szenen (auch Hochkant-Leinwand und Gruppen). richtung 'srt' oder 'ndi'.
 async function pcQuellenTauschen(richtung) {
@@ -1665,8 +1703,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/render/empfang' && req.method === 'POST' && istStreamlabs()) return json(res, 200, { ok: false, fehler: 'Mit Streamlabs nicht möglich – Streamlabs kann die nötigen OBS-Plugins (Shaderfilter, Source Clone) nicht laden. Die Live-Studio-Quellen laufen dort direkt als Browserquellen am PC.' });
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
-      const r = typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
-      remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Empfang am PC eingerichtet' : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
+      const r = b.pruefen ? (obs.status === 'verbunden' ? await empfangPruefen() : { ok: false, fehler: 'Live-Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
+      remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? (b.pruefen ? 'Empfang am PC geprüft' : 'Empfang am PC eingerichtet') : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/einrichten' && req.method === 'POST') { const r = await renderEinrichten('http://' + (req.headers.host || '')); if (r.ok) { saved.render.aktiv = saved.render.modus === 'srt'; saveSettings(); } remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Render-Server eingerichtet' : 'Render-Server: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/neuladen' && req.method === 'POST') return json(res, 200, await renderNeuLaden());
     if (p === '/api/render/neustart' && req.method === 'POST') {
