@@ -125,10 +125,14 @@ for f in global.ini user.ini; do setze "/config/obs-studio/$f" General BrowserHW
 # Fenster immer maximiert und oben links (sonst liegt OBS je nach Bildschirmgröße außerhalb des sichtbaren Bereichs)
 mkdir -p /home/obs/.config/openbox
 if [ -f /etc/xdg/openbox/rc.xml ]; then
-  sed 's#</applications>#<application class="*"><position force="yes"><x>0</x><y>0</y></position><maximized>yes</maximized></application></applications>#' /etc/xdg/openbox/rc.xml > /home/obs/.config/openbox/rc.xml
+  sed 's#</applications>#<application class="*" type="normal"><position force="yes"><x>0</x><y>0</y></position><maximized>yes</maximized></application></applications>#' /etc/xdg/openbox/rc.xml > /home/obs/.config/openbox/rc.xml
   chown -R 99:100 /home/obs/.config/openbox
 fi
-su obs -s /bin/bash -c 'openbox' >/dev/null 2>&1 &
+# Fensterverwaltung: beendet sie sich, neu starten (ohne sie liegt OBS halb außerhalb und Fehlermeldungen sind nicht erreichbar)
+( n=0; while true; do su obs -s /bin/bash -c 'openbox' >/tmp/openbox.log 2>&1; n=$((n+1)); [ $n -le 3 ] && echo "Fensterverwaltung (openbox) beendet – Neustart. $(tail -1 /tmp/openbox.log)"; sleep 3; done ) &
+# OBS-Fenster, die links/oben aus dem Bildschirm ragen (OBS stellt seine alte Lage wieder her), zurückholen
+fenster_holen() { su obs -s /bin/bash -c 'wmctrl -lGx 2>/dev/null' | awk '$7 ~ /obs/ && ($3 < -5 || $4 < -5) { print $1 }' | while read -r w; do
+  su obs -s /bin/bash -c "wmctrl -i -r $w -b remove,maximized_vert,maximized_horz; wmctrl -i -r $w -e 0,0,0,-1,-1; wmctrl -i -r $w -b add,maximized_vert,maximized_horz"; done; }
 if [ -n "$VNCPW" ]; then x11vnc -storepasswd "$VNCPW" /tmp/vncpw >/dev/null; VNCOPT="-rfbauth /tmp/vncpw"; else VNCOPT="-nopw"; fi
 x11vnc -display :1 -forever -shared -noshm -localhost -rfbport 5900 $VNCOPT >/tmp/x11vnc.log 2>&1 &   # -noshm: Bildschirm ohne MIT-SHM (siehe Xvfb)
 websockify --web /usr/share/novnc 6080 localhost:5900 >/dev/null 2>&1 &
@@ -149,6 +153,7 @@ PRIO="${PRIO:--10}"
       [ "$ok" = 1 ] && echo "Vorrang: OBS läuft mit Priorität $PRIO" || echo "Vorrang: Priorität $PRIO nicht möglich – unter Extra Parameters --cap-add=SYS_NICE ergänzen"
       erst=""
     fi
+    fenster_holen
     sleep 15
   done ) &
 # OBS laufen lassen; stürzt es ab, startet es nach 3 s neu
