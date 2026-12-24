@@ -435,3 +435,5 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
 - 24.12.2026 abends: **Alles zurück auf den Stand vor Streamlabs** (Wunsch Michael, Commit 7733028 vom 19.12.): `app/`, `renderer/`, `Dockerfile`, `werkzeuge/test/` wie damals. **Entfallen** sind damit Streamlabs-Anbindung, „🔍 Bild & Ton prüfen“,
   sichtbare Rückmeldung bei „Empfang einrichten“, `?v=` an Musik-Adressen und die openbox-Änderung (Einträge 21.–24.12. oben gelten nicht mehr, Code in der Git-Historie bis 5d9b6eb).
   **Behalten:** die entknisterten Lo-Fi-/Chill-Dateien. Render-Server-Image wird nicht mehr neu gebaut, sondern `latest` zeigt fest auf das Image `:7733028…` (Workflow-Job `renderer`).
+- 24.12.2026 spät: **Zurücksetzen wieder aufgehoben** (Michael: alter Stand half nicht, lag also nicht an der neuen Version). Code, Render-Server-Image (wird wieder gebaut) und Tests wie 5d9b6eb; die Einträge 21.–24.12. gelten wieder.
+  Bild/Ton-Ausfall weiter ungeklärt; Michael vermutet Streamlabs auf dem PC und deinstalliert es.

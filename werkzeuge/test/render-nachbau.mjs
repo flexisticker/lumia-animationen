@@ -19,7 +19,9 @@ const srv = http.createServer((q, r) => r.end('render-nachbau')); srv.on('upgrad
         else if (r.requestType === 'CreateInput') { if (da.has('I' + q.inputName)) { ok = false; code = 601; } else da.add('I' + q.inputName); }
         else if (r.requestType === 'CreateSourceFilter') { const k = 'F' + q.sourceName + q.filterName; if (da.has(k)) { ok = false; code = 601; } else da.add(k); }
         else if (r.requestType === 'GetVideoSettings') res = { fpsNumerator: globalThis.fpsR || 30, fpsDenominator: 1, baseWidth: globalThis.bw || 1920, baseHeight: globalThis.bh || 1080, outputWidth: globalThis.bw || 1920, outputHeight: globalThis.bh || 1080 };
-        else if (r.requestType === 'GetStreamStatus') res = { outputActive: !!globalThis.live };
+        else if (r.requestType === 'GetStreamStatus') res = { outputActive: !!globalThis.live, outputBytes: globalThis.live && !process.env.OHNE_DATEN ? Date.now() % 1e9 * 5000 : 0 };
+        else if (r.requestType === 'GetCurrentProgramScene') res = { currentProgramSceneName: 'Live-Studio Atlas' };
+        else if (r.requestType === 'GetSourceScreenshot') res = { imageData: 'data:image/jpg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQ==' };
         else if (r.requestType === 'StartStream') globalThis.live = true;
         else if (r.requestType === 'StopStream') globalThis.live = false;
         else if (r.requestType === 'SetVideoSettings') { if (q.baseWidth) { globalThis.bw = q.baseWidth; globalThis.bh = q.baseHeight; } if (q.fpsNumerator) globalThis.fpsR = q.fpsNumerator; console.log('SetVideoSettings', q.fpsNumerator); }
