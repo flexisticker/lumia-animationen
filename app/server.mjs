@@ -2,6 +2,8 @@
 // Verwaltung (/studio), Aktionszentrale (/aktion), Browserquellen (/quelle/vorne, /quelle/hinten).
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
+import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
+import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -145,6 +147,22 @@ for (const sp of saved.spiele || []) if (sp.id === 'talk' && sp.musik === 'chill
   if (v && typeof v.slogans === 'string' && !/werbetass/i.test(v.slogans)) v.slogans = ['3D-Druck · Textilveredelung · Werbetassen', 'Dein Motiv auf Shirt, Tasse oder als 3D-Druck 👕☕', v.slogans].join('\n'); }
 // 26.11.2026: Ende-Ansage nannte bei 3dbymicha „MichaModus“ → gespeicherte Texte anderer Kanäle auf den Kanalnamen umstellen
 for (const [p, pr] of Object.entries(saved.profile || {})) { const v = pr && pr.vorne; if (p !== 'michamodus' && v) for (const k of Object.keys(v)) if (/^szene/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/MichaModus/g, '{KANAL}'); }
+// 25.12.2026: Ansagen haben jetzt mehrere Varianten (je Zeile eine) → gespeicherte alte Standardsätze durch die neuen ersetzen, eigene Texte bleiben
+{ const ALT = {"ttsGeschenk": "Danke {NAME} für {ANZAHL} {GESCHENK}!",
+    "ttsFolgen": "Danke fürs Folgen, {NAME}!",
+    "ttsTeilen": "Danke fürs Teilen, {NAME}!",
+    "ttsSuperfan": "{NAME} ist jetzt Superfan – vielen Dank!",
+    "ttsSub": "Danke für dein Abo, {NAME}!",
+    "ttsPrime": "Danke für dein Prime-Abo, {NAME}!",
+    "ttsResub": "Danke {NAME}, schon {MONATE} Monate dabei!",
+    "ttsGiftsub": "Wahnsinn, {NAME} verschenkt {ANZAHL} Subs – danke!",
+    "ttsBits": "Danke {NAME} für {ANZAHL} Bits!",
+    "ttsRaid": "Danke für den Raid, {NAME}! Willkommen an alle {ZUSCHAUER} Raider!",
+    "ttsYtAbo": "Danke fürs Abonnieren, {NAME}!",
+    "ttsYtMitglied": "Willkommen als Mitglied, {NAME} – danke!",
+    "ttsYtGeschenk": "Wahnsinn, {NAME} verschenkt {ANZAHL} Mitgliedschaften – danke!",
+    "ttsYtSuperchat": "Danke {NAME} für den Super Chat!"};
+  for (const pr of Object.values(saved.profile || {})) if (pr && pr.vorne) for (const [k, t] of Object.entries(ALT)) if (pr.vorne[k] === t) delete pr.vorne[k]; }
 // Slogan-Korrektur 22.11.2026: MichaModus = Gaming & Spaß, Drucken gehört zu 3dbymicha
 for (const p of Object.keys(saved.profile)) { const v = saved.profile[p].vorne; if (v && typeof v.slogans === 'string') v.slogans = v.slogans.replace('Hier wird gedruckt, gelacht & gefeiert', p === '3dbymicha' ? 'Hier wird gedruckt, getüftelt & gelacht 😄' : 'Hier wird gezockt, gelacht & gefeiert 🎮'); }
 let secret = readJson(SECRET_FILE, {});
@@ -164,29 +182,53 @@ async function elFehler(r) {
   if (/quota|credits/i.test(st + msg)) return 'ElevenLabs: Kontingent/Zeichen aufgebraucht (' + msg.slice(0, 120) + ')';
   return 'ElevenLabs ' + r.status + (st ? ' ' + st : '') + (msg ? ': ' + msg.slice(0, 160) : '');
 }
+const ttsText = t => String(t || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+// Zwischenspeicher klein halten: höchstens 500 Sätze
+function ttsAufraeumen() {
+  const alle = fs.readdirSync(TTS_DIR).filter(f => /\.(mp3|wav)$/.test(f)).map(f => ({ f, t: fs.statSync(path.join(TTS_DIR, f)).mtimeMs })).sort((a, b) => a.t - b.t);
+  for (const x of alle.slice(0, Math.max(0, alle.length - 500))) fs.rm(path.join(TTS_DIR, x.f), () => {});
+}
 async function tts(text) {
-  text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+  text = ttsText(text);
   if (!text) throw Object.assign(new Error('Kein Text'), { code: 400 });
-  if (!secret.elevenlabsKey || !saved.tts.stimme) throw Object.assign(new Error('Sprachausgabe nicht eingerichtet'), { code: 409 });
+  if (!secret.elevenlabsKey || !saved.tts.stimme) throw Object.assign(new Error('ElevenLabs ist nicht eingerichtet'), { code: 409 });
   const t = saved.tts, hash = crypto.createHash('sha256').update([t.stimme, t.modell, t.stabil, t.aehnlich, text].join('|')).digest('hex').slice(0, 32);
   const file = path.join(TTS_DIR, hash + '.mp3'), url = '/tts/' + hash + '.mp3';
   if (fs.existsSync(file)) return url;
   if (ttsLaufend.has(hash)) return ttsLaufend.get(hash);
   const min = Math.floor(Date.now() / 60000); if (min !== ttsMinute) { ttsMinute = min; ttsZaehler = 0; }
-  if (++ttsZaehler > 40) throw Object.assign(new Error('Zu viele Sprachausgaben pro Minute'), { code: 429 });
+  if (++ttsZaehler > 40) throw Object.assign(new Error('Zu viele ElevenLabs-Ansagen pro Minute'), { code: 429 });
   const job = (async () => {
     const r = await fetch(`${TTS_BASE}/v1/text-to-speech/${encodeURIComponent(t.stimme)}?output_format=mp3_44100_128`, {
       method: 'POST', headers: { 'xi-api-key': secret.elevenlabsKey, 'content-type': 'application/json', accept: 'audio/mpeg' },
       body: JSON.stringify({ text, model_id: t.modell || 'eleven_multilingual_v2', voice_settings: { stability: (Number(t.stabil) || 50) / 100, similarity_boost: (Number(t.aehnlich) || 75) / 100 } }),
-      signal: AbortSignal.timeout(20000) });
+      signal: AbortSignal.timeout(8000) });   // länger warten lohnt nicht – dann spricht die Notfall-Stimme
     if (!r.ok) throw Object.assign(new Error(await elFehler(r)), { code: 502 });
-    const buf = Buffer.from(await r.arrayBuffer()); fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file);
-    // Zwischenspeicher klein halten: höchstens 500 Sätze
-    const alle = fs.readdirSync(TTS_DIR).filter(f => f.endsWith('.mp3')).map(f => ({ f, t: fs.statSync(path.join(TTS_DIR, f)).mtimeMs })).sort((a, b) => a.t - b.t);
-    for (const x of alle.slice(0, Math.max(0, alle.length - 500))) fs.rm(path.join(TTS_DIR, x.f), () => {});
+    const buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 200) throw Object.assign(new Error('ElevenLabs hat keinen Ton geliefert'), { code: 502 });
+    fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file); ttsAufraeumen();
     return url;
   })().finally(() => ttsLaufend.delete(hash));
   ttsLaufend.set(hash, job); return job;
+}
+async function ttsLokal(text) {
+  text = ttsText(text); if (!text) throw Object.assign(new Error('Kein Text'), { code: 400 });
+  const hash = crypto.createHash('sha256').update('lokal|thorsten-medium|' + text).digest('hex').slice(0, 32), file = path.join(TTS_DIR, hash + '.wav'), url = '/tts/' + hash + '.wav';
+  if (fs.existsSync(file)) return url;
+  if (ttsLaufend.has(hash)) return ttsLaufend.get(hash);
+  const job = (async () => { const b = await lokalSprechen(text); fs.writeFileSync(file + '.tmp', b); fs.renameSync(file + '.tmp', file); ttsAufraeumen(); return url; })()
+    .catch(e => { throw Object.assign(e, { code: e.code || 503 }); }).finally(() => ttsLaufend.delete(hash));
+  ttsLaufend.set(hash, job); return job;
+}
+// art 'lokal' = kostenlose Stimme (kleine Alarme); sonst ElevenLabs, bei jedem Fehler springt die lokale Stimme ein
+let ttsHinweis = 0, elPauseBis = 0;
+async function sprich(text, art) {
+  if (art === 'lokal' && saved.tts.lokal !== false && lokalDa()) try { return { url: await ttsLokal(text), stimme: 'lokal' }; } catch (e) { if (e.code === 400) throw e; }
+  let fehler;
+  if (Date.now() >= elPauseBis) try { return { url: await tts(text), stimme: 'elevenlabs' }; } catch (e) { if (e.code === 400) throw e; fehler = e; if (e.code !== 409 && e.code !== 429) elPauseBis = Date.now() + 30000; }   // Ausfall: 30 s nicht erneut warten
+  if (saved.tts.lokal === false || !lokalDa()) throw fehler || Object.assign(new Error('Sprachausgabe gerade nicht erreichbar'), { code: 502 });
+  const url = await ttsLokal(text);
+  if (fehler && Date.now() - ttsHinweis > 300000) { ttsHinweis = Date.now(); remember({ art: 'fehler', quelle: 'sprache', text: 'Notfall-Stimme spricht – ' + fehler.message }); }
+  return { url, stimme: 'lokal', notfall: true, fehler: fehler ? fehler.message : '' };
 }
 const cur = () => saved.profile[saved.profil];
 // 27.11.2026: Seit „Kanäle unterscheiden sich nur in Texten“ gelten Nicht-Text-Einstellungen nur noch aus MichaModus.
@@ -232,7 +274,8 @@ function remember(entry) { log.unshift({ at: new Date().toISOString(), ...entry 
 // YouTube über Lumia: Art aus dem Alert-Schlüssel (tolerant, genaue Lumia-Namen noch ungeprüft) – gleiche Regel wie im Overlay
 function ytArt(a) {
   const k = String(a || '').toLowerCase(); if (!k.startsWith('youtube-')) return '';
-  const r = k.slice(8);
+  const r = k.slice(8); if (/^session|goal|^like|^view/.test(r)) return '';   // Summen-Alarme von Lumia (sessionMembers …) sind keine einzelnen Ereignisse
+  if (/^gifts?$/.test(r)) return 'jewels';
   if (/gift/.test(r) && /member|sponsor|mitglied/.test(r)) return 'geschenk';
   if (/member|sponsor|mitglied/.test(r)) return 'mitglied';
   if (/supersticker|sticker/.test(r)) return 'sticker';
@@ -256,7 +299,7 @@ function toStreamPrint(a) {
     'twitch-raid': () => ({ event: 'raid', platform: 'twitch', viewers: n(s.viewers, n(s.amount)) }),
   };
   const yt = ytArt(a.alert);
-  if (yt) return { ...base, platform: 'youtube', ...(yt === 'abo' ? { event: 'follow' } : yt === 'mitglied' ? { event: 'sub', months: n(s.months, 1) } : yt === 'geschenk' ? { event: 'subgift', gifts: n(s.giftAmount, n(s.amount, 1)) }
+  if (yt && yt !== 'jewels') return { ...base, platform: 'youtube', ...(yt === 'abo' ? { event: 'follow' } : yt === 'mitglied' ? { event: 'sub', months: n(s.months, 1) } : yt === 'geschenk' ? { event: 'subgift', gifts: n(s.giftAmount, n(s.amount, 1)) }
     : { event: 'tip', amount: ytBetrag(s, d), currency: String(s.currency || 'EUR'), hide_amount: false }) };
   return map[a.alert] ? { ...base, ...map[a.alert]() } : null;
 }
@@ -303,14 +346,19 @@ function monitorEintrag(a, source) {
   else if (al === 'twitch-bits') { icon = '💎'; text = (n(s.amount || d.value) || 1) + ' Bits'; }
   else if (al === 'twitch-raid') { icon = '🚀'; text = 'Raid mit ' + (n(s.viewers || s.amount || d.value) || 1); }
   else if (al === 'twitch-hypetrainStarted') { icon = '🚂'; text = 'Hype Train gestartet'; }
+  else if (al === 'mm-like-stufe') { icon = '❤️'; text = n(s.stufe).toLocaleString('de-DE') + ' Likes'; }
+  else if (al === 'mm-community') { icon = '🏆'; text = 'zusammen ' + n(s.stufe).toLocaleString('de-DE') + ' Likes'; }
+  else if (al === 'twitch-points') { icon = '🔮'; text = 'Kanalpunkte: ' + (s.rewardTitle || s.title || d.name || 'eingelöst'); }
+  else if (al === 'twitch-watchStreak') { icon = '🔥'; text = 'Zuschau-Serie ' + (n(s.streak || s.amount || d.value) || ''); }
+  else if (yt === 'jewels') { icon = '💎'; text = s.giftName || 'YouTube-Geschenk'; }
   else if (yt === 'abo') { icon = '🔔'; text = 'hat abonniert'; }
   else if (yt === 'mitglied') { icon = '💎'; text = 'ist jetzt Mitglied'; }
   else if (yt === 'geschenk') { icon = '🎁'; text = 'verschenkt ' + (n(s.giftAmount || s.amount || d.value) || 1) + ' Mitgliedschaft(en)'; }
   else if (yt === 'superchat' || yt === 'sticker') { icon = yt === 'sticker' ? '💟' : '💬'; const b = ytBetrag(s, d); text = (yt === 'sticker' ? 'Super Sticker' : 'Super Chat') + (b ? ' ' + b.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' ' + (String(s.currency || 'EUR') === 'EUR' ? '€' : s.currency) : ''); }
   else return;
-  if (!name && !al.startsWith('twitch-hypetrain')) return;
+  if (!name && !al.startsWith('twitch-hypetrain') && al !== 'mm-community') return;
   if (letzte.length && Date.now() - letzte[0].at > streamPause()) letzte.length = 0; // neuer Stream → neue Liste
-  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || 'Hype Train', text: String(text).slice(0, 60), test: source === 'test' });
+  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test' });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
   broadcast('letzte', letzte, ['hinten']);
@@ -375,13 +423,14 @@ function zielPruefen(geaendert) {
   if (stufe !== (saved.ziel.stufen[c.art] || 0)) { saved.ziel.stufen[c.art] = stufe; geaendert = true; }
   if (!geaendert) return;
   saved.ziel.letzt = Date.now(); zielMerken();
-  broadcast('ziel', zielInfo(feier), ['vorne', 'aktion', 'studio']);
+  const vv = settingsFor('vorne'), doppelt = feier && c.art === 'likes' && vv.communityAn !== false && feier % communitySchritt(vv) === 0;   // feiert schon der Community-Alarm
+  broadcast('ziel', { ...zielInfo(feier), ...(doppelt ? { ohneAnim: true } : {}) }, ['vorne', 'aktion', 'studio']);
   if (feier) remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft: ' + feier.toLocaleString('de-DE') + ' ' + ZIEL_ARTEN[c.art] });
 }
 function zielZaehlen(a, source) {
   if (source === 'test') return;   // Test-Knöpfe zählen nicht (Test im Studio: „+10 % (Test)“)
   const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = a.alert, yt = ytArt(al);
-  if (al === 'tiktok-like') return zielAddieren({ likes: n(s.amount || d.value) || 1 });
+  if (al === 'tiktok-like') return zielAddieren({ likes: a.likes ? a.likes.neu : n(s.amount || d.value) || 1 });
   if (al === 'tiktok-totalLikes') {   // Gesamtzahl des Lives: nur übernehmen, wenn größer als unser Zähler
     const t = n(s.totalLikeCount || s.amount || d.value); if (t > (saved.ziel.werte.likes || 0)) { saved.ziel.werte.likes = t; zielPruefen(true); } return;
   }
@@ -403,7 +452,7 @@ function topEintrag(a, source) {
   if (!test && Object.values(saved.top.nutzer).some(u => u.test)) for (const [k, u] of Object.entries(saved.top.nutzer)) if (u.test) delete saved.top.nutzer[k];
   const add = {};
   if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; add.muenzen = (n(s.coins) || n(s.value) || 1) * m; add.punkte = add.muenzen; }
-  else if (al === 'tiktok-like') { add.likes = n(s.likeCount) || n(s.amount) || n(d.value) || 1; add.punkte = add.likes / 100; }
+  else if (al === 'tiktok-like') { add.likes = a.likes ? a.likes.neu : n(s.likeCount) || n(s.amount) || n(d.value) || 1; add.punkte = add.likes / 100; }
   else if (al === 'tiktok-follower' || al === 'twitch-follower' || yt === 'abo') { add.follow = 1; add.punkte = 5; }
   else if (al === 'tiktok-share') { add.teilen = 1; add.punkte = 5; }
   else if (al === 'tiktok-superFan') { add.punkte = 300; add.superfan = 1; }
@@ -412,6 +461,7 @@ function topEintrag(a, source) {
   else if (al === 'twitch-giftSubscription') { add.subs = n(s.giftAmount || s.amount || d.value) || 1; add.punkte = 500 * add.subs; }
   else if (al === 'twitch-raid') { add.raid = n(s.viewers || s.amount || d.value) || 1; add.punkte = 10 * add.raid; }
   else if (yt === 'mitglied' || yt === 'geschenk') { add.subs = yt === 'geschenk' ? n(s.giftAmount || s.amount || d.value) || 1 : 1; add.punkte = 500 * add.subs; }
+  else if (yt === 'jewels') { add.punkte = n(s.jewelsAmount || s.amount) || 1; }
   else if (yt === 'superchat' || yt === 'sticker') { add.betrag = ytBetrag(s, d) || 1; add.punkte = 100 * add.betrag; }
   else return;
   const k = plattform + ':' + name.toLowerCase();
@@ -520,8 +570,37 @@ function effektVonGeschenk(a) {
   if (id) effektStarten(id, { name: s.displayname || s.username || '', geschenk: s.giftName || '' });
 }
 
+setTimeout(() => { if (saved.tts.lokal !== false && settingsFor('vorne').ttsAn === true) vorwaermen(); }, 8000);   // Notfall-Stimme schon laden, damit die erste Ansage nicht wartet
+// ---------- Like-Stufen je Zuschauer + Community-Meilensteine ----------
+saved.likes ||= leererLikeStand();
+let likesSpeichern = null, likeProben = 0;
+function likeStand() {
+  if (saved.likes.letzt && Date.now() - saved.likes.letzt > streamPause()) saved.likes = { ...leererLikeStand(), kumulativ: saved.likes.kumulativ };
+  clearTimeout(likesSpeichern); likesSpeichern = setTimeout(saveSettings, 3000);
+  return saved.likes;
+}
+const communitySchritt = v => Math.max(100, Math.round(Number(v.communitySchritt) || 10000));
+function likesPruefen(a, source) {
+  const s = a.extraSettings || {}, d = a.dynamic || {}, v = settingsFor('vorne');
+  if (source === 'test') return;
+  const st = likeStand();
+  if (a.alert === 'tiktok-like') {
+    // Die ersten Likes nach dem Start mit Rohwerten ins Protokoll: zeigt, was Lumia wirklich schickt
+    if (likeProben < 3) { likeProben++; remember({ art: 'info', quelle: 'likes', text: 'Like-Rohwerte: ' + ['amount', 'userLikeCount', 'totalLikeCount', 'likeCount'].map(k => k + '=' + (s[k] ?? '–')).join(', ') + ', value=' + (d.value ?? '–') }); }
+    const r = likeZaehlen(st, s, d.value, stufenAus(v.likeStufen));
+    a.likes = { neu: r.neu, summe: r.summe };
+    if (r.stufe && v.likeStufenAn !== false) setTimeout(() => fireAlert({ alert: 'mm-like-stufe', extraSettings: { username: r.name, avatar: s.avatar || '', stufe: r.stufe, summe: r.summe } }, source), 0);
+  } else if (a.alert === 'tiktok-totalLikes') st.gesamt = Math.max(st.gesamt, Number(s.totalLikeCount || s.amount || d.value) || 0);
+  else return;
+  st.letzt = Date.now();
+  const c = communityPruefen(st, communitySchritt(v));
+  if (c && v.communityAn !== false) setTimeout(() => fireAlert({ alert: 'mm-community', extraSettings: { username: '', stufe: c } }, source), 0);
+}
+
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
+  alert.nr = variantenNr(alert);
+  likesPruefen(alert, source);
   broadcast('alert', alert, ['vorne']);
   monitorEintrag(alert, source);
   forwardStreamPrint(alert, source);
@@ -531,7 +610,8 @@ function fireAlert(alert, source) {
   effektVonGeschenk(alert);
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
-  remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
+  if (alert.alert === 'tiktok-like' && source !== 'test') return;   // einzelne Likes würden das Protokoll fluten
+  remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username || s.displayname, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.stufe && Number(s.stufe).toLocaleString('de-DE') + ' Likes', s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
 }
 
 // ---------- Lumia-Verbindung ----------
@@ -1554,8 +1634,10 @@ function hueTaktStarten() { clearInterval(hueTakt); hueTakt = setInterval(hueTic
 hueTaktStarten();
 function hueRuhe() { hueGrundStart = Date.now(); hueGesendet = {}; hueTick(); }   // Grundlicht/Ansage neu ansetzen (Modus-, Kanal-, Einstellungswechsel)
 function hueKat(id, info = {}) {
+  if (info.basis) id = String(info.basis);   // Variante gezeigt, Licht richtet sich nach dem Ereignis
+  if (info.alert === 'mm-like-stufe' || info.alert === 'mm-community') return 'likeziel';
   const a = String(info.alert || ''), g = String(info.gruppe || ''), m = Number(info.muenzen) || 0;
-  const yt = ytArt(a); if (yt) return yt === 'abo' ? 'yt-abo' : yt === 'superchat' || yt === 'sticker' ? 'yt-superchat' : 'yt-mitglied';
+  const yt = ytArt(a); if (yt) return yt === 'abo' ? 'yt-abo' : yt === 'superchat' || yt === 'sticker' || yt === 'jewels' ? 'yt-superchat' : 'yt-mitglied';
   if (id.startsWith('tw-')) return id === 'tw-follow' ? 'follow' : id.startsWith('tw-bits') ? 'tw-bits' : id.startsWith('tw-hypetrain') ? 'tw-hype' : id === 'tw-raid' ? 'tw-raid' : 'tw-sub';
   const ev = { folgen: 'follow', teilen: 'teilen', superfan: 'superfan', schatzkiste: 'schatzkiste', likeziel: 'likeziel', 'battle-sieg': 'battle' }[id]; if (ev && a) return ev;
   if (a === 'tiktok-gift' || ((g === 'geschenk' || g === 'stufe') && a)) return m >= 10000 ? 'g-episch' : m >= 1000 ? 'g-gross' : m >= 100 ? 'g-mittel' : 'g-klein';
@@ -1712,7 +1794,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
-      lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
+      lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       quellenListe: quellenListe() });
@@ -1994,10 +2076,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/tts' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
-      try { return json(res, 200, { ok: true, url: await tts(b.text) }); } catch (e) { return json(res, e.code || 500, { fehler: e.message }); }
+      try { return json(res, 200, { ok: true, ...await sprich(b.text, b.art) }); } catch (e) { return json(res, e.code || 500, { fehler: e.message }); }
     }
     if (p === '/api/tts/einstellungen' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
+      elPauseBis = 0; if (typeof b.lokal === 'boolean') saved.tts.lokal = b.lokal;
       if (typeof b.schluessel === 'string' && b.schluessel.trim()) { secret.elevenlabsKey = b.schluessel.replace(/[\s"'`]/g, ''); writeJson(SECRET_FILE, secret); }
       if (b.schluesselLoeschen) { delete secret.elevenlabsKey; writeJson(SECRET_FILE, secret); }
       for (const k of ['stimme', 'stimmeName', 'modell']) if (typeof b[k] === 'string') saved.tts[k] = b[k].slice(0, 100);
@@ -2013,7 +2096,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { stimmen: (d.voices || []).map(v => ({ id: v.voice_id, name: v.name, art: v.category || '', sprache: (v.labels && (v.labels.language || v.labels.accent)) || '', probe: v.preview_url || '' })) });
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
-    if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.mp3$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
+    if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {

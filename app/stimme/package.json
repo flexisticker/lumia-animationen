@@ -1,0 +1,1 @@
+{ "name": "live-studio-stimme", "version": "1.0.0", "private": true, "description": "Lokale Notfall-Stimme (sherpa-onnx, WebAssembly)", "dependencies": { "sherpa-onnx": "1.13.8" } }

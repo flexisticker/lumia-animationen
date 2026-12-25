@@ -229,6 +229,7 @@ function sprachePage(m) {
   const stabil = h('input', { type: 'range', min: 0, max: 100, value: T.stabil ?? 50 }), aehnlich = h('input', { type: 'range', min: 0, max: 100, value: T.aehnlich ?? 75 });
   const info = h('span', { class: 'hint' }, '');
   const probe = h('audio', { controls: '', style: 'width:100%;margin-top:8px' });
+  const probeInfo = h('span', { class: 'hint' }, ''), lokal = h('input', { type: 'checkbox', onchange: e => post('/api/tts/einstellungen', { lokal: e.target.checked }) }); lokal.checked = T.lokal !== false;
   const testText = h('input', { type: 'text', value: 'Danke Sandra für 5 Rosen! Willkommen im MichaModus!' });
   const speichern = () => post('/api/tts/einstellungen', { schluessel: key.value, stimme: stimme.value, stimmeName: stimme.selectedOptions[0] ? stimme.selectedOptions[0].textContent : '', modell: modell.value, stabil: stabil.value, aehnlich: aehnlich.value });
   const laden = async () => { info.textContent = 'lädt …'; if (key.value) await speichern();
@@ -245,9 +246,12 @@ function sprachePage(m) {
       h('button', { class: 'b p', onclick: async () => { await speichern(); key.value = ''; info.textContent = 'gespeichert'; S = await fetch('/api/settings').then(r => r.json()); } }, 'Speichern'),
       T.schluessel ? h('button', { class: 'b', onclick: async () => { if (confirm('Schlüssel löschen?')) { await post('/api/tts/einstellungen', { schluesselLoeschen: true }); await reload(); } } }, 'Schlüssel löschen') : null)),
     h('div', { class: 'card' }, h('b', {}, 'Probe'), field('Text', testText),
-      h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { await speichern(); key.value = ''; info.textContent = 'erzeugt …';
-        const r = await post('/api/tts', { text: testText.value }); const d = await r.json();
-        if (!r.ok) { info.textContent = d.fehler || 'Fehler'; return; } info.textContent = ''; probe.src = d.url; probe.play(); } }, '▶ Probe anhören')), probe),
+      h('div', { class: 'row' }, ...[['gut', '▶ ElevenLabs-Stimme'], ['lokal', '▶ Kostenlose Stimme']].map(([art, l]) => h('button', { class: 'b', onclick: async () => { await speichern(); key.value = ''; probeInfo.textContent = 'erzeugt …';
+        const r = await post('/api/tts', { text: testText.value, art }); const d = await r.json();
+        if (!r.ok) { probeInfo.textContent = d.fehler || 'Fehler'; return; } probeInfo.textContent = d.notfall ? 'Notfall-Stimme spricht' + (d.fehler ? ': ' + d.fehler : '') : d.stimme === 'lokal' ? 'kostenlose Stimme' : 'ElevenLabs'; probe.src = d.url; probe.play(); } }, l)), probeInfo), probe),
+    h('div', { class: 'card' }, h('b', {}, 'Kostenlose Stimme (läuft auf deinem Server, ohne Internet)'),
+      h('p', { class: 'hint' }, T.lokalDa ? 'Spricht die kleinen Like-Stufen und springt automatisch ein, wenn ElevenLabs ausfällt oder das Guthaben leer ist.' : 'Ist in dieser Installation nicht enthalten – bitte das Update aus Unraid laden.'),
+      field('Kostenlose Stimme benutzen', lokal)),
     h('p', { class: 'hint' }, 'Kosten: ElevenLabs rechnet nach Zeichen ab. Gleiche Sätze (z. B. „Danke fürs Folgen, Anna!“) werden zwischengespeichert und nicht erneut berechnet.'));
 }
 // ---------- Lumia ----------
@@ -694,14 +698,16 @@ function test(m) {
     h('h2', {}, 'Twitch'), h('div', { class: 'row' }, ...[['twitch-follower', 'Follow', {}], ['twitch-subscriber', 'Sub', { subPlan: '1000' }], ['twitch-subscriber', 'Prime-Sub', { subPlan: 'Prime' }],
       ['twitch-subscriber', 'Resub 12 Monate', { subPlan: '1000', subMonths: 12 }], ['twitch-giftSubscription', '5 Geschenk-Subs', { giftAmount: 5, amount: 5 }],
       ['twitch-bits', '50 Bits', { amount: 50 }], ['twitch-bits', '500 Bits', { amount: 500 }], ['twitch-bits', '2000 Bits', { amount: 2000 }], ['twitch-bits', '10000 Bits', { amount: 10000 }],
-      ['twitch-hypetrainStarted', 'Hype Train Start', {}], ['twitch-hypetrainLevelProgressed', 'Hype Train Level 3', { level: 3 }], ['twitch-hypetrainEnded', 'Hype Train Ende', { level: 4 }], ['twitch-raid', 'Raid 42', { viewers: 42 }]]
+      ['twitch-hypetrainStarted', 'Hype Train Start', {}], ['twitch-hypetrainLevelProgressed', 'Hype Train Level 3', { level: 3 }], ['twitch-hypetrainEnded', 'Hype Train Ende', { level: 4 }], ['twitch-raid', 'Raid 5', { viewers: 5 }], ['twitch-raid', 'Raid 42', { viewers: 42 }], ['twitch-points', 'Kanalpunkte', { rewardTitle: 'Trink einen Schluck' }], ['twitch-watchStreak', 'Zuschau-Serie 5', { streak: 5 }]]
       .map(([a, l, x]) => h('button', { class: 'b', onclick: () => send(a, x) }, l))),
     h('h2', {}, 'YouTube'), h('div', { class: 'row' }, ...[['youtube-subscriber', 'Abo', {}], ['youtube-member', 'Mitglied', {}], ['youtube-member', 'Mitglied 6 Monate', { months: 6 }],
       ['youtube-giftMembership', '5 Mitgliedschaften verschenkt', { giftAmount: 5 }], ['youtube-superchat', 'Super Chat 2 €', { amount: 2, currency: 'EUR', message: 'Grüße aus dem Chat!' }],
       ['youtube-superchat', 'Super Chat 10 €', { amount: 10, currency: 'EUR', message: 'Weiter so!' }], ['youtube-superchat', 'Super Chat 50 €', { amount: 50, currency: 'EUR' }],
-      ['youtube-superchat', 'Super Chat 100 €', { amount: 100, currency: 'EUR' }], ['youtube-supersticker', 'Super Sticker 5 €', { amount: 5, currency: 'EUR' }]]
+      ['youtube-superchat', 'Super Chat 100 €', { amount: 100, currency: 'EUR' }], ['youtube-supersticker', 'Super Sticker 5 €', { amount: 5, currency: 'EUR' }], ['youtube-gifts', 'Geschenk 500 Jewels', { giftName: 'Rakete', jewelsAmount: 500 }]]
       .map(([a, l, x]) => h('button', { class: 'b', onclick: () => send(a, x) }, l))),
-    h('h2', {}, 'Likes'), h('div', { class: 'row' }, ...[10, 50, 200, 1000].map(n => h('button', { class: 'b', onclick: () => send('tiktok-like', { amount: n }) }, n + ' Likes'))));
+    h('h2', {}, 'Likes'), h('div', { class: 'row' }, ...[10, 50, 200, 1000].map(n => h('button', { class: 'b', onclick: () => send('tiktok-like', { amount: n }) }, n + ' Likes'))),
+    h('h2', {}, 'Like-Stufen (eine Person) & Community'), h('div', { class: 'row' }, ...[100, 250, 500, 1000, 2000, 5000, 7500, 10000, 12500, 15000, 17500, 20000].map(n => h('button', { class: 'b', onclick: () => send('mm-like-stufe', { stufe: n }) }, n.toLocaleString('de-DE'))),
+      h('button', { class: 'b', onclick: () => send('mm-community', { username: '', stufe: 10000 }) }, '🏆 Community 10.000')));
 }
 // ---------- Browserquellen ----------
 function quellen(m) {

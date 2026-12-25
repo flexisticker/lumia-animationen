@@ -144,6 +144,9 @@ function diag(text) {
 // ---------- Warteschlange ----------
 const queue = [];
 let playing = null;
+// Nur für den automatischen Test (Adresse mit ?probe=1): Protokoll der Alarme, Warteschlange leeren
+const PROBE = /[?&]probe=1/.test(location.search) ? (window.MM_PROBE = { gespielt: [], warten: () => queue.map(q => ({ basis: q.basis, text: q.text })),
+  leer() { queue.length = 0; if (playing) { playing.folge = null; stopNow(playing); } speechQueue.length = 0; speech.pause(); speaking = false; } }) : null;
 
 function entryById(id) { return LIST.find(a => a.id === id); }
 // Format der Quelle: Adresse …-quer / …-hoch (bzw. ?format=), sonst nach Fenstergröße
@@ -199,8 +202,12 @@ function enqueue(item) {
     const w = queue.find(q => q.key === item.key);
     if (w) { w.amount += item.amount; return; }
   }
-  if (queue.length >= num(D.maxWarteschlange, 30)) queue.shift();
-  queue.push(item);
+  if (queue.length >= num(D.maxWarteschlange, 30)) { // voll: das Unwichtigste fliegt raus, nicht einfach das Älteste
+    let k = 0; queue.forEach((q, i) => { if ((q.prio || 0) < (queue[k].prio || 0)) k = i; });
+    if ((queue[k].prio || 0) > (item.prio || 0)) return; queue.splice(k, 1);
+  }
+  let platz = queue.length; while (platz > 0 && (queue[platz - 1].prio || 0) < (item.prio || 0)) platz--;   // große Alarme zuerst
+  queue.splice(platz, 0, item); stimmeVorbereiten(item);
   if (!playing) next();
 }
 
@@ -208,12 +215,14 @@ function next() {
   playing = queue.shift() || null;
   if (!playing) return;
   const item = playing;
+  if (PROBE) PROBE.gespielt.push({ a: item.anim.id, u: item.user, t: item.text, tts: item.alert || item.ttsEigen ? ttsText(item) : '', st: item.stimme || 'gut', ef: item.effekt && item.effekt[0] });
   const src = videoFor(item.anim);
   if (item.anim.hype !== false) bannerHype();
+  if (item.effekt) effektStart(item.effekt[0], item.effekt[1]);
   if (item.user && on('nameAn')) showCard(item);
   if (item.alert) setTimeout(() => sayThanks(item), num(D.ttsVerzoegerung, 1500));
   // Licht (Hue): Server färbt die Lampen passend zur Animation (nur im Live-Studio, in Lumia läuft die Anfrage ins Leere)
-  if (src && window.MM_START && item.anim.id) try { fetch('/api/hue/anim', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ id: item.anim.id, gruppe: item.anim.gruppe, alert: item.alert || '', muenzen: (item.roh && item.roh.muenzen) || 0 }) }).catch(() => {}); } catch (e) {}
+  if (src && window.MM_START && item.anim.id) try { fetch('/api/hue/anim', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ id: item.anim.id, basis: item.basis || '', gruppe: item.anim.gruppe, alert: item.alert || '', muenzen: (item.roh && item.roh.muenzen) || 0 }) }).catch(() => {}); } catch (e) {}
   if (src) {
     // WebM mit Alphakanal: Video direkt zeigen; sonst (eigene MP4) Schwarz per WebGL herausrechnen
     item.direkt = /\.webm$/i.test(videoUrl(item.anim));
@@ -246,30 +255,45 @@ function next() {
 // ---------- Sprachausgabe (Danke) über das Live-Studio (ElevenLabs) ----------
 const speech = new Audio(); let speechQueue = [], speaking = false;
 function sprechName(n) { return String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || 'du'; }
+// Mehrere Sätze je Ereignis (eine Zeile = eine Variante); die Nummer kommt vom Server, damit hoch und quer dasselbe sagen
+const variante = (text, nr) => { const l = String(text || '').split('\n').map(x => x.trim()).filter(Boolean); return l.length ? l[(Number(nr) || 0) % l.length] : ''; };
+// Zahlen ausschreiben: die Stimmen lesen sonst „12.500“ gern falsch
+function zahlWort(n) {
+  n = Math.round(Number(n) || 0); if (n < 2 || n > 999999) return String(n);
+  const E = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'], Z = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+  const klein = x => x < 20 ? E[x] : (x % 10 ? E[x % 10] + 'und' : '') + Z[Math.floor(x / 10)], hundert = x => (x >= 100 ? E[Math.floor(x / 100)] + 'hundert' : '') + klein(x % 100);
+  const w = (n >= 1000 ? hundert(Math.floor(n / 1000)) + 'tausend' : '') + hundert(n % 1000);
+  return n % 100 === 1 ? w + 's' : w;
+}
 function ttsText(item) {
-  if (item.ttsEigen !== undefined) return String(item.ttsEigen || '').replace(/\{NAME\}/g, sprechName(item.user));
+  if (item.ttsEigen !== undefined) return variante(item.ttsEigen, item.nr).replace(/\{NAME\}/g, sprechName(item.user)).replace(/\{LIKES\}/g, zahlWort((item.roh || {}).likes));
   const a = item.alert, r = item.roh || {};
   const tpl = { 'tiktok-gift': D.ttsGeschenk, 'tiktok-follower': D.ttsFolgen, 'twitch-follower': D.ttsFolgen, 'tiktok-share': D.ttsTeilen, 'tiktok-superFan': D.ttsSuperfan,
-    'twitch-giftSubscription': D.ttsGiftsub, 'twitch-bits': D.ttsBits, 'twitch-raid': D.ttsRaid }[a];
+    'twitch-giftSubscription': D.ttsGiftsub, 'twitch-bits': D.ttsBits, 'twitch-raid': D.ttsRaid, 'twitch-points': D.ttsPunkte || '', 'twitch-watchStreak': D.ttsSerie }[a];
   let t = tpl;
-  if (a === 'twitch-subscriber') t = item.anim.id === 'tw-primesub' ? D.ttsPrime : item.anim.id === 'tw-resub' ? D.ttsResub : item.anim.id === 'tw-giftsub' ? D.ttsGiftsub : D.ttsSub;
-  if (a.startsWith('youtube-')) t = { abo: D.ttsYtAbo, mitglied: D.ttsYtMitglied, geschenk: D.ttsYtGeschenk, superchat: D.ttsYtSuperchat, sticker: D.ttsYtSuperchat }[r.art];
+  if (a === 'twitch-subscriber') t = item.basis === 'tw-primesub' ? D.ttsPrime : item.basis === 'tw-resub' ? D.ttsResub : item.basis === 'tw-giftsub' ? D.ttsGiftsub : D.ttsSub;
+  if (a.startsWith('youtube-')) t = { abo: D.ttsYtAbo, mitglied: D.ttsYtMitglied, geschenk: D.ttsYtGeschenk, superchat: D.ttsYtSuperchat, sticker: D.ttsYtSuperchat, jewels: D.ttsYtJewels }[r.art];
   if (t === undefined) t = /hypetrain|totalLikes|battle/.test(a) ? '' : D.ttsSonst;
-  if (!t) return '';
+  t = variante(t, item.nr); if (!t) return '';
   if (a === 'tiktok-gift' && (r.muenzen || 0) < num(D.ttsMinMuenzen, 1)) return '';
-  return String(t).replace(/\{NAME\}/g, sprechName(item.user)).replace(/\{ANZAHL\}/g, a === 'twitch-bits' ? (r.bits || item.amount) : item.amount)
-    .replace(/\{GESCHENK\}/g, r.geschenk || '').replace(/\{MONATE\}/g, r.monate || '').replace(/\{ZUSCHAUER\}/g, r.zuschauer || '')
+  return String(t).replace(/\{NAME\}/g, sprechName(item.user)).replace(/\{ANZAHL\}/g, zahlWort(a === 'twitch-bits' ? (r.bits || item.amount) : r.anzahl || item.amount)).replace(/\{TITEL\}/g, r.titel || '')
+    .replace(/\{GESCHENK\}/g, r.geschenk || '').replace(/\{MONATE\}/g, r.monate ? zahlWort(r.monate) : '').replace(/\{ZUSCHAUER\}/g, r.zuschauer ? zahlWort(r.zuschauer) : '')
     .replace(/\{BETRAG\}/g, r.betrag || '').replace(/\{PLATTFORM\}/g, PF_NAME[item.plattform] || 'TikTok');
 }
+async function stimmeHolen(item) {
+  const text = ttsText(item); if (!text) return '';
+  const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ text, art: item.stimme || 'gut' }) });
+  if (!r.ok) { diag('Sprachausgabe: ' + ((await r.json().catch(() => ({}))).fehler || r.status)); return ''; }
+  return (await r.json()).url;
+}
+// Schon beim Einreihen holen (außer bei Combos, da ändert sich die Anzahl noch) → die Stimme kommt pünktlich zur Animation
+function stimmeVorbereiten(item) { if (D.ttsAn === true && !item.key && (item.alert || item.ttsEigen)) item.stimmeUrl = stimmeHolen(item).catch(() => ''); }
 async function sayThanks(item) {
   if (D.ttsAn !== true || item.spoken) return;
-  const text = ttsText(item); if (!text) return;
-  item.spoken = true;
-  try {
-    const r = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ text }) });
-    if (!r.ok) return console.warn('Sprachausgabe:', (await r.json().catch(() => ({}))).fehler);
-    speechQueue.push((await r.json()).url); if (!speaking) nextSpeech();
-  } catch (e) { console.warn('Sprachausgabe nicht erreichbar'); }
+  item.spoken = true; item.spricht = true;
+  try { const url = await (item.stimmeUrl || stimmeHolen(item)); if (url && !item.abgebrochen) { speechQueue.push(url); if (!speaking) nextSpeech(); } }
+  catch (e) { diag('Sprachausgabe nicht erreichbar'); }
+  item.spricht = false;
 }
 const duck = () => (speaking ? 1 - num(D.ttsDucking, 40) / 100 : 1);
 function videoVol(item) { return Math.max(0, Math.min(1, num(D.lautstaerke, 80) / 100 * num(D['l_' + item.anim.id], 100) / 100)); }
@@ -284,6 +308,7 @@ function nextSpeech() {
 function stopNow(item) {
   video.onended = video.onerror = null;
   video.pause(); video.classList.remove('direkt');
+  item.abgebrochen = true; clearInterval(item.wache); clearTimeout(item.notaus);
   if (item.card) item.card.remove();
   if (gl) gl.clear(gl.COLOR_BUFFER_BIT);
   playing = null;
@@ -296,7 +321,11 @@ function finish(item) {
   video.classList.remove('direkt');
   if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (item.card) { const c = item.card; c.classList.add('out'); setTimeout(() => c.remove(), 500); }
-  setTimeout(() => { playing = null; next(); }, num(D.pauseMs, 250));
+  if (item.folge) queue.unshift({ anim: item.folge, user: item.user, avatar: item.avatar, amount: 1, text: item.text, plattform: item.plattform, prio: 99, basis: item.basis });   // Zugabe bei ganz großen Alarmen
+  // Erst zu Ende reden lassen (höchstens 5 s), sonst gehört die Stimme schon zur nächsten Animation
+  const ab = performance.now(), warten = !item.folge && item.alert;
+  const weiter = () => { if (playing !== item) return; if (warten && (speaking || item.spricht) && performance.now() - ab < 5000) return setTimeout(weiter, 150); playing = null; next(); };
+  setTimeout(weiter, num(D.pauseMs, 250));
 }
 
 // ---------- Namens-Karte ----------
@@ -370,11 +399,48 @@ function festlich(anim) {
   return x && enabled(x) && videoUrl(x) ? x : anim;
 }
 
+// Animationen, die sich je Ereignis abwechseln (Studio → Varianten)
+const listeAus = t => String(t || '').split(',').map(x => entryById(x.trim())).filter(a => a && enabled(a) && videoUrl(a));
+const zeilen = t => new Map(String(t || '').split('\n').map(z => z.split('=').map(x => x.trim())).filter(x => x[0] && x[1]));
+const VARIANTEN = zeilen(D.varianten), LIKE_STUFEN = zeilen(D.likeStufen);
+function abwechseln(anim, nr) {
+  if (!anim || D.variantenAn === false) return anim;
+  const l = listeAus(VARIANTEN.get(anim.id)); return l.length ? l[(Number(nr) || 0) % l.length] : anim;
+}
+// Fertigen Alarm einreihen: Basis merken (Text/Licht), Weihnachts-Version oder Variante wählen
+function alarm(it, data) {
+  if (!it || !it.anim) return;
+  it.nr = data.nr || 0; it.basis = it.basis || it.anim.id;
+  const f = festlich(it.anim); it.anim = f !== it.anim ? f : abwechseln(it.anim, it.nr);
+  enqueue(it);
+}
+const zahlDe = n => (Number(n) || 0).toLocaleString('de-DE');
+// Wucht nach Größe: Vorrang in der Warteschlange, Bildschirm-Effekt, bei ganz großen eine zweite Animation
+function wucht(wert, [mittel, gross, episch]) {
+  return wert >= episch ? { prio: 5, effekt: ['disco', 20000] } : wert >= gross ? { prio: 3, effekt: ['konfetti', 12000] } : wert >= mittel ? { prio: 1 } : {};
+}
+function likeStufe(data, s) {
+  const n = Number(s.stufe) || 0, l = listeAus(LIKE_STUFEN.get(String(n)) || LIKE_STUFEN.get(zahlDe(n))), nr = data.nr || 0;
+  const anim = l.length ? l[nr % l.length] : entryById('likeziel'); if (!anim) return;
+  likeBurst(Math.min(60, 10 + n / 100));
+  enqueue({ anim, basis: 'likeziel', nr, user: s.username, avatar: s.avatar, amount: 1, plattform: 'tiktok', alert: data.alert, roh: { likes: n },
+    text: String(D.likeTextName || 'hat {LIKES} Likes geschafft! ❤️').replace('{LIKES}', zahlDe(n)), ...wucht(n, [500, 2000, 10000]),
+    ...(n >= 2000 && n < 10000 ? { effekt: ['herzen', 8000 + n] } : {}), ...(n >= 10000 && l.length > 1 ? { folge: l[(nr + 1) % l.length] } : {}),
+    stimme: n < num(D.likeStimmeAb, 1000) ? 'lokal' : 'gut', ttsEigen: n >= 10000 ? D.likeTtsEpisch : n >= 5000 ? D.likeTtsGross : n >= 1000 ? D.likeTtsMittel : D.likeTtsKlein });
+}
+function communityAlarm(data, s) {
+  const n = Number(s.stufe) || 0, l = listeAus(D.communityAnims), nr = data.nr || 0, anim = l.length ? l[nr % l.length] : entryById('likeziel'); if (!anim) return;
+  likeBurst(60);
+  enqueue({ anim, basis: 'likeziel', nr, user: 'IHR ALLE', amount: 1, plattform: 'tiktok', alert: data.alert, roh: { likes: n }, prio: 6, effekt: ['konfetti', 25000],
+    text: String(D.communityText || '{LIKES} Likes – das habt ihr zusammen geschafft! 🏆').replace('{LIKES}', zahlDe(n)), ...(n >= 50000 && l.length > 1 ? { folge: l[(nr + 1) % l.length] } : {}), ttsEigen: D.communityTts });
+}
+
 // ---------- Ereignisse aus Lumia ----------
 const TEXT = {
   'tiktok-follower': ['folgen', 'folgt jetzt!'],
   'tiktok-share': ['teilen', 'hat das Live geteilt!'],
   'tiktok-superFan': ['superfan', 'ist jetzt Superfan!'],
+  'tiktok-superFanBox': ['superfan', 'öffnet eine Superfan-Box!'],
   'tiktok-treasureChest': ['schatzkiste', 'wirft eine Schatzkiste!'],
   'tiktok-totalLikes': ['likeziel', 'Like-Ziel erreicht!'],
   'tiktok-battleEnd': ['battle-sieg', 'Battle vorbei!'],
@@ -398,18 +464,27 @@ function twitchAlert(data, s) {
     case 'twitch-giftSubscription': return { ...base, anim: entryById('tw-giftsub'), amount: Number(s.giftAmount || amount) || 1, key: user + '|giftsub', text: D.twTextGift || 'verschenkt Subs' };
     case 'twitch-bits': {
       const t = amount >= num(D.twBitsEpisch, 5000) ? 'tw-bits-episch' : amount >= num(D.twBitsGross, 1000) ? 'tw-bits-gross' : amount >= num(D.twBitsMittel, 100) ? 'tw-bits-mittel' : 'tw-bits-klein';
-      return { ...base, anim: entryById(t), text: 'schickt ' + amount + ' Bits' };
+      return { ...base, anim: entryById(t), text: 'schickt ' + zahlDe(amount) + ' Bits', ...wucht(amount, [num(D.twBitsMittel, 100), num(D.twBitsGross, 1000), num(D.twBitsEpisch, 5000)]), ...(amount >= 10000 ? { folge: entryById('galaxie'), prio: 6 } : {}) };
     }
     case 'twitch-hypetrainStarted': return { ...base, user: 'HYPE TRAIN', anim: entryById('tw-hypetrain-start'), text: 'ist gestartet! 🚂' };
+    case 'twitch-hypetrainProgressed':
     case 'twitch-hypetrainLevelProgressed': return { ...base, user: 'HYPE TRAIN', anim: entryById('tw-hypetrain-level'), text: 'Level ' + (s.level || dyn.value || amount) + '!' };
     case 'twitch-hypetrainEnded': return { ...base, user: 'HYPE TRAIN', anim: entryById('tw-hypetrain-ende'), text: 'geschafft – Level ' + (s.level || dyn.value || amount) };
-    case 'twitch-raid': return { ...base, anim: entryById('tw-raid'), text: 'raidet mit ' + (s.viewers || amount) + ' Leuten!' };
+    case 'twitch-raid': { // Raid ist etwas Besonderes: Vorrang vor allem, Licht-Effekt, danach noch eine Zugabe
+      const z = Number(s.viewers || amount) || 0, l = listeAus(D.raidFolge);
+      return { ...base, anim: entryById('tw-raid'), text: 'raidet mit ' + zahlDe(z) + (z === 1 ? ' Person!' : ' Leuten!'), prio: 7, ...(l.length ? { folge: l[(data.nr || 0) % l.length] } : {}),
+        ...(D.raidEffekt !== false ? { effekt: z >= 20 ? ['disco', 20000] : ['konfetti', 12000] } : {}) };
+    }
+    case 'twitch-points': { const t = String(s.rewardTitle || s.title || s.reward || dyn.name || '').slice(0, 60); return { ...base, basis: 'tw-follow', anim: entryById('tw-follow'), text: t ? 'löst „' + t + '“ ein' : 'löst Kanalpunkte ein', roh: { titel: t } }; }
+    case 'twitch-watchStreak': { const n = Number(s.streak || s.watchStreak || amount) || 0; return n < 2 ? null : { ...base, anim: entryById('tw-resub'), text: n + ' Streams in Folge dabei! 🔥', roh: { anzahl: n } }; }
   }
   return null;
 }
 // YouTube über Lumia – Schlüssel tolerant erkennen (genaue Lumia-Namen noch ungeprüft)
 function ytArt(a) {
   const k = String(a || '').toLowerCase().replace(/^youtube-/, '');
+  if (/^session|goal|^like|^view/.test(k)) return '';   // Summen-Alarme von Lumia sind keine einzelnen Ereignisse
+  if (/^gifts?$/.test(k)) return 'jewels';
   if (/gift/.test(k) && /member|sponsor|mitglied/.test(k)) return 'geschenk';
   if (/member|sponsor|mitglied/.test(k)) return 'mitglied';
   if (/supersticker|sticker/.test(k)) return 'sticker';
@@ -432,8 +507,10 @@ function youtubeAlert(data, s) {
   const base = { user, avatar: s.avatar, amount: 1, plattform: 'youtube', alert: data.alert, roh: { art } };
   const anim = (k, v) => entryById(D[k] || v) || entryById(v);
   if (art === 'abo') return { ...base, anim: anim('ytAnimAbo', 'yt-abo'), text: D.ytTextAbo || 'hat abonniert!' };
-  if (art === 'mitglied') { const mo = Number(s.months || s.memberMonths || dyn.months || 0); base.roh.monate = mo;
+  if (art === 'mitglied') { const mo = Number(s.subMonths || s.months || s.memberMonths || dyn.months || 0); base.roh.monate = mo;
     return { ...base, anim: mo > 1 ? anim('ytAnimTreue', 'yt-treue') : anim('ytAnimMitglied', 'yt-mitglied'), text: mo > 1 ? 'ist seit ' + mo + ' Monaten Mitglied! 💎' : (D.ytTextMitglied || 'ist jetzt Mitglied! 💎').replace('{MONATE}', mo || '') }; }
+  if (art === 'jewels') { const n = Number(s.jewelsAmount || s.amount || dyn.value) || 0, g = String(s.giftName || 'ein Geschenk').slice(0, 40); base.roh.geschenk = g;
+    return { ...base, amount: Number(s.comboCount) || 1, key: user + '|ytj|' + g, anim: entryById('yt-sc-' + (n >= 10000 ? 'episch' : n >= 1000 ? 'gross' : n >= 100 ? 'mittel' : 'klein')), text: 'schickt ' + g + (n ? ' (' + zahlDe(n) + ' Jewels)' : ''), ...wucht(n, [100, 1000, 10000]) }; }
   if (art === 'geschenk') { const n = Number(s.giftAmount || s.amount || dyn.value || 1) || 1;
     return { ...base, amount: n, key: user + '|ytgift', anim: anim('ytAnimGeschenk', 'yt-geschenk'), text: (D.ytTextGeschenk || 'verschenkt {ANZAHL} Mitgliedschaften!').replace('{ANZAHL}', n) }; }
   const b = ytBetrag(s, dyn); base.roh.betrag = b.text; base.roh.euro = b.n;
@@ -443,24 +520,26 @@ function youtubeAlert(data, s) {
   let text = (art === 'sticker' ? (D.ytTextSticker || 'schickt einen Super Sticker ({BETRAG})') : (D.ytTextSuperchat || 'schickt einen Super Chat ({BETRAG})')).replace('{BETRAG}', b.text || '♥').replace(' ()', '');
   if (art === 'sticker') return { ...base, anim: anim('ytAnimSticker', 'yt-sticker'), text };
   if (msg && D.ytNachricht !== false) text += ' – „' + msg.slice(0, 80) + '“';
-  return { ...base, anim: entryById(t), text };
+  return { ...base, anim: entryById(t), text, ...wucht(b.n, [num(D.ytScMittel, 5), num(D.ytScGross, 20), num(D.ytScEpisch, 100)]) };
 }
 function handleAlert(data) {
   const s = data.extraSettings || {};
-  if (String(data.alert || '').startsWith('youtube-')) { const it = youtubeAlert(data, s); if (it && it.anim) { it.anim = festlich(it.anim); enqueue(it); } return; }
-  if (String(data.alert || '').startsWith('twitch-')) { const it = twitchAlert(data, s); if (it && it.anim) { it.anim = festlich(it.anim); enqueue(it); } return; }
-  if (data.alert === 'tiktok-like') { const n = Number(s.amount || s.userLikeCount || (data.dynamic && data.dynamic.value)) || 5; likeBurst(n, true); likeTag(s.username, n); return; }
+  if (data.alert === 'mm-like-stufe') return likeStufe(data, s);
+  if (data.alert === 'mm-community') return communityAlarm(data, s);
+  if (data.alert === 'tiktok-totalLikes' && window.MM_START && D.communityAn !== false) return;   // feiert der Community-Alarm (Server zählt)
+  if (String(data.alert || '').startsWith('youtube-')) return alarm(youtubeAlert(data, s), data);
+  if (String(data.alert || '').startsWith('twitch-')) return alarm(twitchAlert(data, s), data);
+  if (data.alert === 'tiktok-like') { const n = (data.likes && data.likes.neu) || Number(s.amount || s.userLikeCount || (data.dynamic && data.dynamic.value)) || 5; likeBurst(n, true); likeTag(s.username, n); return; }
   if (data.alert === 'tiktok-gift') {
     const amount = Number(s.giftAmount) || 1;
     const coins = (Number(s.coins) || Number(s.value) || 1) * amount;
     if (coins < num(D.minMuenzen, 1)) return;
-    const anim = festlich(giftAnim(s.giftName, coins));
-    enqueue({ anim, user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
-      text: (D.geschenkText || 'schickt {GESCHENK}').replace('{GESCHENK}', s.giftName || 'ein Geschenk') });
+    alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
+      text: (D.geschenkText || 'schickt {GESCHENK}').replace('{GESCHENK}', s.giftName || 'ein Geschenk') }, data);
     return;
   }
   const t = TEXT[data.alert];
-  if (t) enqueue({ anim: festlich(entryById(t[0])), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: t[1], plattform: 'tiktok', alert: data.alert });
+  if (t) alarm({ anim: entryById(t[0]), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: t[1], plattform: 'tiktok', alert: data.alert }, data);
 }
 
 // Aktionsknöpfe (Aktionszentrale, Lumia-Befehl „Overlay: Inhalt senden“ oder MCP): Inhalt = Animations-ID,
@@ -694,7 +773,7 @@ function zielZeigen(z) {
     zielBox.classList.remove('feier'); void zielBox.offsetWidth; zielBox.classList.add('feier');
     setTimeout(() => zielBox.classList.remove('feier'), 2600);
     const anim = entryById(D.zielAnim || 'likeziel');
-    if (anim) enqueue({ anim, user: '🎯 Ziel geschafft!', text: zielFuellen(D.zielText ?? '{ZIEL} {EINHEIT} – danke euch! 🎉', z, z.feier), amount: 1 });
+    if (anim && !z.ohneAnim) enqueue({ anim, user: '🎯 Ziel geschafft!', text: zielFuellen(D.zielText ?? '{ZIEL} {EINHEIT} – danke euch! 🎉', z, z.feier), amount: 1 });
   }
 }
 

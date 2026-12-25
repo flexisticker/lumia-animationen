@@ -35,7 +35,7 @@ let order = 0;
 const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
-  allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
+  allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
   stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
@@ -78,20 +78,20 @@ add('ttsLautstaerke', { type: 'slider', label: 'Lautstärke Sprache', value: 100
 add('ttsDucking', { type: 'slider', label: 'Animation leiser, während gesprochen wird', value: 40, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('sprache') });
 add('ttsVerzoegerung', { type: 'number', label: 'Sprechen nach … ms (Combo abwarten)', value: 1500, ...vis('sprache') });
 add('ttsMinMuenzen', { type: 'number', label: 'Geschenke erst ab … Münzen ansagen', value: 1, ...vis('sprache') });
-add('ttsGeschenk', { type: 'input', label: 'Geschenk (TikTok)', value: 'Danke {NAME} für {ANZAHL} {GESCHENK}!', ...vis('sprache') });
-add('ttsFolgen', { type: 'input', label: 'Folgen (TikTok + Twitch)', value: 'Danke fürs Folgen, {NAME}!', ...vis('sprache') });
-add('ttsTeilen', { type: 'input', label: 'Teilen', value: 'Danke fürs Teilen, {NAME}!', ...vis('sprache') });
-add('ttsSuperfan', { type: 'input', label: 'Superfan', value: '{NAME} ist jetzt Superfan – vielen Dank!', ...vis('sprache') });
-add('ttsSub', { type: 'input', label: 'Twitch-Abo', value: 'Danke für dein Abo, {NAME}!', ...vis('sprache') });
-add('ttsPrime', { type: 'input', label: 'Twitch Prime', value: 'Danke für dein Prime-Abo, {NAME}!', ...vis('sprache') });
-add('ttsResub', { type: 'input', label: 'Twitch Resub', value: 'Danke {NAME}, schon {MONATE} Monate dabei!', ...vis('sprache') });
-add('ttsGiftsub', { type: 'input', label: 'Twitch Gift-Subs', value: 'Wahnsinn, {NAME} verschenkt {ANZAHL} Subs – danke!', ...vis('sprache') });
-add('ttsBits', { type: 'input', label: 'Twitch Bits', value: 'Danke {NAME} für {ANZAHL} Bits!', ...vis('sprache') });
-add('ttsRaid', { type: 'input', label: 'Twitch Raid', value: 'Danke für den Raid, {NAME}! Willkommen an alle {ZUSCHAUER} Raider!', ...vis('sprache') });
-add('ttsYtAbo', { type: 'input', label: 'YouTube Abo', value: 'Danke fürs Abonnieren, {NAME}!', ...vis('sprache') });
-add('ttsYtMitglied', { type: 'input', label: 'YouTube Mitglied', value: 'Willkommen als Mitglied, {NAME} – danke!', ...vis('sprache') });
-add('ttsYtGeschenk', { type: 'input', label: 'YouTube verschenkte Mitgliedschaften', value: 'Wahnsinn, {NAME} verschenkt {ANZAHL} Mitgliedschaften – danke!', ...vis('sprache') });
-add('ttsYtSuperchat', { type: 'input', label: 'YouTube Super Chat ({BETRAG})', value: 'Danke {NAME} für den Super Chat!', ...vis('sprache') });
+add('ttsGeschenk', { type: 'textarea', rows: 4, label: 'Geschenk (TikTok) – je Zeile eine Variante', value: ["Danke {NAME} für {ANZAHL} {GESCHENK}!", "{NAME} schickt {ANZAHL} {GESCHENK} – du bist spitze!", "Wow, {ANZAHL} {GESCHENK} von {NAME}, vielen lieben Dank!", "{GESCHENK} von {NAME} – das feiern wir!"].join('\n'), ...vis('sprache') });
+add('ttsFolgen', { type: 'textarea', rows: 4, label: 'Folgen (TikTok + Twitch) – je Zeile eine Variante', value: ["Danke fürs Folgen, {NAME}!", "Willkommen an Bord, {NAME}!", "{NAME} ist jetzt dabei – schön, dass du da bist!", "Hey {NAME}, danke für den Follow!"].join('\n'), ...vis('sprache') });
+add('ttsTeilen', { type: 'textarea', rows: 3, label: 'Teilen – je Zeile eine Variante', value: ["Danke fürs Teilen, {NAME}!", "{NAME} holt Verstärkung – danke fürs Teilen!", "Stark, {NAME}, danke dass du das Live teilst!"].join('\n'), ...vis('sprache') });
+add('ttsSuperfan', { type: 'textarea', rows: 3, label: 'Superfan – je Zeile eine Variante', value: ["{NAME} ist jetzt Superfan – vielen Dank!", "Applaus für {NAME}, unseren neuen Superfan!", "Superfan-Alarm! Danke, {NAME}!"].join('\n'), ...vis('sprache') });
+add('ttsSub', { type: 'textarea', rows: 3, label: 'Twitch-Abo – je Zeile eine Variante', value: ["Danke für dein Abo, {NAME}!", "{NAME} hat abonniert – willkommen in der Familie!", "Abo-Alarm! Danke dir, {NAME}!"].join('\n'), ...vis('sprache') });
+add('ttsPrime', { type: 'textarea', rows: 3, label: 'Twitch Prime – je Zeile eine Variante', value: ["Danke für dein Prime-Abo, {NAME}!", "{NAME} lässt Prime sprechen – vielen Dank!", "Prime-Abo von {NAME} – richtig stark!"].join('\n'), ...vis('sprache') });
+add('ttsResub', { type: 'textarea', rows: 3, label: 'Twitch Resub – je Zeile eine Variante', value: ["Danke {NAME}, schon {MONATE} Monate dabei!", "{MONATE} Monate Treue – {NAME}, du bist eine Legende!", "{NAME} bleibt dabei, {MONATE} Monate – vielen Dank!"].join('\n'), ...vis('sprache') });
+add('ttsGiftsub', { type: 'textarea', rows: 3, label: 'Twitch Gift-Subs – je Zeile eine Variante', value: ["Wahnsinn, {NAME} verschenkt {ANZAHL} Subs – danke!", "{NAME} macht Geschenke! {ANZAHL} Subs für die Community!", "Großzügig, großzügig! {ANZAHL} Subs von {NAME}!"].join('\n'), ...vis('sprache') });
+add('ttsBits', { type: 'textarea', rows: 3, label: 'Twitch Bits – je Zeile eine Variante', value: ["Danke {NAME} für {ANZAHL} Bits!", "{ANZAHL} Bits von {NAME} – vielen Dank!", "{NAME} lässt es glitzern: {ANZAHL} Bits!"].join('\n'), ...vis('sprache') });
+add('ttsRaid', { type: 'textarea', rows: 4, label: 'Twitch Raid – je Zeile eine Variante', value: ["Danke für den Raid, {NAME}! Willkommen an alle {ZUSCHAUER} Raider!", "Raid-Alarm! {NAME} stürmt mit {ZUSCHAUER} Leuten rein – herzlich willkommen!", "Achtung, wir werden überrannt! {NAME} bringt {ZUSCHAUER} Leute mit. Schön, dass ihr da seid!", "Macht Platz auf dem Sofa! {NAME} kommt mit {ZUSCHAUER} Leuten zu Besuch!"].join('\n'), ...vis('sprache') });
+add('ttsYtAbo', { type: 'textarea', rows: 3, label: 'YouTube Abo – je Zeile eine Variante', value: ["Danke fürs Abonnieren, {NAME}!", "{NAME} hat die Glocke geläutet – willkommen!", "Neues Abo von {NAME} – schön, dass du da bist!"].join('\n'), ...vis('sprache') });
+add('ttsYtMitglied', { type: 'textarea', rows: 3, label: 'YouTube Mitglied – je Zeile eine Variante', value: ["Willkommen als Mitglied, {NAME} – danke!", "{NAME} ist jetzt Kanalmitglied – Applaus!", "Mitglieder-Alarm! Danke dir, {NAME}!"].join('\n'), ...vis('sprache') });
+add('ttsYtGeschenk', { type: 'textarea', rows: 3, label: 'YouTube verschenkte Mitgliedschaften – je Zeile eine Variante', value: ["Wahnsinn, {NAME} verschenkt {ANZAHL} Mitgliedschaften – danke!", "{NAME} beschenkt die Community mit {ANZAHL} Mitgliedschaften!", "{ANZAHL} Mitgliedschaften von {NAME} – wie großzügig ist das denn!"].join('\n'), ...vis('sprache') });
+add('ttsYtSuperchat', { type: 'textarea', rows: 3, label: 'YouTube Super Chat ({BETRAG}) – je Zeile eine Variante', value: ["Danke {NAME} für den Super Chat!", "Super Chat von {NAME} – vielen lieben Dank!", "{NAME} haut einen Super Chat raus – danke dir!"].join('\n'), ...vis('sprache') });
 add('ttsSonst', { type: 'input', label: 'Andere Ereignisse (leer = nichts sagen)', value: '', ...vis('sprache') });
 add('geschenkText', { type: 'input', label: 'Text unter dem Namen', value: 'schickt {GESCHENK}', ...vis('name') });
 add('nameFarbe1', { type: 'colorpicker', label: 'Farbe 1', value: '#ff3d7f', ...vis('name') });
@@ -123,6 +123,36 @@ add('likeSound', { type: 'soundupload', label: 'Sound der Like-Fontäne', value:
 add('likeSoundLaut', { type: 'slider', label: 'Lautstärke Like-Sound', value: 60, options: { min: 0, max: 150, step: 5, suffix: '%' }, ...vis('likes') });
 add('likeSoundAbstand', { type: 'number', label: 'Like-Sound höchstens alle … ms', value: 1500, ...vis('likes') });
 add('likeFarben', { type: 'input', label: 'Farben (Komma-getrennt)', value: '#ff2e63,#ff6fa5,#ff9ec7,#ffd54f,#b388ff', ...vis('likes') });
+// ---------- Like-Stufen je Zuschauer, Community-Meilenstein, wechselnde Animationen ----------
+add('likeStufenAn', { type: 'checkbox', label: 'Like-Stufen: jede:r Zuschauer:in wird bei diesen Like-Zahlen gefeiert', value: true, ...vis('likestufen') });
+add('likeStufen', { type: 'textarea', rows: 12, label: 'Stufen (je Zeile: Anzahl = Animationen, wechseln sich ab)', value: [
+  '100 = herz, fingerherz, daumenhoch', '250 = teamherz, handherzen, lebkuchenherz', '500 = herzregen, liebdich, konfetti', '1000 = kanone, torjubel, partyalarm',
+  '2000 = feuerwerk, fanfare, einhorn', '5000 = sportwagen, motorrad, zug', '7500 = privatjet, wal, shuttle', '10000 = galaxie, falke, interstellar',
+  '12500 = rosanebel, shuttle, feuerwerk', '15000 = loewe, galaxie, interstellar', '17500 = universum, loewe, rosanebel', '20000 = universum, loewe, galaxie'].join('\n'), ...vis('likestufen') });
+add('likeStimmeAb', { type: 'number', label: 'Ab dieser Like-Zahl spricht ElevenLabs (darunter die kostenlose Stimme)', value: 1000, ...vis('likestufen') });
+add('likeTextName', { type: 'input', label: 'Text unter dem Namen ({LIKES})', value: 'hat {LIKES} Likes geschafft! ❤️', ...vis('likestufen') });
+add('likeTtsKlein', { type: 'textarea', rows: 4, label: 'Ansage unter 1.000 Likes – je Zeile eine Variante', value: ['Danke {NAME}, {LIKES} Likes!', '{LIKES} Likes von {NAME} – stark!', '{NAME} drückt fleißig: {LIKES} Likes!', 'Weiter so, {NAME}! {LIKES} Likes!'].join('\n'), ...vis('likestufen') });
+add('likeTtsMittel', { type: 'textarea', rows: 4, label: 'Ansage 1.000 bis 4.999', value: ['Wow! {NAME} knackt {LIKES} Likes!', '{LIKES} Likes! {NAME}, dein Finger glüht ja schon!', 'Bitte einmal Applaus für {NAME}: {LIKES} Likes!', '{NAME} ist nicht zu stoppen – {LIKES} Likes!'].join('\n'), ...vis('likestufen') });
+add('likeTtsGross', { type: 'textarea', rows: 4, label: 'Ansage 5.000 bis 9.999', value: ['Wahnsinn! {LIKES} Likes von {NAME}! Das ist unglaublich!', 'Leute, schaut euch das an! {NAME} hat {LIKES} Likes gedrückt!', 'Der Bildschirm brennt! {NAME} mit {LIKES} Likes – danke dir!', '{LIKES} Likes! {NAME}, du bist eine echte Maschine!'].join('\n'), ...vis('likestufen') });
+add('likeTtsEpisch', { type: 'textarea', rows: 4, label: 'Ansage ab 10.000', value: ['Alle aufstehen! {NAME} hat {LIKES} Likes erreicht! Das ist legendär!', 'Das gibt es doch nicht! {LIKES} Likes von einer einzigen Person! {NAME}, du bist eine Legende!', 'Eilmeldung! {NAME} schreibt Geschichte mit {LIKES} Likes! Tausend Dank!', 'Verneigt euch vor {NAME}! {LIKES} Likes! Einfach unfassbar!'].join('\n'), ...vis('likestufen') });
+add('communityAn', { type: 'checkbox', label: 'Community-Alarm: alle zusammen haben eine runde Like-Zahl geschafft', value: true, ...vis('likestufen') });
+add('communitySchritt', { type: 'number', label: 'Community-Alarm alle … Likes', value: 10000, ...vis('likestufen') });
+add('communityAnims', { type: 'input', label: 'Community: Animationen (Komma, wechseln sich ab)', value: 'feuerwerk, likeziel, partyalarm, universum', ...vis('likestufen') });
+add('communityText', { type: 'input', label: 'Community: Text ({LIKES})', value: '{LIKES} Likes – das habt ihr zusammen geschafft! 🏆', ...vis('likestufen') });
+add('communityTts', { type: 'textarea', rows: 4, label: 'Community: Ansage – je Zeile eine Variante', value: ['{LIKES} Likes! Das habt ihr alle zusammen geschafft! Ihr seid die beste Community der Welt!', 'Gemeinsam geknackt! {LIKES} Likes! Ich bin sprachlos, danke an jeden Einzelnen von euch!', 'Wahnsinn, Leute! {LIKES} Likes! Diese Community ist einfach unschlagbar!', 'Konfetti für alle! {LIKES} Likes stehen auf der Uhr – und das wart ihr!'].join('\n'), ...vis('likestufen') });
+add('variantenAn', { type: 'checkbox', label: 'Animationen wechseln sich ab (nie zweimal dieselbe hintereinander)', value: true, ...vis('varianten') });
+add('varianten', { type: 'textarea', rows: 18, label: 'Je Zeile: Ereignis = Animationen, die sich abwechseln', value: [
+  'folgen = folgen, applaus, konfetti', 'teilen = teilen, wow, konfetti', 'superfan = superfan, fanfare, partyalarm', 'schatzkiste = schatzkiste, kanone, konfetti', 'battle-sieg = battle-sieg, torjubel, fanfare',
+  'stufe-klein = stufe-klein, konfetti, applaus', 'stufe-mittel = stufe-mittel, kanone, wow', 'stufe-gross = stufe-gross, feuerwerk, partyalarm', 'stufe-episch = stufe-episch, universum, interstellar',
+  'tw-follow = tw-follow, applaus, konfetti', 'tw-sub = tw-sub, fanfare, partyalarm', 'tw-primesub = tw-primesub, fanfare, feuerwerk', 'tw-resub = tw-resub, applaus, feuerwerk', 'tw-giftsub = tw-giftsub, kanone, partyalarm',
+  'tw-bits-klein = tw-bits-klein, applaus, konfetti', 'tw-bits-mittel = tw-bits-mittel, kanone, wow', 'tw-bits-gross = tw-bits-gross, feuerwerk, partyalarm', 'tw-bits-episch = tw-bits-episch, galaxie, interstellar',
+  'yt-abo = yt-abo, applaus, konfetti', 'yt-mitglied = yt-mitglied, fanfare, partyalarm', 'yt-treue = yt-treue, fanfare, feuerwerk', 'yt-geschenk = yt-geschenk, kanone, partyalarm', 'yt-sticker = yt-sticker, wow, konfetti',
+  'yt-sc-klein = yt-sc-klein, applaus, konfetti', 'yt-sc-mittel = yt-sc-mittel, kanone, wow', 'yt-sc-gross = yt-sc-gross, feuerwerk, partyalarm', 'yt-sc-episch = yt-sc-episch, galaxie, interstellar'].join('\n'), ...vis('varianten') });
+add('raidFolge', { type: 'input', label: 'Twitch-Raid: nach der Raid-Animation folgt noch eine davon (Komma, leer = keine)', value: 'partyalarm, torjubel, feuerwerk', ...vis('twitch') });
+add('raidEffekt', { type: 'checkbox', label: 'Twitch-Raid: Disco-Lichter bzw. Konfetti über den ganzen Bildschirm', value: true, ...vis('twitch') });
+add('ttsPunkte', { type: 'textarea', rows: 3, label: 'Twitch Kanalpunkte ({TITEL}; leer = nichts sagen)', value: '', ...vis('sprache') });
+add('ttsSerie', { type: 'textarea', rows: 3, label: 'Twitch Zuschau-Serie ({ANZAHL} Streams)', value: ['{NAME} ist zum {ANZAHL}. Mal in Folge dabei – danke!', 'Treue Seele! {NAME} hat {ANZAHL} Streams in Folge geschaut!'].join('\n'), ...vis('sprache') });
+add('ttsYtJewels', { type: 'textarea', rows: 3, label: 'YouTube Geschenke (Jewels) ({GESCHENK})', value: ['Danke {NAME} für {GESCHENK}!', '{GESCHENK} von {NAME} – vielen Dank!', 'Wow, {NAME} schickt {GESCHENK}!'].join('\n'), ...vis('sprache') });
 add('szeneSoundLaut', { type: 'slider', label: 'Lautstärke Ansage-Sounds', value: 90, options: { min: 0, max: 150, step: 5, suffix: '%' }, ...vis('szenen') });
 for (const [k, l] of [['start', 'Startet gleich'], ['pause', 'Pause'], ['gleich', "Gleich geht's weiter"], ['weiter', "Weiter geht's"], ['ende', 'Ende'], ['brb', 'BRB'], ['technik', 'Technische Störung']])
   add('sound_' + k, { type: 'soundupload', label: 'Sound: ' + l, value: '', accept: 'audio/mpeg,audio/ogg,audio/wav', ...vis('szenen') });
