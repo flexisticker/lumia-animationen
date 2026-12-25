@@ -9,6 +9,6 @@
   "weihnachtAn": true,
   "youtubeAn": true,
   "spieleAn": true,
-  "testKnoepfe": true,
+  "testKnoepfe": false,
   "nameFeld": true
 }

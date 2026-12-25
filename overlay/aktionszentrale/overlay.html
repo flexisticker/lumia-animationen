@@ -1,35 +1,48 @@
-<main class="az">
-  <header><h1 id="titel">MichaModus · Aktionszentrale</h1><div class="head-r"><button id="musikSchnell" class="quick" style="display:none">🔇 Musik aus</button><div id="status" class="status">bereit</div><a id="admin" class="admin" href="/studio" style="display:none">⚙️ Verwaltung</a></div></header>
-  <section id="nameRow" class="name-row"><input id="name" placeholder="Name (optional, z. B. Gewinner)" maxlength="24"><button class="clear" id="nameClear">×</button></section>
-  <section class="oben">
-    <div class="oben-l">
-      <h2 id="kanalTitel" style="display:none">Kanal</h2>
-      <div class="grid scenes" id="kanaele" style="display:none"></div>
-      <h2 id="modusTitel">Modus</h2>
-      <div class="grid scenes" id="modes"></div>
-    </div>
-    <div class="oben-r">
+<main class="az" id="az" data-tab="looks">
+  <header>
+    <div class="ampeln"><span class="ampel" id="aObs">OBS</span><span class="ampel" id="aLumia">Alarme</span><span class="ampel" id="aQuellen">Quellen</span></div>
+    <div class="jetzt"><small id="titel">Steuerung</small><b id="jetzt">–</b></div>
+    <div id="status" class="status" role="status">bereit</div>
+    <a id="admin" class="admin" href="/studio" style="display:none">⚙️ Studio</a>
+  </header>
+  <div class="inhalt">
+    <section class="tab" data-t="live">
+      <div class="live">
+        <div class="spalte"><div class="kopf"><h2>Chat</h2><div class="filter" id="chatFilter"></div></div><div class="liste" id="chatListe"></div></div>
+        <div class="spalte"><div class="kopf"><h2>Was ist passiert</h2></div><div class="liste" id="ereignisse"></div></div>
+      </div>
+    </section>
+    <section class="tab" data-t="looks">
       <h2>Kameras & Fenster</h2>
       <div class="grid scenes fenster" id="fenster"></div>
-    </div>
-  </section>
-  <h2 id="spielTitel" style="display:none">Was läuft gerade?</h2>
-  <div id="spiele" style="display:none"></div>
-  <h2 id="musikTitel" style="display:none">Musik</h2>
-  <section id="musikExtra" class="vol-row" style="display:none"><button id="musikWeiter" class="quick">⏭ Nächstes Stück</button><button id="musikReihe" class="quick aus">🔀 Zufall</button><span id="musikInfo" class="hint"></span></section>
-  <section id="musikRegler" class="vol-row" style="display:none"><span class="vol-ico">🔈</span><input id="musikVol" type="range" min="0" max="100" step="1"><b id="musikVolWert">35 %</b></section>
-  <section id="atmoRegler" class="vol-row" style="display:none"><button id="atmoSchalter" class="quick">🌲 Geräusche an</button><span class="vol-ico">🍃</span><input id="atmoVol" type="range" min="0" max="100" step="5"><b id="atmoVolWert">30 %</b></section>
-  <div class="grid" id="musik" style="display:none"></div>
-  <h2>Ansagen</h2>
-  <div class="grid scenes" id="scenes"></div>
-  <h2>Gimmicks & Sounds</h2>
-  <div class="grid" id="buttons"></div>
-  <h2 id="effTitel">✨ Effekte (wie bei Geschenken)</h2>
-  <div class="grid" id="effekte"></div>
-  <h2 id="xmasTitel">🎄 Weihnachten</h2>
-  <div class="grid" id="xmas"></div>
-  <h2 id="ytTitel">▶️ YouTube-Sounds</h2>
-  <div class="grid" id="ytSounds"></div>
-  <h2 id="testTitle">Test: Geschenke & Ereignisse</h2>
-  <div class="grid small" id="tests"></div>
+      <div id="spielTitel" class="kopf" style="display:none"><h2>Was läuft gerade?</h2><button id="favEdit" class="quick aus">☆ Favoriten wählen</button></div>
+      <div id="spiele" style="display:none"></div>
+      <h2 id="modusTitel">Modus</h2><div class="grid scenes" id="modes"></div>
+    </section>
+    <section class="tab" data-t="ansagen">
+      <h2>Ansagen</h2><div class="grid scenes" id="scenes"></div>
+      <h2>Name für Knöpfe</h2>
+      <div id="nameRow" class="name-row"><input id="name" placeholder="Name (optional, z. B. Gewinner)" maxlength="24"><button class="clear" id="nameClear" aria-label="Name löschen">×</button></div>
+    </section>
+    <section class="tab" data-t="musik">
+      <h2 id="musikTitel" style="display:none">Musik</h2>
+      <div id="musikExtra" class="vol-row" style="display:none"><button id="musikSchnell" class="quick" style="display:none">🔇 Musik aus</button><button id="musikWeiter" class="quick">⏭ Nächstes Stück</button><button id="musikReihe" class="quick aus">🔀 Zufall</button><span id="musikInfo" class="hint"></span></div>
+      <div id="musikRegler" class="vol-row" style="display:none"><span class="vol-ico">🔈</span><input id="musikVol" type="range" min="0" max="100" step="1" aria-label="Lautstärke Musik"><b id="musikVolWert">35 %</b></div>
+      <div id="atmoRegler" class="vol-row" style="display:none"><button id="atmoSchalter" class="quick">🌲 Geräusche an</button><span class="vol-ico">🍃</span><input id="atmoVol" type="range" min="0" max="100" step="5" aria-label="Lautstärke Geräusche"><b id="atmoVolWert">30 %</b></div>
+      <div class="grid" id="musik" style="display:none"></div>
+    </section>
+    <section class="tab" data-t="effekte">
+      <h2>Gimmicks & Sounds</h2><div class="grid" id="buttons"></div>
+      <h2 id="effTitel">Effekte über den ganzen Bildschirm</h2><div class="grid" id="effekte"></div>
+      <h2 id="xmasTitel">Weihnachten</h2><div class="grid" id="xmas"></div>
+      <h2 id="ytTitel">YouTube-Sounds</h2><div class="grid" id="ytSounds"></div>
+    </section>
+    <section class="tab" data-t="mehr">
+      <h2 id="kanalTitel" style="display:none">Kanal</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
+      <h2>Schalter</h2><div class="grid scenes fenster" id="schalter"></div>
+      <h2 id="testTitle">Test: Geschenke & Ereignisse</h2><div class="grid small" id="tests"></div>
+    </section>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="notfall" id="notfall"></div>
 </main>

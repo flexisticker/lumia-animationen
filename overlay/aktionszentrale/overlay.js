@@ -10,6 +10,7 @@ if (D.nameFeld === false) document.getElementById('nameRow').style.display = 'no
 document.getElementById('nameClear').onclick = () => { nameIn.value = ''; };
 
 function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = 'status ' + (cls || ''); }
+function jetztZeigen(name) { document.getElementById('jetzt').textContent = name || '–'; }
 async function send(payload, btn) {
   btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
   const aktion = JSON.stringify(payload);
@@ -17,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -131,27 +132,39 @@ if (window.MM_SPIELE) { document.getElementById('modusTitel').style.display = 'n
 if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
   const box = document.getElementById('spiele'); box.style.display = ''; document.getElementById('spielTitel').style.display = '';
   const kats = (window.MM_KATEGORIEN || []).slice();
-  const alle = [];
+  const alle = [], favs = new Set(window.MM_FAVORITEN || []); let waehlen = false;
+  const kachel = (sp, kat) => {
+    const b = document.createElement('button'); b.className = 'btn' + (sp.id === window.MM_SPIEL ? ' active' : ''); b.dataset.spiel = sp.id; alle.push(b);
+    const em = String(sp.name).match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*/u);
+    b.innerHTML = '<span class="ico"></span><span></span>'; b.firstChild.textContent = em ? em[1] : (kat && kat.ico) || '🎮'; b.lastChild.textContent = em ? sp.name.slice(em[0].length) : sp.name;
+    if (favs.has(sp.id)) b.classList.add('fav');
+    // Vorschaubild des Hintergrunds (mitgelieferte Hintergründe haben <name>.jpg daneben, eigene nur das Symbol)
+    const jpg = /^\/hintergrund\/[\w/-]+\.mp4$/.test(sp.video || '') ? sp.video.replace(/\.mp4$/, '.jpg') : '';
+    if (jpg) { const im = new Image(); im.onload = () => { b.classList.add('bild'); b.style.backgroundImage = `linear-gradient(rgba(10,6,20,.05) 30%, rgba(10,6,20,.85)), url("${jpg}")`; }; im.src = jpg; }
+    b.onclick = async () => {
+      if (waehlen) { favs.has(sp.id) ? favs.delete(sp.id) : favs.add(sp.id); send({ id: 'favorit', liste: [...favs], label: 'Favoriten' }, b); alle.forEach(x => x.dataset.spiel === sp.id && x.classList.toggle('fav', favs.has(sp.id))); return; }
+      alle.forEach(x => x.classList.toggle('active', x.dataset.spiel === sp.id)); window.MM_SPIEL = sp.id; jetztZeigen(sp.name);
+      try { obsMeldung('Läuft: ' + sp.name, await Overlay.setVariable('mm_spiel', sp.id)); } catch (e) { setStatus('Fehler beim Umschalten', 'err'); }
+    };
+    return b;
+  };
   const gruppe = (kat, liste) => {
     if (!liste.length) return;
     const h = document.createElement('h3'); h.className = 'katTitel'; h.textContent = (kat.ico ? kat.ico + ' ' : '') + kat.name; box.append(h);
-    const g = document.createElement('div'); g.className = 'grid scenes'; box.append(g);
-    liste.forEach(sp => {
-      const b = document.createElement('button'); b.className = 'btn' + (sp.id === window.MM_SPIEL ? ' active' : ''); b.dataset.spiel = sp.id; alle.push(b);
-      const em = String(sp.name).match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*/u);
-      b.innerHTML = '<span class="ico"></span><span></span>'; b.firstChild.textContent = em ? em[1] : kat.ico || '🎮'; b.lastChild.textContent = em ? sp.name.slice(em[0].length) : sp.name;
-      b.onclick = async () => {
-        alle.forEach(x => x.classList.toggle('active', x === b));
-        try { obsMeldung('Läuft: ' + sp.name, await Overlay.setVariable('mm_spiel', sp.id)); } catch (e) { setStatus('Fehler beim Umschalten', 'err'); }
-      };
-      g.append(b);
-    });
+    const g = document.createElement('div'); g.className = 'grid scenes' + (kat.gross ? ' gross' : ''); box.append(g); liste.forEach(sp => g.append(kachel(sp, kats.find(k => k.id === sp.kategorie) || kat)));
   };
-  kats.forEach(k => gruppe(k, window.MM_SPIELE.filter(sp => sp.kategorie === k.id)));
+  const zeichnen = () => {
+    box.replaceChildren(); alle.length = 0; box.classList.toggle('waehlen', waehlen);
+    if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => window.MM_SPIELE.find(sp => sp.id === id)).filter(Boolean));
+    const rest = window.MM_SPIELE.filter(sp => waehlen || !favs.has(sp.id));
+    kats.forEach(k => gruppe(k, rest.filter(sp => sp.kategorie === k.id))); gruppe({ name: 'Sonstiges', ico: '✨' }, rest.filter(sp => !kats.some(k => k.id === sp.kategorie)));
+  };
+  zeichnen();
+  const fe = document.getElementById('favEdit');
+  fe.onclick = () => { waehlen = !waehlen; fe.textContent = waehlen ? '✓ Fertig' : '☆ Favoriten wählen'; fe.classList.toggle('aus', !waehlen); zeichnen(); if (waehlen) setStatus('Tippe an, was oben stehen soll', 'ok'); };
   // Umschaltung von woanders (Studio, OBS, anderes Tablet) → Markierung nachziehen
   if (window.Overlay && Overlay.on) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (!c.startsWith('spiel:')) return;
-    try { const sp = JSON.parse(c.slice(6)); if (sp && sp.id) { window.MM_SPIEL = sp.id; alle.forEach(x => x.classList.toggle('active', x.dataset.spiel === sp.id)); } } catch (e) {} });
-  gruppe({ name: 'Sonstiges', ico: '✨' }, window.MM_SPIELE.filter(sp => !kats.some(k => k.id === sp.kategorie)));
+    try { const sp = JSON.parse(c.slice(6)); if (sp && sp.id) { window.MM_SPIEL = sp.id; jetztZeigen(sp.name); alle.forEach(x => x.classList.toggle('active', x.dataset.spiel === sp.id)); } } catch (e) {} });
 }
 
 // Musik (Live-Studio): Titel starten/stoppen und Lautstärke – gilt für alle hinteren Quellen
@@ -199,7 +212,7 @@ const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Sc
   const b = document.createElement('button'); b.className = 'btn';
   b.innerHTML = '<span class="ico"></span><span></span><span class="zu"></span>'; b.children[0].textContent = ico; b.children[1].textContent = label;
   b.onclick = () => send({ id: typeof nr === 'string' ? nr : nr === 1 ? 'fenster' : 'fenster' + nr, label: label + ' ein/aus' }, b);
-  fensterBox.append(b); return { nr, b };
+  (['licht', 'ruhe', 'dienste', 'ziel', 'logo', 'streamprint'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
 });
 function fensterZeigen(sicht) {
   for (const f of FENSTER) {
@@ -213,3 +226,51 @@ function fensterZeigen(sicht) {
 }
 fensterZeigen(window.MM_FENSTER);
 if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
+
+// ---------- Reiter, Ampeln, Notfall-Leiste, Live-Ansicht ----------
+{
+  const az = document.getElementById('az'), nav = document.getElementById('tabs');
+  const TABS = [['live', '💬', 'Live'], ['looks', '🎬', 'Looks'], ['ansagen', '📣', 'Ansagen'], ['musik', '🎵', 'Musik'], ['effekte', '✨', 'Effekte'], ['mehr', '⋯', 'Mehr']];
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  let ungelesen = 0; const zahl = el('i', 'zahl');
+  const zeige = t => { az.dataset.tab = t; nav.querySelectorAll('button').forEach(b => { b.classList.toggle('active', b.dataset.t === t); b.setAttribute('aria-current', b.dataset.t === t); });
+    document.querySelector('.inhalt').scrollTop = 0; try { sessionStorage.setItem('azTab', t); } catch (e) {} if (t === 'live') { ungelesen = 0; zahl.textContent = ''; document.querySelectorAll('.liste').forEach(l => (l.scrollTop = l.dataset.unten ? l.scrollHeight : 0)); } };
+  for (const [t, ico, name] of TABS) { const b = el('button'); b.dataset.t = t; b.append(el('span', 'ico', ico), el('span', '', name)); if (t === 'live') b.append(zahl); b.onclick = () => zeige(t); nav.append(b); }
+  let start = 'looks'; try { start = sessionStorage.getItem('azTab') || start; } catch (e) {} if (!TABS.some(t => t[0] === start)) start = 'looks';
+
+  // Notfall-Leiste: auf jedem Reiter an derselben Stelle
+  const n = document.getElementById('notfall');
+  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['stopp', 'STOPP', '⛔']]) {
+    const b = el('button', 'nf ' + id.replace(':', '-')); b.append(el('span', 'ico', ico), el('span', '', label)); n.append(b);
+    b.onclick = () => (id === 'musik' ? document.getElementById('musikSchnell').onclick() : send({ id, label }, b));
+    if (id === 'musik') { const q = document.getElementById('musikSchnell'), zeig = () => { const aus = q.dataset.t === 'aus'; b.children[0].textContent = aus ? '🔊' : '🔇'; b.children[1].textContent = aus ? 'Musik an' : 'Musik aus'; }; zeig(); new MutationObserver(zeig).observe(q, { attributes: true }); }
+  }
+
+  const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : 'err'); };
+  const obs = o => { o = o || {}; ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };
+  const lum = l => { l = l || {}; ampel('aLumia', l.status === 'verbunden' ? 'ok' : l.status === 'aus' ? 'aus' : 'err', l.status === 'verbunden' ? 'Alarme kommen an (Lumia verbunden)' : 'Keine Alarme: Lumia ' + (l.status === 'aus' ? 'ist aus' : 'nicht verbunden') + (l.fehler ? ' – ' + l.fehler : '')); };
+  const qu = q => { q = q || []; const v = q.filter(x => x.rolle === 'vorne').length, h = q.filter(x => x.rolle === 'hinten').length; ampel('aQuellen', v && h ? 'ok' : v || h ? 'warn' : 'err', 'Browserquellen: ' + v + '× Animationen, ' + h + '× Hintergrund' + (v && h ? '' : ' – ' + (!v ? 'Animationen fehlen' : 'Hintergrund fehlt') + ' (Quelle in OBS sichtbar?)')); };
+  obs(window.MM_OBS); lum(window.MM_LUMIA); qu(window.MM_QUELLEN);
+  { const sp = (window.MM_SPIELE || []).find(x => x.id === window.MM_SPIEL); jetztZeigen(sp && sp.name); }
+
+  // Live: gemeinsamer Chat aller Plattformen + Ereignisse. Nur lesen – geschrieben wird nichts.
+  const PF = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', facebook: 'Facebook' }, chatL = document.getElementById('chatListe'), erL = document.getElementById('ereignisse'); chatL.dataset.unten = '1';
+  const schild = p => el('span', 'pf ' + (PF[p] ? p : ''), PF[p] || p), uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  let filter = ''; const fb = document.getElementById('chatFilter');
+  for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
+  const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
+  function chatDazu(m, neu) {
+    if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } return; }
+    leerWeg(chatL); const unten = chatL.scrollHeight - chatL.scrollTop - chatL.clientHeight < 80, z = el('div', 'zeile'); z.dataset.id = m.id; z.dataset.pf = m.plattform; z.hidden = !!filter && filter !== m.plattform;
+    z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); while (chatL.children.length > 200) chatL.firstChild.remove();
+    if (unten) chatL.scrollTop = chatL.scrollHeight; if (neu && az.dataset.tab !== 'live') zahl.textContent = ++ungelesen > 99 ? '99+' : ungelesen;
+  }
+  function ereignisseZeigen(liste) {
+    erL.replaceChildren(); for (const e of liste || []) { const z = el('div', 'zeile er'); z.dataset.pf = e.plattform; z.hidden = !!filter && filter !== e.plattform; z.append(el('span', 'ico', e.icon), schild(e.plattform), el('b', '', e.name), el('span', 'txt', e.text + (e.test ? ' (Test)' : '')), el('time', '', uhr(e.at))); erL.append(z); }
+    leer(erL, 'Noch nichts passiert. Follows, Geschenke, Bits, Raids und Like-Stufen erscheinen hier.');
+  }
+  leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
+  if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }
+  zeige(start);
+}

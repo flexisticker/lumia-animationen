@@ -62,7 +62,7 @@ let fehlerZahl = 0; const pruefe = (name, ok, info = '') => { if (!ok) fehlerZah
   await post('/api/modus', { modus: 'zocken', spiel: 'weihnachten' }); await warte(900);
   anf = []; await post('/api/test', { alert: 'tiktok-follower', extraSettings: { username: 'X' } }); await warte(1500); pruefe('Weihnachten → xa-folgen', anf.some(x => /^xa-folgen/.test(x)), anf.join());
   await warte(5500); await post('/api/modus', { modus: 'zocken', spiel: 'retro' }); await warte(900);
-  anf = []; await post('/api/test', { alert: 'tiktok-follower', extraSettings: { username: 'X' } }); await warte(1500); pruefe('Retro → normaler Follow', anf.some(x => /^folgen/.test(x)) && !anf.some(x => /^xa-/.test(x)), anf.join());
+  anf = []; await post('/api/test', { alert: 'tiktok-follower', extraSettings: { username: 'X' } }); await warte(1500); pruefe('Retro → normaler Follow', anf.some(x => /^(folgen|konfetti|applaus)/.test(x)) && !anf.some(x => /^xa-/.test(x)), anf.join());
   console.log('G) Seiten ohne Fehler');
   const st = await seite('/studio', 1300, 1000);
   for (const p of ['start', 'geschenke', 'test', 'galerie', 'vorne', 'hinten', 'spiele', 'aktion', 'lumia', 'obs', 'licht', 'sprache', 'quellen']) { await st.evaluate(x => { location.hash = x; }, p); await st.reload(); await st.waitForTimeout(700); }

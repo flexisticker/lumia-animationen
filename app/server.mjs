@@ -136,6 +136,7 @@ for (const sp of saved.spiele) if (!sp.kategorie || !saved.kategorien.some(k => 
 saved.spiel ||= '';
 // 27.11.2026: Modus entfällt in der Bedienung – es läuft immer ein Hintergrund aus „Was läuft gerade“ (intern Modus „zocken“)
 if (saved.modus !== 'zocken' || !saved.spiele.some(x => x.id === saved.spiel)) { saved.modus = 'zocken'; if (!saved.spiele.some(x => x.id === saved.spiel)) saved.spiel = (saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele[0] || {}).id || ''; }
+saved.favoriten ||= ['wow-forever', 'talk', 'werkstatt', 'party-buehne', 'zockerbude', 'weihnachten'].filter(id => saved.spiele.some(x => x.id === id));
 saved.obs ||= { host: '', port: 4455, an: false, szeneZocken: '', szeneParty: '', folgen: true, steuern: true };
 // 23.11.2026: Modus 2 heißt bei 3dbymicha „Printmodus“ (alte gespeicherte Standardwerte umstellen)
 { const p3 = saved.profile && saved.profile['3dbymicha'];
@@ -316,15 +317,15 @@ const chatLog = [];
 const PLATTFORMEN = ['tiktok', 'twitch', 'youtube', 'kick', 'facebook', 'trovo'];
 function chatIn(e, quelle) {
   const d = e.data || {}, x = d.extraSettings || d;
-  if (d.shouldRemove || x.shouldRemove) { broadcast('chat', { entfernen: String(d.shouldRemove || x.shouldRemove) }, ['vorne']); return; }
+  if (d.shouldRemove || x.shouldRemove) { broadcast('chat', { entfernen: String(d.shouldRemove || x.shouldRemove) }, ['vorne', 'aktion']); const i = chatLog.findIndex(c => c.id === String(d.shouldRemove || x.shouldRemove)); if (i >= 0) chatLog.splice(i, 1); return; }
   const plattform = String(e.origin || x.platform || x.origin || '').toLowerCase();
   const text = String(x.message ?? x.text ?? d.message ?? '').slice(0, 300);
   const name = String(x.displayname || x.displayName || x.username || d.username || '').slice(0, 40);
   if (!text || !name) return;
   const m = { id: String(x.id || x.messageId || d.id || crypto.randomBytes(6).toString('hex')).slice(0, 80), plattform: PLATTFORMEN.includes(plattform) ? plattform : (plattform || 'chat'),
     name, text, avatar: /^https?:\/\//.test(x.avatar || '') ? String(x.avatar).slice(0, 400) : '', farbe: /^#[0-9a-f]{3,8}$/i.test(x.userColor || '') ? x.userColor : '', quelle, at: Date.now() };
-  chatLog.push(m); if (chatLog.length > 40) chatLog.shift();
-  broadcast('chat', m, ['vorne', 'studio']);
+  chatLog.push(m); if (chatLog.length > 200) chatLog.shift();
+  broadcast('chat', m, ['vorne', 'studio', 'aktion']);
   chatExtras(m);
 }
 // Wand-Monitor im Hintergrund: die letzten Unterstützer (Follows, Geschenke, Subs, Bits, Raids …)
@@ -361,7 +362,7 @@ function monitorEintrag(a, source) {
   letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test' });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
-  broadcast('letzte', letzte, ['hinten']);
+  broadcast('letzte', letzte, ['hinten', 'aktion']);
 }
 // ---------- TikTok-Geschenke: Übersicht im Studio ----------
 // Startliste bekannter Münz-Geschenke (Münzwerte ungefähr – TikTok ändert sie ab und zu). Was im Live wirklich ankommt, wird zusätzlich gemerkt.
@@ -617,7 +618,7 @@ function fireAlert(alert, source) {
 // ---------- Lumia-Verbindung ----------
 const lumia = { status: 'aus', fehler: '', seit: null, ereignisse: 0 };
 let ws = null, retry = null;
-function lumiaStatus() { broadcast('lumia', lumia, ['studio']); }
+function lumiaStatus() { broadcast('lumia', lumia, ['studio', 'aktion']); }
 function lumiaConnect() {
   clearTimeout(retry);
   if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
@@ -1786,7 +1787,7 @@ const server = http.createServer(async (req, res) => {
       const c = { res, role, format: ['hoch', 'quer'].includes(url.searchParams.get('format')) ? url.searchParams.get('format') : '', pfad: String(url.searchParams.get('pfad') || '').slice(0, 60),
         groesse: (Number(url.searchParams.get('w')) || 0) + '×' + (Number(url.searchParams.get('h')) || 0) }; clients.add(c);
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
-      const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio']); };
+      const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
       res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), stand: STAND })}\n\n`);
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
@@ -1797,7 +1798,7 @@ const server = http.createServer(async (req, res) => {
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
-      quellenListe: quellenListe() });
+      favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       for (const k of ['vorne', 'hinten', 'aktion']) if (b[k] && typeof b[k] === 'object') {
@@ -1909,6 +1910,14 @@ const server = http.createServer(async (req, res) => {
         const an = a.an === undefined || a.an === null ? !dienste.pause : !!a.an;
         const label = an ? await diensteAnhalten('knopf') : await diensteFortsetzen('knopf');
         return json(res, 200, { ok: true, label: 'Server-Dienste · ' + label, an: dienste.pause });
+      }
+      if (a.id === 'favorit') {   // Lieblings-Looks oben am Tablet
+        saved.favoriten = [...new Set((Array.isArray(a.liste) ? a.liste : []).map(String))].filter(id => saved.spiele.some(x => x.id === id)).slice(0, 12); saveSettings();
+        return json(res, 200, { ok: true, label: saved.favoriten.length + ' Favoriten gespeichert' });
+      }
+      if (a.id === 'stopp') {   // alles, was gerade läuft, sofort beenden: Animation, Warteschlange, Stimme, Effekt
+        effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
+        remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt' });
       }
       if (typeof a.id === 'string' && a.id.startsWith('szene:')) hueAnsage(a.id.slice(6));
       if (a.id === 'licht') {
@@ -2097,6 +2106,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
+    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte });
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {

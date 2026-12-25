@@ -821,6 +821,7 @@ function extraZeigen(x) {
     return;
   }
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
+  if (x.typ === 'stopp') { queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 

@@ -321,7 +321,7 @@ aadd('effekteAn', { type: 'checkbox', label: 'Bereich „Effekte“ (Schnee, Kon
 aadd('weihnachtAn', { type: 'checkbox', label: 'Bereich „Weihnachten“ (Animationen + Sounds) zeigen', value: true });
 aadd('youtubeAn', { type: 'checkbox', label: 'Bereich „YouTube-Sounds“ zeigen', value: true });
 aadd('spieleAn', { type: 'checkbox', label: 'Spiele-Leiste „Was läuft gerade?“ zeigen', value: true });
-aadd('testKnoepfe', { type: 'checkbox', label: 'Test-Knöpfe für Geschenke und Ereignisse zeigen', value: true });
+aadd('testKnoepfe', { type: 'checkbox', label: 'Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)', value: false });
 aadd('nameFeld', { type: 'checkbox', label: 'Feld für Namen (z. B. Gewinner) zeigen', value: true });
 fs.writeFileSync(out + 'aktionszentrale/1-html.html', read('overlay/aktionszentrale/overlay.html'));
 fs.writeFileSync(out + 'aktionszentrale/2-css.css', read('overlay/aktionszentrale/overlay.css'));

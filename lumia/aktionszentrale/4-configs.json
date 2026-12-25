@@ -63,8 +63,8 @@
   "testKnoepfe": {
     "order": 11,
     "type": "checkbox",
-    "label": "Test-Knöpfe für Geschenke und Ereignisse zeigen",
-    "value": true
+    "label": "Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)",
+    "value": false
   },
   "nameFeld": {
     "order": 12,
