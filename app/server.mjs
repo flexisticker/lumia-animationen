@@ -260,6 +260,8 @@ if (!saved.kanalUebernahme1) {
   if (uebernommen.length) console.log('Einstellungen aus anderen Kanälen übernommen:', uebernommen.length, uebernommen.slice(0, 40).join(', '));
   saved.kanalUebernahmeListe = uebernommen.slice(0, 200);
 }
+// 25.12.2026: neue Like-Animationen mit Musik – wer die alte Vorgabe unverändert gespeichert hatte, bekommt die neue
+{ const v = saved.profile.michamodus.vorne; if (v && typeof v.likeStufen === 'string' && v.likeStufen.replace(/\s/g, '') === '100=herz,fingerherz,daumenhoch250=teamherz,handherzen,lebkuchenherz500=herzregen,liebdich,konfetti1000=kanone,torjubel,partyalarm2000=feuerwerk,fanfare,einhorn5000=sportwagen,motorrad,zug7500=privatjet,wal,shuttle10000=galaxie,falke,interstellar12500=rosanebel,shuttle,feuerwerk15000=loewe,galaxie,interstellar17500=universum,loewe,rosanebel20000=universum,loewe,galaxie') delete v.likeStufen; }
 const settingsFor = (k, profil = saved.profil) => ({ ...defaultsFor(profil, k), ...ohneTexte(k, saved.profile.michamodus[k]), ...nurTexte(k, saved.profile[profil][k]) });
 const profilListe = () => Object.entries(PRESETS).map(([id, p]) => ({ id, name: p.name }));
 const saveSettings = () => writeJson(SETTINGS_FILE, saved);

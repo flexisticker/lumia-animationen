@@ -665,7 +665,7 @@ async function geschenkePage(m) {
     h('div', { class: 'tabs', style: 'margin:0' }, h('button', { class: gQuer ? '' : 'on', onclick: () => { gQuer = false; render(); } }, 'Vorschau hochkant'), h('button', { class: gQuer ? 'on' : '', onclick: () => { gQuer = true; render(); } }, 'quer'))),
     h('div', { style: 'margin-top:10px' }, such)));
   const box = h('div', { class: 'gliste' }); m.append(box);
-  const optionen = () => { const grp = { geschenk: 'Geschenk-Animationen', stufe: 'Stufen', knopf: 'Aktionsknöpfe', ereignis: 'Ereignisse' };
+  const optionen = () => { const grp = { geschenk: 'Geschenk-Animationen', stufe: 'Stufen', likestufen: 'Like-Stufen', knopf: 'Aktionsknöpfe', ereignis: 'Ereignisse' };
     return [h('option', { value: '' }, 'automatisch'), ...Object.entries(grp).map(([g, l]) => h('optgroup', { label: l }, ...LIST.filter(a => a.gruppe === g).map(a => h('option', { value: a.id }, a.label || a.id))))]; };
   const zuweisen = (g, id) => {
     const zeilen = String(S.vorne.eigeneZuordnung || '').split('\n').filter(l => l.trim() && gNorm(l.split('=')[0]) !== gNorm(g.name));
@@ -703,7 +703,7 @@ let galQuer = false;
 function galerie(m) {
   const umsch = h('div', { class: 'tabs row' }, h('button', { class: 'b' + (galQuer ? '' : ' on'), onclick: () => { galQuer = false; render(); } }, 'Hochkant 9:16'), h('button', { class: 'b' + (galQuer ? ' on' : ''), onclick: () => { galQuer = true; render(); } }, 'Quer 16:9'));
   m.append(h('h1', {}, 'Animationen ansehen'), h('p', { class: 'hint' }, 'Klick aufs Video = mit Ton abspielen. „Im Stream zeigen“ spielt die Animation live in allen Browserquellen (hochkant und quer, jede in ihrem Format).'), umsch);
-  const NAMES = { geschenk: 'TikTok-Geschenke', stufe: 'TikTok-Stufen (alle anderen Geschenke)', ereignis: 'TikTok-Ereignisse', twitch: 'Twitch', knopf: 'Aktionsknöpfe' };
+  const NAMES = { geschenk: 'TikTok-Geschenke', stufe: 'TikTok-Stufen (alle anderen Geschenke)', likestufen: 'Like-Stufen (100 bis 20.000, mit Musik)', ereignis: 'TikTok-Ereignisse', twitch: 'Twitch', knopf: 'Aktionsknöpfe' };
   for (const [g, name] of Object.entries(NAMES)) {
     const items = LIST.filter(a => a.gruppe === g); if (!items.length) continue;
     m.append(h('h2', {}, name), h('div', { class: 'anims' }, ...items.map(a => {

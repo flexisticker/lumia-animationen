@@ -176,7 +176,7 @@ body.leicht .scene-title, body.leicht .scene-sub { animation-duration: 0s !impor
 body.leicht .ziel-glanz, body.zockruhe .ziel-glanz { animation: none; opacity: 0; }
 
 /* Geschenk-Effekte */
-.effekt { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 3; }
+.effekt { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2; }
 .disco { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 1.2s; mix-blend-mode: screen; overflow: hidden; }
 .disco.an { opacity: .55; }
 .disco i { position: absolute; left: 50%; top: -30%; width: 160vmax; height: 160vmax; translate: -50% -50%; border-radius: 50%;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const R = new URL('..', import.meta.url).pathname;
 const read = p => fs.readFileSync(R + p, 'utf8');
 const list = JSON.parse(read('animationen.json')).liste;
-const GROUP = { twitch: 'Twitch', youtube: 'YouTube', geschenk: 'Geschenke', stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', knopf: 'Aktionsknöpfe', weihnachten: 'Weihnachts-Alerts' };
+const GROUP = { twitch: 'Twitch', youtube: 'YouTube', geschenk: 'Geschenke', stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', knopf: 'Aktionsknöpfe', weihnachten: 'Weihnachts-Alerts', likestufen: 'Like-Stufen' };
 const LABEL = {
   rose: 'Rose', gg: 'GG', tiktok: 'TikTok', fingerherz: 'Fingerherz', teamherz: 'Teamherz', donut: 'Donut', parfuem: 'Parfüm',
   handherzen: 'Hand-Herzen', sonnenbrille: 'Sonnenbrille', kanone: 'Konfetti-Kanone', corgi: 'Corgi', kueken: 'Küken',
@@ -128,9 +128,7 @@ add('likeFarben', { type: 'input', label: 'Farben (Komma-getrennt)', value: '#ff
 // ---------- Like-Stufen je Zuschauer, Community-Meilenstein, wechselnde Animationen ----------
 add('likeStufenAn', { type: 'checkbox', label: 'Like-Stufen: jede:r Zuschauer:in wird bei diesen Like-Zahlen gefeiert', value: true, ...vis('likestufen') });
 add('likeStufen', { type: 'textarea', rows: 12, label: 'Stufen (je Zeile: Anzahl = Animationen, wechseln sich ab)', value: [
-  '100 = herz, fingerherz, daumenhoch', '250 = teamherz, handherzen, lebkuchenherz', '500 = herzregen, liebdich, konfetti', '1000 = kanone, torjubel, partyalarm',
-  '2000 = feuerwerk, fanfare, einhorn', '5000 = sportwagen, motorrad, zug', '7500 = privatjet, wal, shuttle', '10000 = galaxie, falke, interstellar',
-  '12500 = rosanebel, shuttle, feuerwerk', '15000 = loewe, galaxie, interstellar', '17500 = universum, loewe, rosanebel', '20000 = universum, loewe, galaxie'].join('\n'), ...vis('likestufen') });
+  '100 = seifenherzen, gluehherz', '250 = herzballons, rosenherz', '500 = neonherz, herzkanone', '1000 = herzpokal, herzfeuerwerk', '2000 = phoenixkueken, kristallherz', '5000 = roboterherz, drachenbaby', '7500 = goldregen, blitzherz', '10000 = phoenix, golddrache', '12500 = meteore, eisdrache', '15000 = lavatitan, kristallpalast', '17500 = sternenwal, supernova', '20000 = kroenung, drachephoenix'].join('\n'), ...vis('likestufen') });
 add('likeStimmeAb', { type: 'number', label: 'Ab dieser Like-Zahl spricht ElevenLabs (darunter die kostenlose Stimme)', value: 1000, ...vis('likestufen') });
 add('likeTextName', { type: 'input', label: 'Text unter dem Namen ({LIKES})', value: 'hat {LIKES} Likes geschafft! ❤️', ...vis('likestufen') });
 add('likeTtsKlein', { type: 'textarea', rows: 4, label: 'Ansage unter 1.000 Likes – je Zeile eine Variante', value: ['Danke {NAME}, {LIKES} Likes!', '{LIKES} Likes von {NAME} – stark!', '{NAME} drückt fleißig: {LIKES} Likes!', 'Weiter so, {NAME}! {LIKES} Likes!'].join('\n'), ...vis('likestufen') });

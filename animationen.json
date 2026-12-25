@@ -905,6 +905,174 @@
       "key": "black",
       "bild": "golden bell swings and rings in midnight",
       "ton": "big bell strikes, cheering"
+    },
+    {
+      "id": "seifenherzen",
+      "gruppe": "likestufen",
+      "label": "Herz-Seifenblasen",
+      "key": "black",
+      "bild": "Like-Stufe 100, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "gluehherz",
+      "gruppe": "likestufen",
+      "label": "Glühwürmchen-Herz",
+      "key": "black",
+      "bild": "Like-Stufe 100, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "herzballons",
+      "gruppe": "likestufen",
+      "label": "Herz-Luftballons",
+      "key": "black",
+      "bild": "Like-Stufe 250, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "rosenherz",
+      "gruppe": "likestufen",
+      "label": "Rosenblätter-Herz",
+      "key": "black",
+      "bild": "Like-Stufe 250, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "neonherz",
+      "gruppe": "likestufen",
+      "label": "Neon-Herz",
+      "key": "black",
+      "bild": "Like-Stufe 500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "herzkanone",
+      "gruppe": "likestufen",
+      "label": "Herz-Konfettikanone",
+      "key": "black",
+      "bild": "Like-Stufe 500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "herzpokal",
+      "gruppe": "likestufen",
+      "label": "Herz-Pokal",
+      "key": "black",
+      "bild": "Like-Stufe 1000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "herzfeuerwerk",
+      "gruppe": "likestufen",
+      "label": "Herz-Feuerwerk",
+      "key": "black",
+      "bild": "Like-Stufe 1000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "phoenixkueken",
+      "gruppe": "likestufen",
+      "label": "Phönix-Küken",
+      "key": "black",
+      "bild": "Like-Stufe 2000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "kristallherz",
+      "gruppe": "likestufen",
+      "label": "Kristallherz",
+      "key": "black",
+      "bild": "Like-Stufe 2000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "roboterherz",
+      "gruppe": "likestufen",
+      "label": "Roboter mit Herz",
+      "key": "black",
+      "bild": "Like-Stufe 5000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "drachenbaby",
+      "gruppe": "likestufen",
+      "label": "Drachenbaby",
+      "key": "black",
+      "bild": "Like-Stufe 5000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "goldregen",
+      "gruppe": "likestufen",
+      "label": "Goldregen",
+      "key": "black",
+      "bild": "Like-Stufe 7500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "blitzherz",
+      "gruppe": "likestufen",
+      "label": "Blitz-Herz",
+      "key": "black",
+      "bild": "Like-Stufe 7500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "phoenix",
+      "gruppe": "likestufen",
+      "label": "Phönix",
+      "key": "black",
+      "bild": "Like-Stufe 10000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "golddrache",
+      "gruppe": "likestufen",
+      "label": "Goldener Drache",
+      "key": "black",
+      "bild": "Like-Stufe 10000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "meteore",
+      "gruppe": "likestufen",
+      "label": "Meteorschauer",
+      "key": "black",
+      "bild": "Like-Stufe 12500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "eisdrache",
+      "gruppe": "likestufen",
+      "label": "Eisdrache",
+      "key": "black",
+      "bild": "Like-Stufe 12500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "lavatitan",
+      "gruppe": "likestufen",
+      "label": "Lava-Titan",
+      "key": "black",
+      "bild": "Like-Stufe 15000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "kristallpalast",
+      "gruppe": "likestufen",
+      "label": "Kristallpalast",
+      "key": "black",
+      "bild": "Like-Stufe 15000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "sternenwal",
+      "gruppe": "likestufen",
+      "label": "Sternenwal",
+      "key": "black",
+      "bild": "Like-Stufe 17500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "supernova",
+      "gruppe": "likestufen",
+      "label": "Supernova",
+      "key": "black",
+      "bild": "Like-Stufe 17500, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "kroenung",
+      "gruppe": "likestufen",
+      "label": "Krönung",
+      "key": "black",
+      "bild": "Like-Stufe 20000, Prompt siehe fal-Verlauf 25.12.2026"
+    },
+    {
+      "id": "drachephoenix",
+      "gruppe": "likestufen",
+      "label": "Drache & Phönix",
+      "key": "black",
+      "bild": "Like-Stufe 20000, Prompt siehe fal-Verlauf 25.12.2026"
     }
   ]
 }

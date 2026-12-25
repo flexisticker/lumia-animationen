@@ -1254,7 +1254,7 @@
     "type": "textarea",
     "rows": 12,
     "label": "Stufen (je Zeile: Anzahl = Animationen, wechseln sich ab)",
-    "value": "100 = herz, fingerherz, daumenhoch\n250 = teamherz, handherzen, lebkuchenherz\n500 = herzregen, liebdich, konfetti\n1000 = kanone, torjubel, partyalarm\n2000 = feuerwerk, fanfare, einhorn\n5000 = sportwagen, motorrad, zug\n7500 = privatjet, wal, shuttle\n10000 = galaxie, falke, interstellar\n12500 = rosanebel, shuttle, feuerwerk\n15000 = loewe, galaxie, interstellar\n17500 = universum, loewe, rosanebel\n20000 = universum, loewe, galaxie",
+    "value": "100 = seifenherzen, gluehherz\n250 = herzballons, rosenherz\n500 = neonherz, herzkanone\n1000 = herzpokal, herzfeuerwerk\n2000 = phoenixkueken, kristallherz\n5000 = roboterherz, drachenbaby\n7500 = goldregen, blitzherz\n10000 = phoenix, golddrache\n12500 = meteore, eisdrache\n15000 = lavatitan, kristallpalast\n17500 = sternenwal, supernova\n20000 = kroenung, drachephoenix",
     "visibleIf": {
       "key": "bereich",
       "equals": [
@@ -2586,7 +2586,31 @@
       "silv-anstossen": "Anstoßen",
       "silv-wunderkerzen": "Wunderkerzen",
       "silv-schwein": "Glücksschwein",
-      "silv-glocke": "Mitternachts-Glocke"
+      "silv-glocke": "Mitternachts-Glocke",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -3419,7 +3443,31 @@
       "silv-anstossen": "Anstoßen",
       "silv-wunderkerzen": "Wunderkerzen",
       "silv-schwein": "Glücksschwein",
-      "silv-glocke": "Mitternachts-Glocke"
+      "silv-glocke": "Mitternachts-Glocke",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -4138,7 +4186,31 @@
       "yt-sc-mittel": "YouTube: Super Chat mittel",
       "yt-sc-gross": "YouTube: Super Chat groß",
       "yt-sc-episch": "YouTube: Super Chat episch",
-      "yt-sticker": "YouTube: Super Sticker"
+      "yt-sticker": "YouTube: Super Sticker",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -4238,7 +4310,31 @@
       "yt-sc-mittel": "YouTube: Super Chat mittel",
       "yt-sc-gross": "YouTube: Super Chat groß",
       "yt-sc-episch": "YouTube: Super Chat episch",
-      "yt-sticker": "YouTube: Super Sticker"
+      "yt-sticker": "YouTube: Super Sticker",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -4338,7 +4434,31 @@
       "yt-sc-mittel": "YouTube: Super Chat mittel",
       "yt-sc-gross": "YouTube: Super Chat groß",
       "yt-sc-episch": "YouTube: Super Chat episch",
-      "yt-sticker": "YouTube: Super Sticker"
+      "yt-sticker": "YouTube: Super Sticker",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -4438,7 +4558,31 @@
       "yt-sc-mittel": "YouTube: Super Chat mittel",
       "yt-sc-gross": "YouTube: Super Chat groß",
       "yt-sc-episch": "YouTube: Super Chat episch",
-      "yt-sticker": "YouTube: Super Sticker"
+      "yt-sticker": "YouTube: Super Sticker",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -4526,7 +4670,31 @@
       "yt-sc-mittel": "YouTube: Super Chat mittel",
       "yt-sc-gross": "YouTube: Super Chat groß",
       "yt-sc-episch": "YouTube: Super Chat episch",
-      "yt-sticker": "YouTube: Super Sticker"
+      "yt-sticker": "YouTube: Super Sticker",
+      "seifenherzen": "Herz-Seifenblasen",
+      "gluehherz": "Glühwürmchen-Herz",
+      "herzballons": "Herz-Luftballons",
+      "rosenherz": "Rosenblätter-Herz",
+      "neonherz": "Neon-Herz",
+      "herzkanone": "Herz-Konfettikanone",
+      "herzpokal": "Herz-Pokal",
+      "herzfeuerwerk": "Herz-Feuerwerk",
+      "phoenixkueken": "Phönix-Küken",
+      "kristallherz": "Kristallherz",
+      "roboterherz": "Roboter mit Herz",
+      "drachenbaby": "Drachenbaby",
+      "goldregen": "Goldregen",
+      "blitzherz": "Blitz-Herz",
+      "phoenix": "Phönix",
+      "golddrache": "Goldener Drache",
+      "meteore": "Meteorschauer",
+      "eisdrache": "Eisdrache",
+      "lavatitan": "Lava-Titan",
+      "kristallpalast": "Kristallpalast",
+      "sternenwal": "Sternenwal",
+      "supernova": "Supernova",
+      "kroenung": "Krönung",
+      "drachephoenix": "Drache & Phönix"
     },
     "visibleIf": {
       "key": "bereich",
@@ -10285,6 +10453,1350 @@
       "key": "bereich",
       "equals": [
         "knopf"
+      ]
+    }
+  },
+  "an_seifenherzen": {
+    "order": 689,
+    "type": "checkbox",
+    "label": "Herz-Seifenblasen: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_seifenherzen": {
+    "order": 690,
+    "type": "videoupload",
+    "label": "Herz-Seifenblasen: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_seifenherzen": {
+    "order": 691,
+    "type": "videoupload",
+    "label": "Herz-Seifenblasen: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_seifenherzen": {
+    "order": 692,
+    "type": "slider",
+    "label": "Herz-Seifenblasen: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_gluehherz": {
+    "order": 693,
+    "type": "checkbox",
+    "label": "Glühwürmchen-Herz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_gluehherz": {
+    "order": 694,
+    "type": "videoupload",
+    "label": "Glühwürmchen-Herz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_gluehherz": {
+    "order": 695,
+    "type": "videoupload",
+    "label": "Glühwürmchen-Herz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_gluehherz": {
+    "order": 696,
+    "type": "slider",
+    "label": "Glühwürmchen-Herz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_herzballons": {
+    "order": 697,
+    "type": "checkbox",
+    "label": "Herz-Luftballons: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_herzballons": {
+    "order": 698,
+    "type": "videoupload",
+    "label": "Herz-Luftballons: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_herzballons": {
+    "order": 699,
+    "type": "videoupload",
+    "label": "Herz-Luftballons: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_herzballons": {
+    "order": 700,
+    "type": "slider",
+    "label": "Herz-Luftballons: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_rosenherz": {
+    "order": 701,
+    "type": "checkbox",
+    "label": "Rosenblätter-Herz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_rosenherz": {
+    "order": 702,
+    "type": "videoupload",
+    "label": "Rosenblätter-Herz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_rosenherz": {
+    "order": 703,
+    "type": "videoupload",
+    "label": "Rosenblätter-Herz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_rosenherz": {
+    "order": 704,
+    "type": "slider",
+    "label": "Rosenblätter-Herz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_neonherz": {
+    "order": 705,
+    "type": "checkbox",
+    "label": "Neon-Herz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_neonherz": {
+    "order": 706,
+    "type": "videoupload",
+    "label": "Neon-Herz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_neonherz": {
+    "order": 707,
+    "type": "videoupload",
+    "label": "Neon-Herz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_neonherz": {
+    "order": 708,
+    "type": "slider",
+    "label": "Neon-Herz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_herzkanone": {
+    "order": 709,
+    "type": "checkbox",
+    "label": "Herz-Konfettikanone: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_herzkanone": {
+    "order": 710,
+    "type": "videoupload",
+    "label": "Herz-Konfettikanone: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_herzkanone": {
+    "order": 711,
+    "type": "videoupload",
+    "label": "Herz-Konfettikanone: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_herzkanone": {
+    "order": 712,
+    "type": "slider",
+    "label": "Herz-Konfettikanone: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_herzpokal": {
+    "order": 713,
+    "type": "checkbox",
+    "label": "Herz-Pokal: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_herzpokal": {
+    "order": 714,
+    "type": "videoupload",
+    "label": "Herz-Pokal: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_herzpokal": {
+    "order": 715,
+    "type": "videoupload",
+    "label": "Herz-Pokal: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_herzpokal": {
+    "order": 716,
+    "type": "slider",
+    "label": "Herz-Pokal: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_herzfeuerwerk": {
+    "order": 717,
+    "type": "checkbox",
+    "label": "Herz-Feuerwerk: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_herzfeuerwerk": {
+    "order": 718,
+    "type": "videoupload",
+    "label": "Herz-Feuerwerk: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_herzfeuerwerk": {
+    "order": 719,
+    "type": "videoupload",
+    "label": "Herz-Feuerwerk: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_herzfeuerwerk": {
+    "order": 720,
+    "type": "slider",
+    "label": "Herz-Feuerwerk: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_phoenixkueken": {
+    "order": 721,
+    "type": "checkbox",
+    "label": "Phönix-Küken: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_phoenixkueken": {
+    "order": 722,
+    "type": "videoupload",
+    "label": "Phönix-Küken: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_phoenixkueken": {
+    "order": 723,
+    "type": "videoupload",
+    "label": "Phönix-Küken: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_phoenixkueken": {
+    "order": 724,
+    "type": "slider",
+    "label": "Phönix-Küken: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_kristallherz": {
+    "order": 725,
+    "type": "checkbox",
+    "label": "Kristallherz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_kristallherz": {
+    "order": 726,
+    "type": "videoupload",
+    "label": "Kristallherz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_kristallherz": {
+    "order": 727,
+    "type": "videoupload",
+    "label": "Kristallherz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_kristallherz": {
+    "order": 728,
+    "type": "slider",
+    "label": "Kristallherz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_roboterherz": {
+    "order": 729,
+    "type": "checkbox",
+    "label": "Roboter mit Herz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_roboterherz": {
+    "order": 730,
+    "type": "videoupload",
+    "label": "Roboter mit Herz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_roboterherz": {
+    "order": 731,
+    "type": "videoupload",
+    "label": "Roboter mit Herz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_roboterherz": {
+    "order": 732,
+    "type": "slider",
+    "label": "Roboter mit Herz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_drachenbaby": {
+    "order": 733,
+    "type": "checkbox",
+    "label": "Drachenbaby: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_drachenbaby": {
+    "order": 734,
+    "type": "videoupload",
+    "label": "Drachenbaby: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_drachenbaby": {
+    "order": 735,
+    "type": "videoupload",
+    "label": "Drachenbaby: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_drachenbaby": {
+    "order": 736,
+    "type": "slider",
+    "label": "Drachenbaby: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_goldregen": {
+    "order": 737,
+    "type": "checkbox",
+    "label": "Goldregen: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_goldregen": {
+    "order": 738,
+    "type": "videoupload",
+    "label": "Goldregen: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_goldregen": {
+    "order": 739,
+    "type": "videoupload",
+    "label": "Goldregen: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_goldregen": {
+    "order": 740,
+    "type": "slider",
+    "label": "Goldregen: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_blitzherz": {
+    "order": 741,
+    "type": "checkbox",
+    "label": "Blitz-Herz: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_blitzherz": {
+    "order": 742,
+    "type": "videoupload",
+    "label": "Blitz-Herz: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_blitzherz": {
+    "order": 743,
+    "type": "videoupload",
+    "label": "Blitz-Herz: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_blitzherz": {
+    "order": 744,
+    "type": "slider",
+    "label": "Blitz-Herz: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_phoenix": {
+    "order": 745,
+    "type": "checkbox",
+    "label": "Phönix: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_phoenix": {
+    "order": 746,
+    "type": "videoupload",
+    "label": "Phönix: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_phoenix": {
+    "order": 747,
+    "type": "videoupload",
+    "label": "Phönix: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_phoenix": {
+    "order": 748,
+    "type": "slider",
+    "label": "Phönix: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_golddrache": {
+    "order": 749,
+    "type": "checkbox",
+    "label": "Goldener Drache: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_golddrache": {
+    "order": 750,
+    "type": "videoupload",
+    "label": "Goldener Drache: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_golddrache": {
+    "order": 751,
+    "type": "videoupload",
+    "label": "Goldener Drache: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_golddrache": {
+    "order": 752,
+    "type": "slider",
+    "label": "Goldener Drache: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_meteore": {
+    "order": 753,
+    "type": "checkbox",
+    "label": "Meteorschauer: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_meteore": {
+    "order": 754,
+    "type": "videoupload",
+    "label": "Meteorschauer: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_meteore": {
+    "order": 755,
+    "type": "videoupload",
+    "label": "Meteorschauer: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_meteore": {
+    "order": 756,
+    "type": "slider",
+    "label": "Meteorschauer: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_eisdrache": {
+    "order": 757,
+    "type": "checkbox",
+    "label": "Eisdrache: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_eisdrache": {
+    "order": 758,
+    "type": "videoupload",
+    "label": "Eisdrache: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_eisdrache": {
+    "order": 759,
+    "type": "videoupload",
+    "label": "Eisdrache: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_eisdrache": {
+    "order": 760,
+    "type": "slider",
+    "label": "Eisdrache: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_lavatitan": {
+    "order": 761,
+    "type": "checkbox",
+    "label": "Lava-Titan: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_lavatitan": {
+    "order": 762,
+    "type": "videoupload",
+    "label": "Lava-Titan: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_lavatitan": {
+    "order": 763,
+    "type": "videoupload",
+    "label": "Lava-Titan: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_lavatitan": {
+    "order": 764,
+    "type": "slider",
+    "label": "Lava-Titan: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_kristallpalast": {
+    "order": 765,
+    "type": "checkbox",
+    "label": "Kristallpalast: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_kristallpalast": {
+    "order": 766,
+    "type": "videoupload",
+    "label": "Kristallpalast: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_kristallpalast": {
+    "order": 767,
+    "type": "videoupload",
+    "label": "Kristallpalast: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_kristallpalast": {
+    "order": 768,
+    "type": "slider",
+    "label": "Kristallpalast: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_sternenwal": {
+    "order": 769,
+    "type": "checkbox",
+    "label": "Sternenwal: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_sternenwal": {
+    "order": 770,
+    "type": "videoupload",
+    "label": "Sternenwal: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_sternenwal": {
+    "order": 771,
+    "type": "videoupload",
+    "label": "Sternenwal: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_sternenwal": {
+    "order": 772,
+    "type": "slider",
+    "label": "Sternenwal: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_supernova": {
+    "order": 773,
+    "type": "checkbox",
+    "label": "Supernova: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_supernova": {
+    "order": 774,
+    "type": "videoupload",
+    "label": "Supernova: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_supernova": {
+    "order": 775,
+    "type": "videoupload",
+    "label": "Supernova: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_supernova": {
+    "order": 776,
+    "type": "slider",
+    "label": "Supernova: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_kroenung": {
+    "order": 777,
+    "type": "checkbox",
+    "label": "Krönung: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_kroenung": {
+    "order": 778,
+    "type": "videoupload",
+    "label": "Krönung: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_kroenung": {
+    "order": 779,
+    "type": "videoupload",
+    "label": "Krönung: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_kroenung": {
+    "order": 780,
+    "type": "slider",
+    "label": "Krönung: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "an_drachephoenix": {
+    "order": 781,
+    "type": "checkbox",
+    "label": "Drache & Phönix: an",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "v_drachephoenix": {
+    "order": 782,
+    "type": "videoupload",
+    "label": "Drache & Phönix: eigenes Video (hochkant)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "vq_drachephoenix": {
+    "order": 783,
+    "type": "videoupload",
+    "label": "Drache & Phönix: eigenes Video (quer 16:9)",
+    "value": "",
+    "accept": "video/mp4,video/webm",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
+      ]
+    }
+  },
+  "l_drachephoenix": {
+    "order": 784,
+    "type": "slider",
+    "label": "Drache & Phönix: Lautstärke",
+    "value": 100,
+    "options": {
+      "min": 0,
+      "max": 150,
+      "step": 5,
+      "suffix": "%"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "likestufen"
       ]
     }
   }
