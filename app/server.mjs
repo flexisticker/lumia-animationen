@@ -621,7 +621,7 @@ const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').mon
 const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: !!settingsFor('vorne').spUrl, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
-let quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
+let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
 async function obsQuellenSync() {
   const q = saved.obs.quellen || {};
   if (!saved.obs.an || obs.status !== 'verbunden' || !Object.values(q).some(Boolean)) return;
@@ -635,10 +635,12 @@ async function obsQuellenSync() {
     for (const [name, an] of Object.entries(soll)) {
       if (quellenStand[name] === an) continue;
       szenen ||= await obsSzenenAlle();
-      const vorkommen = await quellVorkommen(name, szenen);
-      for (const v of vorkommen) { const r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ nicht geschaltet – ' + r.fehler }); }
+      const vorkommen = await quellVorkommen(name, szenen); let fehler = 0;
+      for (const v of vorkommen) { let r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) fehler++; if (!r.ok) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ nicht geschaltet – ' + r.fehler }); }
       if (!vorkommen.length) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ in keiner Szene gefunden (auch nicht in der Hochkant-Leinwand)' });
-      quellenStand[name] = an;
+      // Nur wirklich Geschaltetes als erledigt merken – sonst bliebe ein Fehler bis zum nächsten Verbinden stehen
+      if (!fehler) { quellenStand[name] = an; delete quellenVersuche[name]; }
+      else if (obs.status === 'verbunden' && (quellenVersuche[name] = (quellenVersuche[name] || 0) + 1) <= 3) { clearTimeout(quellenTimer); quellenTimer = setTimeout(obsQuellenSync, 3000); }
     }
   } finally { quellenLaeuft = false; if (quellenNochmal) { quellenNochmal = false; obsQuellenSync(); } }
 }
@@ -711,6 +713,29 @@ async function obsLageSync() {
     lageStand = stand;
   } finally { lageLaeuft = false; if (lageNochmal) { lageNochmal = false; obsLageSync(); } }
 }
+// Szene schalten und nachsehen, ob OBS sie wirklich zeigt; sonst einmal wiederholen. Der letzte Tipp gewinnt (szeneNr).
+let szeneNr = 0, szeneOffen = null;
+async function szeneSchalten(sceneName) {
+  const nr = ++szeneNr; let r;
+  for (let i = 0; i < 2; i++) {
+    r = await obsRequest('SetCurrentProgramScene', { sceneName });
+    if (nr !== szeneNr) return { ok: true, ueberholt: true };
+    if (r.ok) {
+      const p = await obsRequest('GetCurrentProgramScene', {}), ist = p.ok && (p.data.sceneName || p.data.currentProgramSceneName);
+      if (nr !== szeneNr) return { ok: true, ueberholt: true };
+      if (!ist || ist === sceneName) return r;   // ohne Auskunft (ältere Gegenstelle) gilt die Bestätigung
+      r = { ok: false, fehler: appName() + ' zeigt weiter „' + ist + '“' };
+    } else if (obs.status !== 'verbunden') { szeneOffen = { seit: Date.now() }; break; }
+    await new Promise(f => setTimeout(f, 400)); if (nr !== szeneNr) return { ok: true, ueberholt: true };
+  }
+  return r;
+}
+// Während OBS getrennt war, wurde der Hintergrund gewechselt → Szene nachholen (nach über 10 Minuten nicht mehr, sonst springt das Bild überraschend)
+function szeneNachholen() {
+  const o = szeneOffen; szeneOffen = null; if (!o) return;
+  if (Date.now() - o.seit > 600e3) return remember({ art: 'fehler', quelle: 'obs', text: appName() + ' ist wieder da. Die Szene habe ich nicht mehr umgeschaltet (länger als 10 Minuten her) – Hintergrund einmal antippen' });
+  setModus(saved.modus, saved.modus === 'zocken' ? saved.spiel : undefined, 'obs-nachgeholt').then(t => { if (String(t).startsWith('OK:')) remember({ art: 'aktion', quelle: 'obs', text: 'Szene nach Verbindungsabbruch nachgeholt: ' + t.slice(3) }); });
+}
 function setModus(modus, spielId, quelle, fromObs) {
   if (modus !== 'zocken' && spielId === undefined) { const p = saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele.find(x => x.kategorie === 'party'); if (p) { modus = 'zocken'; spielId = p.id; } }
   const m = modus === 'zocken' ? 'zocken' : 'party';
@@ -747,7 +772,7 @@ function setModus(modus, spielId, quelle, fromObs) {
     if (!saved.obs.an) obsInfo = appName() + '-Kopplung ist aus (Studio → OBS & Fenster-Quellen)';
     else if (!saved.obs.steuern) obsInfo = '„Hintergrund schaltet die ' + appName() + '-Szene“ ist aus';
     else if (!scene) obsInfo = 'Keine ' + appName() + '-Szene für ' + (sp ? '„' + sp.name + '“' : 'diesen Hintergrund') + ' eingestellt (Studio → OBS & Fenster-Quellen)';
-    else if (obs.status !== 'verbunden') obsInfo = appName() + ' nicht verbunden' + (obs.fehler ? ': ' + obs.fehler : '');
+    else if (obs.status !== 'verbunden') { obsInfo = appName() + ' nicht verbunden' + (obs.fehler ? ': ' + obs.fehler : '') + ' – Szene wird nachgeholt, sobald die Verbindung steht'; szeneOffen = { seit: Date.now() }; }
     else if (obs.szenen.length && !obs.szenen.includes(scene)) {
       // Name weicht ab (Groß/klein, Leerzeichen) oder Szene umbenannt → passende suchen
       const norm = x => String(x).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -756,7 +781,9 @@ function setModus(modus, spielId, quelle, fromObs) {
       else obsInfo = appName() + '-Szene „' + scene + '“ gibt es nicht (vorhanden: ' + obs.szenen.join(', ') + ')';
     }
     if (!obsInfo && scene && saved.obs.an && saved.obs.steuern && obs.status === 'verbunden') {
-      return obsRequest('SetCurrentProgramScene', { sceneName: scene }).then(r => {
+      szeneOffen = null;
+      return szeneSchalten(scene).then(r => {
+        if (r.ueberholt) return '';
         if (!r.ok) { remember({ art: 'fehler', quelle: 'obs', text: 'Szene „' + scene + '“ nicht geschaltet – ' + r.fehler }); return 'Szene „' + scene + '“ nicht geschaltet – ' + r.fehler; }
         return 'OK:' + scene + (geraten ? ' (automatisch nach Namen gewählt – im Studio fest einstellen)' : '');
       });
@@ -769,7 +796,8 @@ function setModus(modus, spielId, quelle, fromObs) {
 // OBS (obs-websocket v5, in OBS ab Version 28 eingebaut: Werkzeuge → WebSocket-Server-Einstellungen)
 const obs = { status: 'aus', fehler: '', szenen: [], aktuell: '', quellen: [] };
 let ows = null, oretry = null, lastSetScene = '', lastSetAt = 0, reqId = 0;
-const obsStatus = () => broadcast('obs', obs, ['studio']);
+const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream });
+const obsStatus = () => { broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
 function obsSend(op, d) { if (ows && ows.readyState === 1) ows.send(JSON.stringify({ op, d })); }
 const obsWartet = new Map();
 // Anfrage an OBS; Promise mit der Antwort (oder Fehlertext nach 2 s)
@@ -803,7 +831,7 @@ function obsScene(name) {
   if (saved.obs.szeneParty && name === saved.obs.szeneParty) return setModus('party', undefined, 'obs', true);
 }
 const obsAusgabe = { stream: false, vcam: false };
-const obsLiveMelden = () => diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam));
+const obsLiveMelden = () => { broadcast('obskurz', obsKurz(), ['aktion']); return diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam)); };
 // Streamlabs Desktop statt OBS: gleiche Funktionen über die Streamlabs-Fernsteuerung (app/streamlabs.mjs)
 const istStreamlabs = () => saved.obs.app === 'streamlabs';
 const appName = () => (istStreamlabs() ? 'Streamlabs' : 'OBS');
@@ -821,7 +849,7 @@ function slConnect() {
   if (!secret.slToken) { Object.assign(obs, { status: 'fehler', fehler: 'API-Token fehlt (Streamlabs → Einstellungen → Remote Control → Token anzeigen)' }); return obsStatus(); }
   const c = streamlabsVerbinden({ host, port: Number(port) || 59650, token: secret.slToken,
     onOffen: async () => {
-      Object.assign(obs, { status: 'verbunden', fehler: '' }); await slSzenenLaden();
+      Object.assign(obs, { status: 'verbunden', fehler: '' }); await slSzenenLaden(); szeneNachholen();
       const a = await obsRequest('GetStreamStatus', {}); obsAusgabe.stream = !!(a.ok && a.data.outputActive); obsAusgabe.vcam = false; obsLiveMelden();
       quellenStand = {}; obsQuellenSync(); lageStand = ''; obsLageSync();
     },
@@ -881,7 +909,7 @@ function obsConnect() {
       obsWartet.get(msg.d.requestId)(msg.d);
     } else if (msg.op === 7 && msg.d && msg.d.requestId === 'szenen' && msg.d.responseData) {
       obs.szenen = (msg.d.responseData.scenes || []).map(x => x.sceneName).reverse();
-      obs.aktuell = msg.d.responseData.currentProgramSceneName || obs.aktuell; obsStatus();
+      obs.aktuell = msg.d.responseData.currentProgramSceneName || obs.aktuell; obsStatus(); szeneNachholen();
     }
   };
   ows.onerror = () => {};
@@ -1683,7 +1711,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),

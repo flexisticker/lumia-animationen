@@ -443,3 +443,5 @@ Schlüssel bleiben auf dem Server; der Browser bekommt höchstens `hasKey`/„ge
   „Einrichten“ bricht mit Hinweis ab, solange der Ausgang wartet. Prüfung nennt den Fall, stößt die Medienquelle am PC neu an (`pcNeuEinwaehlen`); „✓ 2. spielt ab“ nur noch bei echten Daten (OBS meldet PLAYING schon beim Verbinden).
   Hängt er über eine Minute, schaltet der Wächter ihn einmal aus und an. Geprüft: echtes OBS 30 + ffmpeg als PC (nur 1 Start in 80 s, Bild kommt an), Nachbauten (`WARTET=1`), Gesamttest ALLES OK. Nicht geprüft: OBS 32 mit NVENC.
   Michael nutzt solange alle Quellen als Browserquelle direkt am PC (hoch + quer).
+- 25.12.2026: **OBS-Schaltung zuverlässiger:** Szenenwechsel wird in OBS nachgeprüft (`szeneSchalten`: GetCurrentProgramScene, 1 Wiederholung, letzter Tipp gewinnt), bei getrenntem OBS gemerkt und nach dem Verbinden nachgeholt (`szeneOffen`, max. 10 min);
+  Fensterquellen: Fehler werden sofort 1× und dann bis 3× alle 3 s wiederholt, `quellenStand` nur bei Erfolg. OBS-Kurzstand ans Tablet (`obsKurz`, SSE `obskurz`, `window.MM_OBS`). Geprüft mit OBS-Nachbau (OBS weg → Tipp → OBS wieder da → Szene stimmt), Gesamttest ALLES OK; mit echtem OBS offen.
