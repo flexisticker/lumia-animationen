@@ -54,7 +54,17 @@ def struktur(bild, saum):
     if c: a=np.bincount(n.ravel()); a[0]=0; k=k|(a<.008*k.size)[n]&~(n==0)
     return k.astype(np.float32)
 
-def freistellen(netz, quelle, ziel, saum=0, zeit=None):
+def luecken(hell):
+    """Zusammenhängend schwarze Flächen (Lücken zwischen hellen Einzelteilen) in 1/4-Auflösung, 0…1 – kleine dunkle Stellen wie Augen bleiben"""
+    h, w = (hell.shape[0] // 4) * 4, (hell.shape[1] // 4) * 4
+    v = hell[:h, :w].reshape(h // 4, 4, w // 4, 4).mean((1, 3))
+    d = nd.binary_opening(np.pad(v < .07, 6, mode='edge'), scheibe(3))[6:-6, 6:-6]
+    n, c = nd.label(d)
+    if c: a = np.bincount(n.ravel()); a[0] = 0; d = (a > 90)[n]
+    if d.any(): d = nd.binary_dilation(d, iterations=14, mask=v < .3)   # dunklen Hof bis an das Motiv mitnehmen
+    return nd.gaussian_filter(nd.binary_dilation(d, scheibe(1)).astype(np.float32), .8)
+
+def freistellen(netz, quelle, ziel, saum=0, zeit=None, loch=False):
     w, h, fps = groesse(quelle)
     roh = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', quelle, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
     bilder = np.frombuffer(roh, np.uint8).reshape(-1, h, w, 3); n = len(bilder)
@@ -72,7 +82,7 @@ def freistellen(netz, quelle, ziel, saum=0, zeit=None):
     glatt = nd.gaussian_filter1d(nd.median_filter(m, size=(3, 1, 1), mode='nearest'), .6, axis=0, mode='nearest')  # Aussetzer der Erkennung glätten → kein Flackern
     lang = nd.median_filter(m[:, ::2, ::2], size=(7, 1, 1), mode='nearest').repeat(2, 1).repeat(2, 2)[:, :m.shape[1], :m.shape[2]]   # kurz verlorene Teile aus den Nachbarbildern ergänzen
     m = np.maximum(glatt, lang) * ruhig + m * (1 - ruhig)
-    # Sonderfälle aus freistellen.json: saum = zusätzlich feste Flächen an der Struktur erkennen, netz = Erkennung nur von–bis Sekunde (reines Leuchten bleibt sonst schwarz gefüllt)
+    # Sonderfälle aus freistellen.json: saum = zusätzlich feste Flächen an der Struktur erkennen, netz = Erkennung nur von–bis Sekunde (reines Leuchten bleibt sonst schwarz gefüllt), loch = schwarze Lücken zwischen hellen Einzelteilen öffnen (nicht bei schwarzen Motiven)
     fest = nd.median_filter(np.stack([nd.gaussian_filter(struktur(b, saum), 1.2) for b in bilder]), size=(5, 1, 1), mode='nearest') if saum else None
     fz = int(fps.split('/')[0]) / int(fps.split('/')[1])
     tmp = ziel + '.teil.webm'
@@ -86,6 +96,7 @@ def freistellen(netz, quelle, ziel, saum=0, zeit=None):
         c = bilder[i].astype(np.float32) / 255; hell = c.max(2)
         f = np.clip((mk - .28) / .35, 0, 1)
         if zeit: f = f * np.clip((i / fz - zeit[0]) / .25, 0, 1) * np.clip((zeit[1] - i / fz) / .25, 0, 1)
+        if loch: f = f * (1 - np.asarray(Image.fromarray(luecken(hell)).resize((w, h), Image.BILINEAR), np.float32))
         if saum: f = np.maximum(f, np.clip((np.asarray(Image.fromarray(fest[i]).resize((w, h), Image.BILINEAR), np.float32) - .3) / .5, 0, 1))
         # Ein-/Ausblendung aus dem Schwarz: Motiv wird durchsichtig statt dunkel (sonst dunkles Geisterbild)
         innen = hell[::4, ::4][f[::4, ::4] > .5]; blende = np.clip((np.percentile(innen, 97) - .02) / .4, 0, 1) if len(innen) > 50 else 1
@@ -108,5 +119,5 @@ if __name__ == '__main__':
         x = sonder.get(os.path.splitext(os.path.basename(q))[0], {})
         z = os.path.join(o.ziel or os.path.dirname(q), os.path.splitext(os.path.basename(q))[0] + '.webm')
         if o.neu and os.path.exists(z): continue
-        try: freistellen(s, q, z, x.get('saum', 0), x.get('netz')); print('ok', z, os.path.getsize(z) // 1024, 'KB', flush=True)
+        try: freistellen(s, q, z, x.get('saum', 0), x.get('netz'), x.get('loch')); print('ok', z, os.path.getsize(z) // 1024, 'KB', flush=True)
         except Exception as e: print('FEHLER', q, e, flush=True)
