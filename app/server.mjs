@@ -3,6 +3,7 @@
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
+import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel } from './rad.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -326,6 +327,7 @@ function chatIn(e, quelle) {
     name, text, avatar: /^https?:\/\//.test(x.avatar || '') ? String(x.avatar).slice(0, 400) : '', farbe: /^#[0-9a-f]{3,8}$/i.test(x.userColor || '') ? x.userColor : '', quelle, at: Date.now() };
   chatLog.push(m); if (chatLog.length > 200) chatLog.shift();
   broadcast('chat', m, ['vorne', 'studio', 'aktion']);
+  if (quelle !== 'test') pfMerken(m.plattform);
   chatExtras(m);
 }
 // Wand-Monitor im Hintergrund: die letzten Unterstützer (Follows, Geschenke, Subs, Bits, Raids …)
@@ -496,7 +498,7 @@ function chatExtras(m) {
     if (erster && v.erstAn !== false) { broadcast('extra', { typ: 'erster', name: m.name, plattform: m.plattform, avatar: m.avatar }, ['vorne']); remember({ art: 'aktion', quelle: 'chat', text: '🥇 Erster im Chat: ' + m.name }); }
     else if (!erster && v.neuAn === true) broadcast('extra', { typ: 'neu', name: m.name, plattform: m.plattform }, ['vorne']);
   }
-  wunschChat(m, v);
+  wunschChat(m, v); mitmachenChat(m, v);
 }
 // Musikwunsch: „!musik chill“ – sofort oder als Abstimmung (jede:r eine Stimme, letzte zählt), danach Sperre
 const WUNSCH_ALIAS = { party: 'standard', standard: 'standard', edm: 'hype', hype: 'hype', techno: 'hype', funk: 'funk', funky: 'funk', disco: 'funk', chill: 'chill', chillig: 'chill',
@@ -609,11 +611,92 @@ function fireAlert(alert, source) {
   zielZaehlen(alert, source);
   topEintrag(alert, source);
   effektVonGeschenk(alert);
+  mitmachenAlarm(alert, source);
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
   if (alert.alert === 'tiktok-like' && source !== 'test') return;   // einzelne Likes würden das Protokoll fluten
   remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username || s.displayname, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.stufe && Number(s.stufe).toLocaleString('de-DE') + ' Likes', s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
 }
+
+// ---------- Glücksrad, Infotafeln, Zuschauer-Licht ----------
+saved.rad ||= { liste: [] };                 // gezogene Aufgaben (Tablet/Mod-Ansicht: abhaken)
+const rad = { schlange: [], jetzt: null, timer: null, sperreBis: 0 };
+const pfAktiv = {}, pfMerken = pf => { if (['tiktok', 'twitch', 'youtube'].includes(pf)) pfAktiv[pf] = Date.now(); };
+const radInfo = () => ({ liste: saved.rad.liste, laeuft: rad.jetzt ? { name: rad.jetzt.name, grund: rad.jetzt.grund } : null, warten: rad.schlange.length });
+const radMelden = () => broadcast('rad', radInfo(), ['aktion', 'studio']);
+function radEintrag(e, feld) { saved.rad.liste.unshift({ id: crypto.randomUUID(), at: Date.now(), name: e.name, plattform: e.plattform, grund: e.grund, feld, test: !!e.test }); saved.rad.liste = saved.rad.liste.slice(0, 40); saveSettings(); }
+function radDrehen(e, wartenMs = 0) {
+  if (!felderAus(settingsFor('vorne').radFelder).length) return 'Im Glücksrad steht noch kein Feld (Studio → Animationen → Glücksrad)';
+  if (rad.schlange.length >= 20) return 'Glücksrad: schon 20 Drehungen in der Schlange';
+  rad.schlange.push({ name: String(e.name || '').slice(0, 40), plattform: e.plattform || '', grund: e.grund || '', test: !!e.test, ab: Date.now() + wartenMs });
+  radMelden(); radWeiter(); return '';
+}
+function radWeiter() {
+  if (rad.jetzt) return; clearTimeout(rad.timer); const n = rad.schlange[0]; if (!n) return;
+  const warten = n.ab - Date.now(); if (warten > 0) { rad.timer = setTimeout(radWeiter, warten); return; }
+  rad.schlange.shift();
+  const v = settingsFor('vorne'), felder = felderAus(v.radFelder), i = ziehen(felder); if (i < 0) return radMelden();
+  const dreh = Math.max(3, Math.min(20, Number(v.radSekunden) || 7)) * 1000; rad.jetzt = { ...n, feld: felder[i] };
+  broadcast('extra', { typ: 'rad', felder: felder.map(f => f.text), i, dreh, name: n.name, plattform: n.plattform, grund: n.grund, versatz: Math.random() }, ['vorne']); radMelden();
+  rad.timer = setTimeout(() => {
+    const f = rad.jetzt.feld; radEintrag(rad.jetzt, f.text); remember({ art: 'aktion', quelle: 'glücksrad', text: '🎡 ' + (n.name ? n.name + ': ' : '') + f.text });
+    if (f.aktion) aktionTun(f.aktion, { name: n.name });
+    rad.timer = setTimeout(() => { rad.jetzt = null; radMelden(); radWeiter(); }, 7000); radMelden();
+  }, dreh + 600);
+}
+function radStopp() {   // STOPP: nichts geht verloren, offene Drehungen stehen danach in der Liste
+  clearTimeout(rad.timer); const schon = rad.jetzt && saved.rad.liste.some(x => x.feld === rad.jetzt.feld.text && Date.now() - x.at < 8000);
+  for (const e of [...(rad.jetzt && !schon ? [rad.jetzt] : []), ...rad.schlange]) if (!e.test) radEintrag(e, '🔁 noch drehen (gestoppt)');
+  rad.jetzt = null; rad.schlange = []; radMelden();
+}
+// Zuschauer-Licht: Lampen eine Weile einfarbig, danach von selbst zurück zum Thema (Alarme haben weiter Vorrang)
+let zuschauerLicht = null, lichtSperre = 0;
+function lichtFaerben(f, name) {
+  if (!f || !hueBereit()) return false;
+  const sek = Math.max(3, Math.min(600, Number(settingsFor('vorne').lichtSekunden) || 30));
+  zuschauerLicht = { def: { effekt: 'farbe', farbe1: f.hex, farbe2: f.hex, hell: 100 }, start: Date.now(), bis: Date.now() + sek * 1000, spur: null }; hueGesendet = {}; hueTick();
+  remember({ art: 'aktion', quelle: 'licht', text: '💡 Licht ' + f.name + (name ? ' von ' + name : '') + ' (' + sek + ' s)' }); return true;
+}
+// Look (Hintergrund + OBS-Szene) auf Zeit: danach zurück, außer es wurde inzwischen von Hand umgeschaltet
+let lookZurueck = null;
+function lookAufZeit(k, name) {
+  const sp = saved.spiele.find(x => x.id === k.id); if (!sp) return 'Look „' + k.id + '“ gibt es nicht mehr';
+  if (saved.spiel === sp.id && !lookZurueck) return 'Look läuft schon: ' + sp.name;
+  const vorher = lookZurueck ? lookZurueck.vorher : saved.spiel; if (lookZurueck) clearTimeout(lookZurueck.t); lookZurueck = null;
+  setModus('zocken', sp.id, 'mitmachen', false); remember({ art: 'aktion', quelle: 'mitmachen', text: '🎬 ' + sp.name + (name ? ' von ' + name : '') + (k.sek ? ' (' + k.sek + ' s)' : '') });
+  if (k.sek && vorher && vorher !== sp.id) lookZurueck = { vorher, t: setTimeout(() => { lookZurueck = null; if (saved.spiel === sp.id) setModus('zocken', vorher, 'mitmachen', false); }, k.sek * 1000) };
+  return '';
+}
+// Eine Aktion ausführen (Rad-Feld, Geschenk/Bits, Knopf) → '' oder Grund, warum nicht
+function aktionTun(k, { name = '', plattform = '', grund = '', test = false, warten = 0 } = {}) {
+  if (k.art === 'rad') return radDrehen({ name, plattform, grund, test }, warten);
+  if (k.art === 'licht') return lichtFaerben(k.farbe, name) ? '' : 'Licht geht nicht: Hue ist aus oder nicht gekoppelt';
+  if (k.art === 'effekt') return effektStarten(k.id, { name }) ? '' : 'Effekte sind abgeschaltet (Studio → Geschenk-Effekte)';
+  if (k.art === 'look') return lookAufZeit(k, name);
+  return 'Unbekannte Aktion';
+}
+function mitmachenAlarm(a, source) {
+  const pf = plattformVon(a.alert); if (source !== 'test') pfMerken(pf);
+  const s = a.extraSettings || {}, name = a.alert === 'mm-community' ? 'Community' : String(s.displayname || s.username || '');
+  for (const r of ausgeloest(a, settingsFor('vorne'))) aktionTun(r.aktion, { name, plattform: pf, grund: r.was, test: source === 'test', warten: 6000 });   // erst der Alarm, dann das Rad
+}
+function mitmachenChat(m, v) {
+  const t = m.text.trim().toLowerCase(), jetzt = Date.now(), rb = String(v.radBefehl || '').trim().toLowerCase(), lb = String(v.lichtBefehl || '').trim().toLowerCase();
+  if (v.radChatAn === true && rb && t === rb && jetzt > rad.sperreBis) { rad.sperreBis = jetzt + Math.max(1, Number(v.radSperreMin) || 15) * 60000; radDrehen({ name: m.name, plattform: m.plattform, grund: 'Chat' }); }
+  if (v.lichtChatAn !== false && lb && t.startsWith(lb + ' ') && jetzt > lichtSperre && lichtFaerben(farbe(t.slice(lb.length)), m.name)) lichtSperre = jetzt + Math.max(3, Number(v.lichtSperreSek) || 20) * 1000;
+}
+// Infotafel: von selbst nur für Plattformen, auf denen in den letzten 30 Minuten etwas los war
+let tafelNaechste = 0, tafelRunde = 0;
+function tafelZeigen(nur, vonHand) {
+  const v = settingsFor('vorne'), aktiv = ['tiktok', 'twitch', 'youtube'].filter(p => Date.now() - (pfAktiv[p] || 0) < 1800e3), n = tafelRunde++;
+  const wahl = (w, ohne) => { if (nur) return nur; if (w && w !== 'auto') return vonHand || aktiv.includes(w) ? w : ''; const l = aktiv.filter(p => p !== ohne); return l.length ? l[n % l.length] : vonHand ? (ohne ? 'twitch' : 'tiktok') : ''; };
+  const zu = pf => { const z = pf ? tafel(pf, v, { licht: hueBereit(), looks: Object.fromEntries(saved.spiele.map(x => [x.id, x.name])) }) : []; return z.length ? { pf, zeilen: z } : null; };
+  const x = { typ: 'tafel', hoch: zu(wahl(v.tafelHoch || 'tiktok', '')), quer: zu(wahl(v.tafelQuer || 'auto', 'tiktok')), sek: Math.max(5, Math.min(120, Number(v.tafelSek) || 15)) };
+  if (!x.hoch && !x.quer) return false; broadcast('extra', x, ['vorne']); return true;
+}
+setInterval(() => { const v = settingsFor('vorne'), jetzt = Date.now(); if (v.tafelAn !== true) { tafelNaechste = 0; return; }
+  const alle = Math.max(1, Number(v.tafelAlleMin) || 10) * 60000; tafelNaechste ||= jetzt + alle; if (jetzt < tafelNaechste || rad.jetzt) return;
+  tafelNaechste = jetzt + alle; tafelZeigen(); }, 5000);
 
 // ---------- Lumia-Verbindung ----------
 const lumia = { status: 'aus', fehler: '', seit: null, ereignisse: 0 };
@@ -1620,7 +1703,8 @@ const hueAnimBis = () => (hueAlert ? hueAlert.bis : 0);
 function hueTick() {
   if (!hueBereit()) return;
   const jetzt = Date.now(); if (hueAlert && jetzt >= hueAlert.bis) hueAlert = null;
-  const schicht = hueAlert || { def: hueSzene ? hueEffektDef('a-' + hueSzene) : hueGrundDef(), start: hueGrundStart, spur: null };
+  if (zuschauerLicht && jetzt >= zuschauerLicht.bis) { zuschauerLicht = null; hueGesendet = {}; }
+  const schicht = hueAlert || zuschauerLicht || { def: hueSzene ? hueEffektDef('a-' + hueSzene) : hueGrundDef(), start: hueGrundStart, spur: null };
   const t = jetzt - schicht.start;
   for (const spot of hueSpots()) {
     let e = schicht.blitz && t < 280 ? { hex: '#ffffff', f: 1, tt: 0 } : hueEffekt(schicht.def, schicht.blitz ? t - 280 : t, spot, schicht.spur);
@@ -1911,12 +1995,16 @@ const server = http.createServer(async (req, res) => {
         const label = an ? await diensteAnhalten('knopf') : await diensteFortsetzen('knopf');
         return json(res, 200, { ok: true, label: 'Server-Dienste · ' + label, an: dienste.pause });
       }
+      if (a.id === 'rad') { const f = radDrehen({ name: a.name, grund: 'von Hand' }); return json(res, 200, { ok: !f, label: f || 'Glücksrad dreht' + (a.name ? ' für ' + String(a.name).slice(0, 40) : '') }); }
+      if (a.id === 'rad:erledigt') { saved.rad.liste = saved.rad.liste.filter(x => (a.nr ? x.id !== a.nr : false)); saveSettings(); radMelden(); return json(res, 200, { ok: true, label: 'Erledigt' }); }
+      if (a.id === 'tafel') { const pf = ['tiktok', 'twitch', 'youtube'].includes(a.plattform) ? a.plattform : ''; return json(res, 200, { ok: true, label: tafelZeigen(pf, true) ? 'Infotafel wird gezeigt' : 'Für diese Plattform steht nichts auf der Tafel' }); }
+if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(k, { name: String(a.name || '').slice(0, 40), grund: 'von Hand' }) : 'Unbekannte Aktion'; return json(res, 200, { ok: !f, label: f || String(a.label || 'Ausgelöst').slice(0, 60) }); }
       if (a.id === 'favorit') {   // Lieblings-Looks oben am Tablet
         saved.favoriten = [...new Set((Array.isArray(a.liste) ? a.liste : []).map(String))].filter(id => saved.spiele.some(x => x.id === id)).slice(0, 12); saveSettings();
         return json(res, 200, { ok: true, label: saved.favoriten.length + ' Favoriten gespeichert' });
       }
       if (a.id === 'stopp') {   // alles, was gerade läuft, sofort beenden: Animation, Warteschlange, Stimme, Effekt
-        effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
+        radStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
         remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt' });
       }
       if (typeof a.id === 'string' && a.id.startsWith('szene:')) hueAnsage(a.id.slice(6));
@@ -2106,7 +2194,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
-    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte });
+    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo() });
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {

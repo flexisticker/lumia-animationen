@@ -220,3 +220,20 @@ body.quer .abspann { width: min(46vw, 80vh); }
 /* Ende-Ansage mit Abspann: Ansagetext rutscht nach oben, darunter rollen die Namen */
 body.mit-abspann .scene-box { top: 30% !important; transition: top .6s; }
 body.quer.mit-abspann .scene-box { top: 28% !important; }
+
+/* Glücksrad */
+.rad { position: fixed; z-index: 8; left: var(--raX, 50%); top: var(--raY, 45%); translate: -50% -50%; width: calc(min(78vw, 46vh) * var(--raS, 1)); pointer-events: none; text-align: center; color: #fff; opacity: 0; scale: .6; transition: opacity .4s, scale .5s cubic-bezier(.2,1.4,.4,1); visibility: hidden; }
+body.quer .rad { width: calc(min(46vw, 62vh) * var(--raS, 1)); } .rad.show { opacity: 1; scale: 1; visibility: visible; }
+.rad-kopf, .rad-erg { container-type: inline-size; font-weight: 800; -webkit-text-stroke: .02em #14082a; text-shadow: 0 .06em .18em #000, 0 0 .5em #000; line-height: 1.1; overflow-wrap: anywhere; }
+.rad-kopf span { font-size: 7.5cqw; } .rad-kopf { margin-bottom: 7%; }
+.rad-feld { position: relative; aspect-ratio: 1; } .rad-feld canvas { width: 100%; height: 100%; display: block; will-change: transform; filter: drop-shadow(0 1vh 2vh rgba(0,0,0,.6)); }
+.rad-zeiger { position: absolute; left: 50%; top: -5%; width: 11%; height: 13%; translate: -50% 0; background: #ffd54f; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 0 #7a4b00); z-index: 2; }
+.rad-mitte { position: absolute; inset: 41%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #ffb300 70%); color: #7a3b00; display: grid; place-items: center; font-size: 3.6vh; box-shadow: 0 0 0 .5vh #14082a; }
+.rad-erg { margin-top: 5%; min-height: 3em; } .rad-erg b { display: inline-block; font-size: 10cqw; background: #ffd54f; color: #2a1200; -webkit-text-stroke: 0; text-shadow: none; padding: .25em .6em; border-radius: .4em; animation: radErg .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes radErg { from { scale: .2; } }
+/* Infotafel */
+.tafel { box-sizing: border-box; position: fixed; z-index: 6; left: var(--taX, 50%); top: var(--taY, 40%); translate: -50% -50%; width: calc(min(84vw, 48vh) * var(--taS, 1)); font-size: calc(2.15vh * var(--taS, 1)); pointer-events: none; color: #fff; font-weight: 700;
+  background: rgba(16,9,34,.9); border-radius: 1.2em; padding: 1em 1.2em; box-shadow: 0 1vh 3vh rgba(0,0,0,.5); opacity: 0; transform: translateY(2vh); transition: opacity .5s, transform .5s; }
+body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show { opacity: 1; transform: none; }
+.tafel h3 { margin: 0 0 .6em; font-size: 1.35em; line-height: 1.1; display: flex; gap: .4em; align-items: center; } .tafel h3 svg { width: 1.1em; height: 1.1em; flex: none; }
+.tafel div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: .8em; padding: .34em 0; border-top: 1px solid rgba(255,255,255,.14); line-height: 1.15; } .tafel div b { color: #ffd54f; overflow-wrap: anywhere; } .tafel div.eigen b { color: #cdbcf5; }

@@ -36,7 +36,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -233,6 +233,38 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
 {
   const zAnim = Object.fromEntries(items.map(a => [a.id, a.label]));
   add('erstAn', { type: 'checkbox', label: 'Erste Chat-Nachricht des Streams feiern', value: true, ...vis('erster') });
+  const pos = (k, b, name, x, y, qx, qy, g, qg) => { for (const [q, l, vx, vy, vg] of [['', 'Hochkant', x, y, g], ['Q', 'Quer', qx, qy, qg]]) {
+    add(k + q + 'X', { type: 'slider', label: `${l} · ${name}: Mitte von links`, value: vx, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis(b) });
+    add(k + q + 'Y', { type: 'slider', label: `${l} · ${name}: Mitte von oben`, value: vy, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis(b) });
+    add(k + q + 'Groesse', { type: 'slider', label: `${l} · ${name}: Größe`, value: vg, options: { min: 40, max: 180, step: 5, suffix: ' %' }, ...vis(b) }); } };
+  add('radFelder', { type: 'textarea', rows: 13, label: 'Felder, je Zeile: Text | Gewicht | Aktion (Gewicht 2 = doppelt so oft). Bequemer: Studio → „Glücksrad & Mitmachen“', value:
+    ['Trinken! | 2', '10 Liegestütze | 2', '10 Kniebeugen', '5 Minuten länger live', 'Erzähl einen Witz', 'Sing den Refrain', 'Rotes Licht | 1 | licht:rot', 'Grünes Licht | 1 | licht:grün', 'Schneesturm | 1 | effekt:schnee', 'Disco! | 1 | effekt:disco', 'Zuschauer stellt eine Frage', 'Nochmal Glück gehabt'].join('\n'), ...vis('rad') });
+  add('radSekunden', { type: 'number', label: 'So viele Sekunden dreht das Rad', value: 7, ...vis('rad') });
+  add('radTon', { type: 'checkbox', label: 'Rad klackert beim Drehen', value: true, ...vis('rad') });
+  add('ttsRad', { type: 'textarea', rows: 3, label: 'Sprachausgabe zum Ergebnis ({NAME}, {FELD}; je Zeile eine Variante, leer = nichts sagen)', value: '{NAME} hat gedreht: {FELD}\nDas Rad hat gesprochen! {FELD}\nUnd es wird … {FELD}', ...vis('rad') });
+  add('radChatAn', { type: 'checkbox', label: 'Zuschauer dürfen das Rad auch kostenlos per Chat drehen', value: false, ...vis('rad') });
+  add('radBefehl', { type: 'input', label: 'Chat-Befehl', value: '!rad', ...vis('rad') });
+  add('radSperreMin', { type: 'number', label: 'Per Chat höchstens alle … Minuten', value: 15, ...vis('rad') });
+  pos('rad', 'rad', 'Rad', 50, 48, 50, 52, 100, 100);
+  add('mitAn', { type: 'checkbox', label: 'Geschenke, Bits & Co. lösen Aktionen aus', value: true, ...vis('mitmachen') });
+  add('mitTiktok', { type: 'textarea', rows: 5, label: 'TikTok, je Zeile: Auslöser = Aktion (Rose, 500 Likes, Community)', value: 'Rose = licht:rot\nFinger Heart = effekt:schnee\n500 Likes = rad\nCommunity = effekt:disco', ...vis('mitmachen') });
+  add('mitTwitch', { type: 'textarea', rows: 5, label: 'Twitch, je Zeile: Auslöser = Aktion (10 Bits = genau 10, „ab 100 Bits“, Punkte: Name der Belohnung)', value: '10 Bits = licht:grün\n50 Bits = effekt:schnee\n100 Bits = rad\nPunkte: Glücksrad = rad', ...vis('mitmachen') });
+  add('mitYoutube', { type: 'textarea', rows: 3, label: 'YouTube, je Zeile: Auslöser = Aktion (Super Chat ab 2)', value: 'Super Chat ab 2 = rad', ...vis('mitmachen') });
+  add('lichtSekunden', { type: 'number', label: 'So viele Sekunden bleibt das Licht in der Farbe', value: 30, ...vis('mitmachen') });
+  add('lichtChatAn', { type: 'checkbox', label: 'Lichtfarbe per Chat wünschen (kostenlos, alle Kanäle)', value: true, ...vis('mitmachen') });
+  add('lichtBefehl', { type: 'input', label: 'Chat-Befehl (z. B. „!licht blau“: rot, grün, blau, gelb, orange, lila, pink, türkis, weiß)', value: '!licht', ...vis('mitmachen') });
+  add('lichtSperreSek', { type: 'number', label: 'Per Chat höchstens alle … Sekunden', value: 20, ...vis('mitmachen') });
+  add('tafelAn', { type: 'checkbox', label: 'Infotafel von selbst regelmäßig einblenden', value: true, ...vis('tafel') });
+  add('tafelAlleMin', { type: 'number', label: 'Alle … Minuten', value: 10, ...vis('tafel') });
+  add('tafelSek', { type: 'number', label: 'So viele Sekunden stehen lassen', value: 15, ...vis('tafel') });
+  add('tafelTitel', { type: 'input', label: 'Überschrift ({PLATTFORM})', value: 'Mach mit auf {PLATTFORM}!', ...vis('tafel') });
+  const tpf = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', auto: 'automatisch (wo gerade etwas los ist, abwechselnd)' };
+  add('tafelHoch', { type: 'dropdown', label: 'Hochkant-Bild zeigt', value: 'tiktok', options: tpf, ...vis('tafel') });
+  add('tafelQuer', { type: 'dropdown', label: 'Quer-Bild zeigt', value: 'auto', options: tpf, ...vis('tafel') });
+  add('tafelTiktok', { type: 'textarea', rows: 5, label: 'Weitere Zeilen TikTok (Auslöser | was passiert) – die Auslöser aus „Mitmachen“ stehen automatisch drauf', value: 'Doughnut | Donut-Animation\nCap | Kappen-Animation\nHand Hearts | Herzhände\nCorgi | Der Corgi kommt\nMoney Gun | Kanone', ...vis('tafel') });
+  add('tafelTwitch', { type: 'textarea', rows: 5, label: 'Weitere Zeilen Twitch', value: '1 Bit | kleine Animation\n1.000 Bits | große Animation + Konfetti\n10.000 Bits | Doppel-Animation + Disco\n15.000 Bits | das volle Programm', ...vis('tafel') });
+  add('tafelYoutube', { type: 'textarea', rows: 4, label: 'Weitere Zeilen YouTube', value: 'Abo | Glocken-Animation\nMitglied werden | Kronen-Animation\nSuper Chat | Animation je nach Betrag', ...vis('tafel') });
+  pos('tafel', 'tafel', 'Tafel', 50, 45, 81, 48, 100, 100);
   add('erstAnim', { type: 'dropdown', label: 'Animation', value: items.some(a => a.id === 'konfetti') ? 'konfetti' : items[0].id, options: zAnim, ...vis('erster') });
   add('erstText', { type: 'input', label: 'Text unter dem Namen', value: 'ist heute als Erstes im Chat! 🥇', ...vis('erster') });
   add('ttsErster', { type: 'input', label: 'Sprachausgabe ({NAME}; leer = nichts sagen; braucht „Danke per Sprachausgabe“)', value: 'Willkommen {NAME}, du bist heute als Erstes im Chat!', ...vis('erster') });
@@ -320,6 +352,7 @@ aadd('knoepfe', { type: 'textarea', rows: 14, label: 'Knöpfe (je Zeile: Animati
 aadd('effekteAn', { type: 'checkbox', label: 'Bereich „Effekte“ (Schnee, Konfetti, Herzen, Sterne, Disco) zeigen', value: true });
 aadd('weihnachtAn', { type: 'checkbox', label: 'Bereich „Weihnachten“ (Animationen + Sounds) zeigen', value: true });
 aadd('youtubeAn', { type: 'checkbox', label: 'Bereich „YouTube-Sounds“ zeigen', value: true });
+aadd('mitmachenAn', { type: 'checkbox', label: 'Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen', value: true });
 aadd('spieleAn', { type: 'checkbox', label: 'Spiele-Leiste „Was läuft gerade?“ zeigen', value: true });
 aadd('testKnoepfe', { type: 'checkbox', label: 'Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)', value: false });
 aadd('nameFeld', { type: 'checkbox', label: 'Feld für Namen (z. B. Gewinner) zeigen', value: true });

@@ -18,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -212,7 +212,7 @@ const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Sc
   const b = document.createElement('button'); b.className = 'btn';
   b.innerHTML = '<span class="ico"></span><span></span><span class="zu"></span>'; b.children[0].textContent = ico; b.children[1].textContent = label;
   b.onclick = () => send({ id: typeof nr === 'string' ? nr : nr === 1 ? 'fenster' : 'fenster' + nr, label: label + ' ein/aus' }, b);
-  (['licht', 'ruhe', 'dienste', 'ziel', 'logo', 'streamprint'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
+  (['licht', 'ruhe', 'dienste', 'ziel', 'logo'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
 });
 function fensterZeigen(sicht) {
   for (const f of FENSTER) {
@@ -279,5 +279,21 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }
+  // Mitmachen: Glücksrad, Infotafel, Lichtfarbe von Hand (mit dem Namen aus „Ansagen“, falls eingetragen)
+  if (D.mitmachenAn === false) document.getElementById('mitBox').style.display = 'none';
+  else {
+    const g = document.getElementById('mitGross'); button(g, { id: 'rad', label: 'Glücksrad drehen', ico: '🎡' }); button(g, { id: 'tafel', label: 'Infotafel zeigen', ico: '📋' });
+    button(g, { id: 'mitmachen', label: 'Schneefall', ico: '❄️' }, { tun: 'effekt:schnee' });
+    const F = { rot: '#ff2b2b', 'grün': '#20d860', blau: '#2f6bff', gelb: '#ffcf1a', orange: '#ff8126', lila: '#a14bff', pink: '#ff4fa3', 'türkis': '#19d6c8', 'weiß': '#ffffff' };
+    for (const [n, c] of Object.entries(F)) { const b = el('button', 'farbe', n); b.style.setProperty('--f', c); b.onclick = () => send({ id: 'mitmachen', tun: 'licht:' + n, label: 'Licht ' + n }, b); document.getElementById('mitFarben').append(b); }
+  }
+  // Aufgaben aus dem Glücksrad: bleiben stehen, bis sie abgehakt sind
+  const aufg = document.getElementById('aufgaben');
+  function radZeigen(r) {
+    r = r || {}; aufg.replaceChildren(); if (r.laeuft) aufg.append(el('p', 'dreht', '🎡 Dreht' + (r.laeuft.name ? ' für ' + r.laeuft.name : '') + (r.warten ? ' · ' + r.warten + ' warten' : '')));
+    for (const e of (r.liste || []).slice(0, 12)) { const z = el('div', 'aufgabe'), b = el('button', '', '✓'); b.setAttribute('aria-label', 'Erledigt'); b.onclick = () => send({ id: 'rad:erledigt', nr: e.id, label: 'Erledigt' }, b); z.append(el('span', 'ico', '🎡'), el('b', '', e.feld), el('span', 'txt', [e.name, e.grund].filter(Boolean).join(' · ') + (e.test ? ' (Test)' : '')), b); aufg.append(z); }
+  }
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => radZeigen(d.rad)).catch(() => {});
+  if (window.Overlay && Overlay.on) Overlay.on('rad', radZeigen);
   zeige(start);
 }

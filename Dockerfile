@@ -13,6 +13,7 @@ WORKDIR /app
 COPY app/server.mjs ./server.mjs
 COPY app/streamlabs.mjs ./streamlabs.mjs
 COPY app/alarme.mjs ./alarme.mjs
+COPY app/rad.mjs ./rad.mjs
 COPY app/stimme.mjs ./stimme.mjs
 COPY --from=stimme /stimme ./stimme
 COPY app/public ./public

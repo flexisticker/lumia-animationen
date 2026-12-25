@@ -464,7 +464,7 @@ function twitchAlert(data, s) {
     case 'twitch-giftSubscription': return { ...base, anim: entryById('tw-giftsub'), amount: Number(s.giftAmount || amount) || 1, key: user + '|giftsub', text: D.twTextGift || 'verschenkt Subs' };
     case 'twitch-bits': {
       const t = amount >= num(D.twBitsEpisch, 5000) ? 'tw-bits-episch' : amount >= num(D.twBitsGross, 1000) ? 'tw-bits-gross' : amount >= num(D.twBitsMittel, 100) ? 'tw-bits-mittel' : 'tw-bits-klein';
-      return { ...base, anim: entryById(t), text: 'schickt ' + zahlDe(amount) + ' Bits', ...wucht(amount, [num(D.twBitsMittel, 100), num(D.twBitsGross, 1000), num(D.twBitsEpisch, 5000)]), ...(amount >= 10000 ? { folge: entryById('galaxie'), prio: 6 } : {}) };
+      return { ...base, anim: entryById(t), text: 'schickt ' + zahlDe(amount) + ' Bits', ...wucht(amount, [num(D.twBitsMittel, 100), num(D.twBitsGross, 1000), num(D.twBitsEpisch, 5000)]), ...(amount >= 15000 ? { folge: entryById('interstellar') || entryById('galaxie'), prio: 6, effekt: ['disco', 45000] } : amount >= 10000 ? { folge: entryById('galaxie'), prio: 6 } : {}) };
     }
     case 'twitch-hypetrainStarted': return { ...base, user: 'HYPE TRAIN', anim: entryById('tw-hypetrain-start'), text: 'ist gestartet! 🚂' };
     case 'twitch-hypetrainProgressed':
@@ -782,6 +782,7 @@ function zielZeigen(z) {
   const st = document.body.style, q = FORMAT === 'quer';
   document.body.classList.toggle('quer', q);
   st.setProperty('--wuX', num(q ? D.wunschQX : D.wunschX, q ? 82 : 50) + '%'); st.setProperty('--wuY', num(q ? D.wunschQY : D.wunschY, 30) + '%');
+  for (const [k, c] of [['rad', 'ra'], ['tafel', 'ta']]) { const w = n => num(D[k + (q ? 'Q' : '') + n], n === 'Groesse' ? 100 : 50); st.setProperty(`--${c}X`, w('X') + '%'); st.setProperty(`--${c}Y`, w('Y') + '%'); st.setProperty(`--${c}S`, w('Groesse') / 100); }
   st.setProperty('--abY', num(q ? D.abspannQY : D.abspannY, q ? 74 : 72) + '%');
 }
 const wunschBox = document.getElementById('wunsch');
@@ -789,6 +790,37 @@ let wunschUhr = null, wunschWeg = null;
 function wunschZeigen(html, ms) {
   clearTimeout(wunschWeg); wunschBox.replaceChildren(...html); wunschBox.classList.add('show');
   if (ms) wunschWeg = setTimeout(() => { wunschBox.classList.remove('show'); clearInterval(wunschUhr); }, ms);
+}
+// ---------- Glücksrad: der Server zieht, hier wird nur zum gezogenen Feld gedreht (hoch = quer) ----------
+const radBox = document.getElementById('rad'), radC = radBox.querySelector('canvas'), RAD_FARBEN = ['#e6244f', '#5b2be0', '#ff8a00', '#0a8f7a', '#c01fb0', '#1769e0']; let radT = [], radAnim = null, radTon = null;
+function radWeg() { radT.forEach(clearTimeout); radT = []; if (radAnim) radAnim.cancel(); radAnim = null; radBox.classList.remove('show'); }
+function radMalen(felder) {
+  const c = radC.getContext('2d'), R = 450, w = 2 * Math.PI / felder.length; c.clearRect(0, 0, 900, 900); c.save(); c.translate(R, R);
+  felder.forEach((t, i) => { const a = -Math.PI / 2 + i * w - w / 2;
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R - 14, a, a + w); c.closePath(); c.fillStyle = RAD_FARBEN[(i === felder.length - 1 && i % RAD_FARBEN.length === 0 ? 3 : i) % RAD_FARBEN.length]; c.fill(); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.55)'; c.stroke();
+    c.save(); c.rotate(a + w / 2); c.fillStyle = '#fff'; c.textAlign = 'right'; c.textBaseline = 'middle';   // Text läuft von außen nach innen, bei Bedarf zweizeilig
+    const breit = R - 14 - 28 - 125, hoch = Math.min(92, 2 * 250 * Math.tan(Math.min(w, 1.2) / 2) * .8), wo = t.split(' '); let best = null;
+    for (let n = 0; n < Math.max(1, wo.length); n++) { const z = n ? [wo.slice(0, n).join(' '), wo.slice(n).join(' ')] : [t]; c.font = '800 40px "Baloo 2", system-ui, sans-serif'; const b = Math.max(...z.map(y => c.measureText(y).width)), g = Math.min(54, 40 * breit / b, hoch / (z.length * 1.02)); if (!best || g > best.g + 1) best = { z, g }; }
+    c.font = `800 ${best.g}px "Baloo 2", system-ui, sans-serif`; best.z.forEach((y, k) => c.fillText(y, R - 14 - 28, (k - (best.z.length - 1) / 2) * best.g * 1.02)); c.restore(); });
+  c.beginPath(); c.arc(0, 0, R - 9, 0, 7); c.lineWidth = 16; c.strokeStyle = '#ffd54f'; c.stroke(); c.restore();
+}
+function radKlack() { if (D.radTon === false) return; try { radTon ||= new AudioContext(); const o = radTon.createOscillator(), g = radTon.createGain(), t = radTon.currentTime; o.type = 'triangle'; o.frequency.value = 1500; g.gain.setValueAtTime(num(D.lautstaerke, 80) / 100 * .22, t); g.gain.exponentialRampToValueAtTime(.001, t + .035); o.connect(g).connect(radTon.destination); o.start(t); o.stop(t + .04); } catch (e) {} }
+function radZeigen(x) {
+  const n = (x.felder || []).length; if (!n) return; radWeg(); tafelBox.classList.remove('show'); radMalen(x.felder);
+  const kopf = radBox.querySelector('.rad-kopf'), erg = radBox.querySelector('.rad-erg'), w = 360 / n; kopf.replaceChildren(el('span', '', x.name ? x.name + ' dreht am Rad!' : 'Das Glücksrad dreht sich!')); erg.replaceChildren(); radBox.classList.add('show');
+  const ziel = 360 * Math.max(4, Math.round(x.dreh / 1000)) - x.i * w + ((x.versatz ?? .5) - .5) * w * .7;   // nie genau auf der Linie
+  radAnim = radC.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${ziel}deg)` }], { duration: x.dreh, delay: 500, easing: 'cubic-bezier(.12,.62,.08,1)', fill: 'both' });
+  let feld = 0; const meine = radAnim, klick = () => { if (radAnim !== meine || meine.playState === 'finished') return; const m = new DOMMatrix(getComputedStyle(radC).transform), f = Math.floor(((Math.atan2(m.b, m.a) * 180 / Math.PI + 360 + w / 2) % 360) / w); if (f !== feld) { feld = f; radKlack(); } requestAnimationFrame(klick); }; klick();
+  radT.push(setTimeout(() => { erg.replaceChildren(el('b', '', x.felder[x.i])); if (D.radTon !== false) sfx('/sounds/yt-fanfare.mp3', 80);
+    if (String(D.ttsRad ?? '').trim()) sayThanks({ user: x.name || 'Das Glücksrad', nr: x.i + n, ttsEigen: variante(D.ttsRad, Math.floor((x.versatz || 0) * 97)).replace(/\{FELD\}/g, x.felder[x.i]) }); }, x.dreh + 600), setTimeout(radWeg, x.dreh + 7000));
+}
+// ---------- Infotafel ----------
+const tafelBox = document.getElementById('tafel'); let tafelT = null;
+function tafelZeigen(x) {
+  const t = x[FORMAT === 'quer' ? 'quer' : 'hoch']; if (!t || radBox.classList.contains('show')) return; clearTimeout(tafelT);
+  const h3 = el('h3'); const ico = pfIcon(t.pf, 'i'); if (ico) h3.append(ico); h3.append(el('span', '', String(D.tafelTitel || 'Mach mit auf {PLATTFORM}!').replace('{PLATTFORM}', PF_NAME[t.pf] || t.pf)));
+  tafelBox.replaceChildren(h3, ...t.zeilen.map(z => { const d = el('div', z.neu ? '' : 'eigen'); d.append(el('b', '', z.was), el('span', '', z.text)); return d; }));
+  tafelBox.classList.add('show'); tafelT = setTimeout(() => tafelBox.classList.remove('show'), x.sek * 1000);
 }
 function extraZeigen(x) {
   if (!x || typeof x !== 'object') return;
@@ -821,7 +853,9 @@ function extraZeigen(x) {
     return;
   }
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
-  if (x.typ === 'stopp') { queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'rad') return radZeigen(x);
+  if (x.typ === 'tafel') return tafelZeigen(x);
+  if (x.typ === 'stopp') { radWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 

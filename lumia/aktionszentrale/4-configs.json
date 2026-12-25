@@ -54,20 +54,26 @@
     "label": "Bereich „YouTube-Sounds“ zeigen",
     "value": true
   },
-  "spieleAn": {
+  "mitmachenAn": {
     "order": 10,
+    "type": "checkbox",
+    "label": "Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen",
+    "value": true
+  },
+  "spieleAn": {
+    "order": 11,
     "type": "checkbox",
     "label": "Spiele-Leiste „Was läuft gerade?“ zeigen",
     "value": true
   },
   "testKnoepfe": {
-    "order": 11,
+    "order": 12,
     "type": "checkbox",
     "label": "Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)",
     "value": false
   },
   "nameFeld": {
-    "order": 12,
+    "order": 13,
     "type": "checkbox",
     "label": "Feld für Namen (z. B. Gewinner) zeigen",
     "value": true
