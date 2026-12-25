@@ -157,6 +157,10 @@ add('szeneSoundLaut', { type: 'slider', label: 'Lautstärke Ansage-Sounds', valu
 for (const [k, l] of [['start', 'Startet gleich'], ['pause', 'Pause'], ['gleich', "Gleich geht's weiter"], ['weiter', "Weiter geht's"], ['ende', 'Ende'], ['brb', 'BRB'], ['technik', 'Technische Störung']])
   add('sound_' + k, { type: 'soundupload', label: 'Sound: ' + l, value: '', accept: 'audio/mpeg,audio/ogg,audio/wav', ...vis('szenen') });
 add('szeneAbdunkeln', { type: 'checkbox', label: 'Bei Pause/Startet gleich/Ende abdunkeln', value: true, ...vis('szenen') });
+for (const [k, tk, l, tts] of [['schatzText', 'ttsSchatz', 'Schatzkiste', 'Achtung, die Schatzkiste ist da! Teilt den Stream und macht mit!'], ['tueteText', 'ttsTuete', 'Geschenketüte', 'Achtung, die Geschenketüte ist da! Teilt den Stream und macht mit!']]) {
+  add(k, { type: 'input', label: `Knopf „${l}: jetzt teilen“ (Titel | Unterzeile)`, value: l + '! | Jetzt Stream teilen & mitmachen', ...vis('szenen') });
+  add(tk, { type: 'input', label: `Knopf „${l}“: Sprachausgabe (leer = nichts sagen; braucht „Danke per Sprachausgabe“)`, value: tts, ...vis('szenen') });
+}
 add('szeneBrbMinuten', { type: 'number', label: 'BRB: Countdown in Minuten (0 = ohne)', value: 5, ...vis('szenen') });
 add('brbVideo', { type: 'videoupload', label: 'BRB: eigenes Video hochkant (leer = Spiel-Hintergrund)', value: '', accept: 'video/mp4,video/webm', ...vis('szenen') });
 add('brbVideoQuer', { type: 'videoupload', label: 'BRB: eigenes Video quer', value: '', accept: 'video/mp4,video/webm', ...vis('szenen') });

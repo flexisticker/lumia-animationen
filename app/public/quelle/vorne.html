@@ -693,6 +693,8 @@ function showCard(item) {
   let size = 7.2;
   const breite = () => (name.parentElement.classList.contains('namezeile') ? name.parentElement.scrollWidth : name.scrollWidth);
   while (breite() > innerWidth * 0.86 && size > 3) { size -= 0.3; name.style.fontSize = size + 'vh'; const ic = card.querySelector('.namezeile .pf-icon'); if (ic) ic.style.fontSize = size + 'vh'; }
+  const unter = card.querySelector('.sub'); let us = 3.6;   // lange Unterzeile kleiner statt über den Rand (hochkant)
+  while (unter && unter.offsetWidth > innerWidth * 0.92 && us > 1.8) { us -= 0.2; unter.style.fontSize = us + 'vh'; }
   item.card = card;
 }
 // Plattform-Schild (TikTok / Twitch) – nur Schriftzug und Farben, keine Logos
@@ -899,6 +901,12 @@ function handleContent(raw) {
   if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
   if (c.id === 'abspann') { abspannZeigen(true); return; }
+  // Ankündigung fürs Teilen – Schatzkiste und Geschenketüte selbst startet Michael in TikTok, dafür gibt es keine Schnittstelle
+  const VERLOSUNG = { schatz: ['schatzkiste', D.schatzText, 'Schatzkiste! | Jetzt Stream teilen & mitmachen', D.ttsSchatz], tuete: ['yt-geschenk', D.tueteText, 'Geschenketüte! | Jetzt Stream teilen & mitmachen', D.ttsTuete] };
+  if (Object.hasOwn(VERLOSUNG, c.id)) {
+    const [bild, text, vorgabe, tts] = VERLOSUNG[c.id], anim = entryById(bild), [titel, unter] = String(text || vorgabe).split('|').map(x => x.trim());
+    if (anim) enqueue({ anim, user: titel, text: unter || '', amount: 1, knopf: true, plattform: 'tiktok', ttsEigen: tts ?? '' }); return;
+  }
   const anim = entryById(c.id);
   if (anim) enqueue({ anim, user: c.name || '', text: c.text || '', amount: 1, knopf: true });
 }

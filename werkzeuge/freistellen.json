@@ -1,0 +1,56 @@
+{
+"eisdrache": {
+"saum": 0.24
+},
+"lavatitan": {
+"saum": 0.09
+},
+"golddrache": {
+"saum": 0.1
+},
+"roboterherz": {
+"saum": 0.14
+},
+"kroenung": {
+"saum": 0.17
+},
+"goldregen": {
+"saum": 0.15
+},
+"gluehherz": {
+"netz": [
+1.9,
+4.1
+]
+},
+"neonherz": {
+"netz": [
+0,
+0
+]
+},
+"herzfeuerwerk": {
+"netz": [
+0,
+0
+]
+},
+"supernova": {
+"netz": [
+0,
+0
+]
+},
+"meteore": {
+"netz": [
+0,
+0
+]
+},
+"drachephoenix": {
+"netz": [
+0,
+3.2
+]
+}
+}

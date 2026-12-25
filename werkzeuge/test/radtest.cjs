@@ -41,6 +41,10 @@ let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') 
     await h.goto(U + '/quelle/vorne-hoch'); await q.goto(U + '/quelle/vorne-quer'); await warte(900); for (const p of [h, q]) await p.addStyleTag({ content: 'html{background:#345}' }); await post('/api/aktion', { id: 'tafel' }); await warte(800);
     const ta = await h.textContent('#tafel'), tb = await q.textContent('#tafel'); ok('Tafel hoch = TikTok, quer = Twitch, mit echten Auslösern', /TikTok/.test(ta) && /Rose.*rot/.test(ta) && /Twitch/.test(tb) && /100 Bits.*Glücksrad/.test(tb) && /!licht/.test(tb)); await bild(h, 'tafel-hoch'); await bild(q, 'tafel-quer');
     ok('Symbole vor jeder Zeile', /🌹Rose/.test(ta) && /🫰Finger Heart/.test(ta) && /❤️500 Likes/.test(ta) && /💎10 Bits/.test(tb));
+    // Verlosung ankündigen: Schatzkiste / Geschenketüte
+    for (const [id, titel] of [['schatz', 'Schatzkiste!'], ['tuete', 'Geschenketüte!']]) { await post('/api/aktion', { id: 'stopp' }); await warte(400); await post('/api/aktion', { id }); await warte(1500);
+      const k = p => p.evaluate(() => { const c = [...document.querySelectorAll('.card:not(.out)')].pop(), r = c && c.querySelector('.sub').getBoundingClientRect(); return c ? c.querySelector('.name').textContent.replace(/\u00a0/g, ' ') + '|' + (r.left >= 0 && r.right <= innerWidth) : ''; });
+      const kh = await k(h), kq = await k(q); ok('Knopf ' + titel + ' in hoch + quer, Text im Bild', kh === titel + '|true' && kq === kh, kh + ' / ' + kq); }
     // Eingebauter Bondrucker
     await post('/api/aktion', { id: 'stopp' }); await warte(600);
     const kachel = t.locator('#fenster .btn', { hasText: 'Bondrucker' }); await t.click('#tabs button[data-t=looks]'); await kachel.click(); await warte(700); ok('Kachel „Bondrucker“ schaltet ihn ein, ohne StreamPrint', await h.isVisible('#sp.show #bon') && await q.isVisible('#sp.show #bon') && /zu sehen/.test(await kachel.textContent()));

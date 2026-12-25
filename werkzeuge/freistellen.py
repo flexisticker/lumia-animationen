@@ -30,7 +30,31 @@ def masken(netz, bilder):
     q.wait_all()
     return np.stack(aus)
 
-def freistellen(netz, quelle, ziel):
+def scheibe(r): y,x=np.ogrid[-r:r+1,-r:r+1]; return x*x+y*y<=r*r+r*.5
+def struktur(bild, saum):
+    """Feste, gezeichnete Flächen (Fels, Schuppen, Polster) an ihrer Oberflächenstruktur erkennen – glattes Leuchten und Schwarz bleiben draußen. 1/4-Auflösung, 0…1"""
+    hv=bild.max(2).astype(np.float32)/255; h,w=(hv.shape[0]//4)*4,(hv.shape[1]//4)*4
+    v=hv[:h,:w].reshape(h//4,4,w//4,4).mean((1,3)); l=np.log(v+.03)
+    e=nd.gaussian_filter(np.hypot(nd.sobel(l,0),nd.sobel(l,1))/8,1.0)
+    voll=nd.uniform_filter((v>.035).astype(np.float32),13)           # rundum nicht schwarz (Funken vor Schwarz zählen nicht)
+    k=(e>.045)&(v>.02)&(voll>.6)
+    P=12; k=np.pad(k,P,mode='edge'); k=nd.binary_erosion(nd.binary_dilation(k,scheibe(6)),scheibe(6)); k=nd.binary_dilation(nd.binary_erosion(k,scheibe(5)),scheibe(5))[P:-P,P:-P]
+    n,c=nd.label(~k)
+    if c: # kleine Löcher füllen, große (schwarze Schlaufen) offen lassen
+        a=np.bincount(n.ravel()); a[0]=0; rand=np.unique(np.r_[n[0],n[-1],n[:,0],n[:,-1]]); f=a<.03*k.size; f[rand]=False; f[0]=False; k=k|f[n]
+    n,c=nd.label(k)
+    if c: a=np.bincount(n.ravel()); a[0]=0; k=(a>.012*k.size)[n]
+    # Dunkler Saum: von außen durch das Schwarz hineinlaufen, bis das Motiv anfängt (dunkle Stellen mitten im Motiv bleiben)
+    d=nd.gaussian_filter(v,.7)<saum; d=nd.binary_dilation(nd.binary_erosion(d,scheibe(1)),scheibe(1))&d
+    n,c=nd.label(d|~k); aus=np.unique(n[~k&(n>0)]); weg=np.zeros(c+1,bool); weg[aus]=True; weg[0]=False
+    k=k&~weg[n]; k=nd.binary_opening(np.pad(k,8,mode='edge'),scheibe(3))[8:-8,8:-8]
+    n,c=nd.label(k)                                                  # lose Saum-Fetzen weg, kleine Löcher zu
+    if c: a=np.bincount(n.ravel()); a[0]=0; k=(a>.012*k.size)[n]
+    n,c=nd.label(~k)
+    if c: a=np.bincount(n.ravel()); a[0]=0; k=k|(a<.008*k.size)[n]&~(n==0)
+    return k.astype(np.float32)
+
+def freistellen(netz, quelle, ziel, saum=0, zeit=None):
     w, h, fps = groesse(quelle)
     roh = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', quelle, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
     bilder = np.frombuffer(roh, np.uint8).reshape(-1, h, w, 3); n = len(bilder)
@@ -48,6 +72,9 @@ def freistellen(netz, quelle, ziel):
     glatt = nd.gaussian_filter1d(nd.median_filter(m, size=(3, 1, 1), mode='nearest'), .6, axis=0, mode='nearest')  # Aussetzer der Erkennung glätten → kein Flackern
     lang = nd.median_filter(m[:, ::2, ::2], size=(7, 1, 1), mode='nearest').repeat(2, 1).repeat(2, 2)[:, :m.shape[1], :m.shape[2]]   # kurz verlorene Teile aus den Nachbarbildern ergänzen
     m = np.maximum(glatt, lang) * ruhig + m * (1 - ruhig)
+    # Sonderfälle aus freistellen.json: saum = zusätzlich feste Flächen an der Struktur erkennen, netz = Erkennung nur von–bis Sekunde (reines Leuchten bleibt sonst schwarz gefüllt)
+    fest = nd.median_filter(np.stack([nd.gaussian_filter(struktur(b, saum), 1.2) for b in bilder]), size=(5, 1, 1), mode='nearest') if saum else None
+    fz = int(fps.split('/')[0]) / int(fps.split('/')[1])
     tmp = ziel + '.teil.webm'
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{w}x{h}', '-r', fps, '-i', '-', '-i', quelle,
         '-map', '0:v', '-map', '1:a?', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '1800k', '-maxrate', '2500k', '-bufsize', '5000k', '-crf', '34',
@@ -58,6 +85,8 @@ def freistellen(netz, quelle, ziel):
         mk = np.asarray(Image.fromarray(mk).resize((w, h), Image.BILINEAR), np.float32)
         c = bilder[i].astype(np.float32) / 255; hell = c.max(2)
         f = np.clip((mk - .28) / .35, 0, 1)
+        if zeit: f = f * np.clip((i / fz - zeit[0]) / .25, 0, 1) * np.clip((zeit[1] - i / fz) / .25, 0, 1)
+        if saum: f = np.maximum(f, np.clip((np.asarray(Image.fromarray(fest[i]).resize((w, h), Image.BILINEAR), np.float32) - .3) / .5, 0, 1))
         # Ein-/Ausblendung aus dem Schwarz: Motiv wird durchsichtig statt dunkel (sonst dunkles Geisterbild)
         innen = hell[::4, ::4][f[::4, ::4] > .5]; blende = np.clip((np.percentile(innen, 97) - .02) / .4, 0, 1) if len(innen) > 50 else 1
         f = f * blende; g = np.clip((hell - .03) / .5, 0, 1)
@@ -74,8 +103,10 @@ if __name__ == '__main__':
     import openvino as ov
     modell = ov.Core().read_model(o.modell); modell.reshape([1, 3, 1024, 1024])
     s = ov.Core().compile_model(modell, 'CPU', {'PERFORMANCE_HINT': 'THROUGHPUT', 'INFERENCE_PRECISION_HINT': 'bf16'})
+    sonder = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'freistellen.json')))
     for q in o.dateien:
+        x = sonder.get(os.path.splitext(os.path.basename(q))[0], {})
         z = os.path.join(o.ziel or os.path.dirname(q), os.path.splitext(os.path.basename(q))[0] + '.webm')
         if o.neu and os.path.exists(z): continue
-        try: freistellen(s, q, z); print('ok', z, os.path.getsize(z) // 1024, 'KB', flush=True)
+        try: freistellen(s, q, z, x.get('saum', 0), x.get('netz')); print('ok', z, os.path.getsize(z) // 1024, 'KB', flush=True)
         except Exception as e: print('FEHLER', q, e, flush=True)
