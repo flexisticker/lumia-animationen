@@ -232,11 +232,18 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   const az = document.getElementById('az'), nav = document.getElementById('tabs');
   const TABS = [['live', '💬', 'Live'], ['looks', '🎬', 'Looks'], ['ansagen', '📣', 'Ansagen'], ['musik', '🎵', 'Musik'], ['effekte', '✨', 'Effekte'], ['mehr', '⋯', 'Mehr']];
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  // Zwei Bildschirme: ?ansicht=mod = nur Chat + Ereignisse, ?ansicht=steuerung = alles außer Live, ohne Angabe = beides
+  const ansicht = (/[?&]ansicht=(mod|steuerung)\b/.exec(location.search) || [])[1] || ''; if (ansicht) az.dataset.ansicht = ansicht;
+  if (ansicht === 'mod') document.title = 'Mod-Ansicht · Live-Studio';
   let ungelesen = 0; const zahl = el('i', 'zahl');
   const zeige = t => { az.dataset.tab = t; nav.querySelectorAll('button').forEach(b => { b.classList.toggle('active', b.dataset.t === t); b.setAttribute('aria-current', b.dataset.t === t); });
-    document.querySelector('.inhalt').scrollTop = 0; try { sessionStorage.setItem('azTab', t); } catch (e) {} if (t === 'live') { ungelesen = 0; zahl.textContent = ''; document.querySelectorAll('.liste').forEach(l => (l.scrollTop = l.dataset.unten ? l.scrollHeight : 0)); } };
+    document.querySelector('.inhalt').scrollTop = 0; if (ansicht !== 'mod') try { sessionStorage.setItem('azTab', t); } catch (e) {} if (t === 'live') { ungelesen = 0; zahl.textContent = ''; document.querySelectorAll('.liste').forEach(l => (l.scrollTop = l.dataset.unten ? l.scrollHeight : 0)); } };
   for (const [t, ico, name] of TABS) { const b = el('button'); b.dataset.t = t; b.append(el('span', 'ico', ico), el('span', '', name)); if (t === 'live') b.append(zahl); b.onclick = () => zeige(t); nav.append(b); }
   let start = 'looks'; try { start = sessionStorage.getItem('azTab') || start; } catch (e) {} if (!TABS.some(t => t[0] === start)) start = 'looks';
+
+  if (ansicht === 'mod') start = 'live'; else if (ansicht === 'steuerung' && start === 'live') start = 'looks';
+  if (!ansicht && window.MM_START) { const mf = document.getElementById('modFenster'); mf.style.display = '';
+    mf.onclick = () => { const w = window.open('/aktion?ansicht=mod', 'mm-mod', 'popup,width=1200,height=800'); if (w) { zeige('looks'); setStatus('Mod-Ansicht geöffnet – auf den zweiten Bildschirm ziehen', 'ok'); } else setStatus('Browser blockt das Fenster – Adresse /aktion?ansicht=mod selbst öffnen', 'err'); }; }
 
   // Notfall-Leiste: auf jedem Reiter an derselben Stelle
   const n = document.getElementById('notfall');

@@ -87,3 +87,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .btn.bild .ico { display: none; } .btn.bild > span:last-child { position: relative; z-index: 1; } .btn.bild.active > span:last-child::before { content: '● läuft'; display: block; font-size: 13px; color: #7dffb0; }
 .btn.bild.active { box-shadow: 0 0 0 4px var(--c3) inset; }
 @media (max-width: 640px) { .vol-row { flex-wrap: wrap; gap: 10px; padding: 12px; } .vol-row input { min-width: 0; } .quick { font-size: 15px; padding: 8px 14px; } }
+/* Zwei Bildschirme */
+[data-ansicht=mod] .tabs, [data-ansicht=mod] .notfall, [data-ansicht=steuerung] .tabs button[data-t=live] { display: none; } [data-ansicht=steuerung] .tabs { grid-template-columns: repeat(5, 1fr); }
+[data-ansicht=mod] .zeile { font-size: 20px; }

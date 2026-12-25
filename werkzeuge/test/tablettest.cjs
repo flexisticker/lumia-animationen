@@ -29,6 +29,13 @@ let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') 
     await warte(500); const er = await t.$$eval('#ereignisse .zeile', z => z.map(x => x.textContent)); ok('Ereignisse mit Name und Plattform', er.length === 4 && /GamerJoe/.test(er.join()) && /Twitch/.test(er.join()), er.length); await bild('live');
     await t.click('#chatFilter button:nth-child(3)'); ok('Filter Twitch', await t.$$eval('.zeile:not([hidden])', z => z.length && z.every(x => x.dataset.pf === 'twitch'))); await t.click('#chatFilter button:nth-child(1)');
     ok('Fremdtext nie als HTML', !(await t.$('#chatListe .txt b')) && /<b>/.test(await t.textContent('#chatListe')));
+    // Zwei Bildschirme
+    const [mod] = await Promise.all([t.waitForEvent('popup'), t.click('#modFenster')]); mod.on('pageerror', e => f.push('mod: ' + e.message)); await mod.setViewportSize({ width: 1280, height: 720 }); await warte(900);
+    ok('Mod-Fenster: nur Chat + Ereignisse, Verlauf schon da', !(await mod.isVisible('#tabs')) && !(await mod.isVisible('#notfall')) && await mod.isVisible('#chatListe') && await mod.$$eval('.zeile', z => z.length) >= 7);
+    ok('Steuerung springt auf „Looks“', await t.getAttribute('#az', 'data-tab') === 'looks');
+    await post('/api/test-chat', { plattform: 'tiktok', name: 'Neu', text: 'kommt live an' }); await warte(300); ok('neue Nachricht läuft im Mod-Fenster ein', /kommt live an/.test(await mod.textContent('#chatListe')));
+    if (process.env.BILDER) await mod.screenshot({ path: process.env.BILDER + '/mod.png' }); await mod.close();
+    const st = await seite('/aktion?ansicht=steuerung', 1180, 820); ok('Steuerung allein: ohne Live-Reiter, mit STOPP', !(await st.isVisible('#tabs button[data-t=live]')) && await st.isVisible('.nf.stopp')); await st.close();
     // STOPP
     await post('/api/aktion', { id: 'effekt:schnee' }); await warte(400); await tab('musik'); await t.click('.nf.stopp'); await warte(500);
     ok('STOPP beendet Animation, Warteschlange, Effekt', await vo.evaluate(() => MM_PROBE.warten().length === 0 && !(window.MM && MM.busy && MM.busy())));
