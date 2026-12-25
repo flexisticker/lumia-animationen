@@ -37,7 +37,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', zuschauer: 'Zuschauer-Marken (mehr als 10, 25, 50, 100)', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -231,22 +231,23 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
 // Tagesziel-Balken (Zähler im Server, zählt nur echte Ereignisse – Test-Knöpfe nicht)
 {
   const zAnim = Object.fromEntries(items.map(a => [a.id, a.label]));
-  add('zielAn', { type: 'checkbox', label: 'Tagesziel-Balken zeigen (auch per Tablet-Kachel „🎯 Tagesziel“)', value: true, ...vis('ziel') });
-  add('zielArt', { type: 'dropdown', label: 'Was wird gezählt?', value: 'likes', options: { likes: 'Likes (TikTok)', follower: 'Follower (TikTok + Twitch + YouTube-Abos)', muenzen: 'Münzen (TikTok-Geschenke)', geschenke: 'Anzahl Geschenke (TikTok)', teilen: 'Teilungen (TikTok)' }, ...vis('ziel') });
-  add('zielWert', { type: 'number', label: 'Ziel (Anzahl)', value: 10000, ...vis('ziel') });
-  add('zielWeiter', { type: 'dropdown', label: 'Nach dem Erreichen', value: 'weiter', options: { weiter: 'nächstes Ziel: noch einmal so viel (10.000 → 20.000 → 30.000 …)', aus: 'Balken bleibt voll („geschafft“)' }, ...vis('ziel') });
-  add('zielTitel', { type: 'input', label: 'Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Follower …, {STUFE} = Ziel-Nummer)', value: '🎯 Tagesziel: {ZIEL} {EINHEIT}', ...vis('ziel') });
-  add('zielAnim', { type: 'dropdown', label: 'Animation beim Erreichen', value: 'likeziel', options: zAnim, ...vis('ziel') });
-  add('zielText', { type: 'input', label: 'Text beim Erreichen ({ZIEL}, {EINHEIT})', value: '{ZIEL} {EINHEIT} – danke euch! 🎉', ...vis('ziel') });
-  add('zielFarbe1', { type: 'colorpicker', label: 'Farbe 1 (Füllung)', value: '#ff3d7f', ...vis('ziel') });
-  add('zielFarbe2', { type: 'colorpicker', label: 'Farbe 2 (Füllung)', value: '#ffd54f', ...vis('ziel') });
-  const P = (min, max) => ({ type: 'slider', options: { min, max, step: 0.5, suffix: ' %' }, ...vis('ziel') });
-  const G = { type: 'slider', options: { min: 40, max: 200, step: 5, suffix: ' %' }, ...vis('ziel') };
-  for (const [q, tx, x, y, b] of [['', 'Hochkant', 50, 14, 72], ['Q', 'Quer', 50, 16, 36]]) {
-    add('ziel' + q + 'X', { ...P(5, 95), label: `${tx} · Balken: Mitte von links`, value: x });
-    add('ziel' + q + 'Y', { ...P(2, 98), label: `${tx} · Balken: Mitte von oben`, value: y });
-    add('ziel' + q + 'Breite', { ...P(15, 100), label: `${tx} · Balken: Breite`, value: b });
-    add('ziel' + q + 'Groesse', { ...G, label: `${tx} · Balken: Größe (Schrift/Höhe)`, value: 100 });
+  add('zielAn', { type: 'checkbox', label: 'Tagesziel-Balken zeigen (gilt für hochkant und quer, auch per Tablet-Kachel „🎯 Tagesziel“)', value: true, ...vis('ziel') });
+  const arten = { likes: 'TikTok: Likes', 'tt-follower': 'TikTok: neue Follower', muenzen: 'TikTok: Münzen (Geschenke)', geschenke: 'TikTok: Anzahl Geschenke', teilen: 'TikTok: Teilungen', 'tw-abos': 'Twitch: Abos (neue, verlängerte, verschenkte)', 'tw-bits': 'Twitch: Bits', 'tw-follower': 'Twitch: neue Follower',
+    'yt-abos': 'YouTube: neue Abonnenten', 'yt-mitglieder': 'YouTube: Mitgliedschaften (auch verschenkte)', 'yt-superchat': 'YouTube: Super Chat + Sticker (Betrag)', follower: 'Alle zusammen: neue Follower + YouTube-Abos' };
+  for (const [q, be, art, wert, bsp, f1, f2, x, y, br] of [['', 'ziel', 'likes', 10000, '10.000 → 20.000 → 30.000 …', '#ff3d7f', '#ffd54f', 50, 14, 72], ['Q', 'zielq', 'tw-abos', 10, '10 → 20 → 30 …', '#9146ff', '#ff7ad9', 50, 16, 36]]) {
+    const z = (name, o) => add('ziel' + q + name, { ...o, ...vis(be) }), P = (min, max) => ({ type: 'slider', options: { min, max, step: 0.5, suffix: ' %' } });
+    z('Art', { type: 'dropdown', label: 'Was wird gezählt?', value: art, options: arten });
+    z('Wert', { type: 'number', label: 'Ziel (Anzahl)', value: wert });
+    z('Weiter', { type: 'dropdown', label: 'Nach dem Erreichen', value: 'weiter', options: { weiter: 'nächstes Ziel: noch einmal so viel (' + bsp + ')', aus: 'Balken bleibt voll („geschafft“)' } });
+    z('Titel', { type: 'input', label: 'Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Abos/Bits …, {STUFE} = Ziel-Nummer)', value: '🎯 Tagesziel: {ZIEL} {EINHEIT}' });
+    z('Anim', { type: 'dropdown', label: 'Animation beim Erreichen', value: 'likeziel', options: zAnim });
+    z('Text', { type: 'input', label: 'Text beim Erreichen ({ZIEL}, {EINHEIT})', value: '{ZIEL} {EINHEIT} – danke euch! 🎉' });
+    z('Farbe1', { type: 'colorpicker', label: 'Farbe 1 (Füllung)', value: f1 });
+    z('Farbe2', { type: 'colorpicker', label: 'Farbe 2 (Füllung)', value: f2 });
+    z('X', { ...P(5, 95), label: 'Balken: Mitte von links', value: x });
+    z('Y', { ...P(2, 98), label: 'Balken: Mitte von oben', value: y });
+    z('Breite', { ...P(15, 100), label: 'Balken: Breite', value: br });
+    z('Groesse', { type: 'slider', options: { min: 40, max: 200, step: 5, suffix: ' %' }, label: 'Balken: Größe (Schrift/Höhe)', value: 100 });
   }
 }
 {

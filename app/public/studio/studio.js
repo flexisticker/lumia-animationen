@@ -97,13 +97,12 @@ function start(m) {
     const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); if (d.label) toast(d.label); } }, l, h('small', {}, F[k] ? 'an' : 'aus')))),
     h('p', { class: 'hint' }, 'Welche OBS-Quelle zu welchem Fenster mitgeschaltet wird, stellst du unter ', h('a', { href: '#obs', onclick: e => { e.preventDefault(); go('obs'); } }, 'OBS & Fenster-Quellen'), ' ein.'));
   {
-    const zInfo = h('span', { class: 'hint' }, '…');
-    const zLaden = () => fetch('/api/ziel').then(r => r.json()).then(z => { zInfo.textContent = z.an ? (Math.round(z.wert || 0).toLocaleString('de-DE') + ' / ' + Math.round(z.ziel || 0).toLocaleString('de-DE') + ' ' + (z.einheit || '') + (z.stufe ? ' · Stufe ' + (z.stufe + 1) : '')) : 'Tagesziel ist aus'; }).catch(() => {});
+    const F2 = [['hoch', 'Hochkant'], ['quer', 'Quer']], zInfo = Object.fromEntries(F2.map(([f]) => [f, h('span', {}, '…')])), PFN = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube' }, zz = n => Math.round(n || 0).toLocaleString('de-DE');
+    const zLaden = () => fetch('/api/ziel').then(r => r.json()).then(i => { for (const [f] of F2) { const z = i[f]; zInfo[f].textContent = i.an ? (PFN[z.plattform] ? PFN[z.plattform] + ' · ' : '') + zz(z.wert) + ' / ' + zz(z.ziel) + ' ' + z.einheit + (z.stufe ? ' · Stufe ' + (z.stufe + 1) : '') : 'Tagesziel ist aus'; } }).catch(() => {});
     zLaden();
-    m.append(h('h2', {}, 'Tagesziel'), h('div', { class: 'row' }, zInfo,
-      h('button', { class: 'b', onclick: async () => { await post('/api/ziel', { aktion: 'plus' }); zLaden(); } }, '+10 % (Test)'),
-      h('button', { class: 'b', onclick: async () => { if (!confirm('Tagesziel auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
-      h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert, Texte und Lage stellst du unter Animationen & Einblendungen → „Tagesziel-Balken“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
+    m.append(h('h2', {}, 'Tagesziel'), ...F2.map(([f, l]) => h('div', { class: 'row', style: 'margin-bottom:8px' }, h('b', { style: 'min-width:90px' }, l), zInfo[f], h('button', { class: 'b', onclick: async () => { await post('/api/ziel', { aktion: 'plus', format: f }); zLaden(); } }, '+10 % (Test)'))), h('div', { class: 'row' },
+      h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Tagesziele auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
+      h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert, Texte und Lage stellst du unter Animationen & Einblendungen → „Tagesziel – hochkant“ und „Tagesziel – quer“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
   }
   m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));

@@ -472,51 +472,64 @@ function geschenkListe() {
   return [...m.values()].sort((a, b) => (a.muenzen || 0) - (b.muenzen || 0) || a.name.localeCompare(b.name));
 }
 
-// ---------- Tagesziel-Balken: zählt Likes/Follower/Münzen/Geschenke/Teilungen im laufenden Stream ----------
-const ZIEL_ARTEN = { likes: 'Likes', follower: 'Follower', muenzen: 'Münzen', geschenke: 'Geschenke', teilen: 'Teilungen' };
+// ---------- Tagesziel-Balken: zählt im laufenden Stream. Hochkant (TikTok) und quer (Twitch) haben je ein eigenes Ziel ----------
+const ZIEL_ARTEN = { likes: ['Likes', 'tiktok'], 'tt-follower': ['Follower', 'tiktok'], muenzen: ['Münzen', 'tiktok'], geschenke: ['Geschenke', 'tiktok'], teilen: ['Teilungen', 'tiktok'],
+  'tw-abos': ['Abos', 'twitch'], 'tw-bits': ['Bits', 'twitch'], 'tw-follower': ['Follower', 'twitch'], 'yt-abos': ['Abos', 'youtube'], 'yt-mitglieder': ['Mitglieder', 'youtube'], 'yt-superchat': ['€ Super Chat', 'youtube'], follower: ['Follower', ''] };
+const ZIEL_ROLLEN = ['vorne', 'aktion', 'studio'];
 saved.ziel ||= { werte: {}, stufen: {}, letzt: 0, aus: null };
 saved.ziel.werte ||= {}; saved.ziel.stufen ||= {};
+for (const k of Object.keys(saved.ziel.stufen)) if (!k.includes(':')) { saved.ziel.stufen['hoch:' + k] ??= saved.ziel.stufen[k]; delete saved.ziel.stufen[k]; }   // früher ein Ziel für beide Formate
 let zielSpeichern = null;
 const zielMerken = () => { clearTimeout(zielSpeichern); zielSpeichern = setTimeout(saveSettings, 3000); };
-function zielCfg() {
-  const v = settingsFor('vorne');
-  return { an: saved.ziel.aus === null || saved.ziel.aus === undefined ? v.zielAn !== false : !saved.ziel.aus, art: ZIEL_ARTEN[v.zielArt] ? v.zielArt : 'likes',
-    schritt: Math.max(1, Math.round(Number(v.zielWert) || 10000)), weiter: v.zielWeiter !== 'aus' };
+const zielAn = () => (saved.ziel.aus === null || saved.ziel.aus === undefined ? settingsFor('vorne').zielAn !== false : !saved.ziel.aus);
+function zielCfg(f) {
+  const v = settingsFor('vorne'), q = f === 'quer' ? 'Q' : '', art = v['ziel' + q + 'Art'];
+  return { art: Object.hasOwn(ZIEL_ARTEN, art) ? art : q ? 'tw-abos' : 'likes', schritt: Math.max(1, Math.round(Number(v['ziel' + q + 'Wert']) || (q ? 10 : 10000))), weiter: v['ziel' + q + 'Weiter'] !== 'aus' };
 }
 // Neuer Stream (länger als die Monitor-Pause nichts los) → Zähler von vorn
 function zielNeuerStream() { if (saved.ziel.letzt && Date.now() - saved.ziel.letzt > streamPause()) { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = 0; } }
-function zielInfo(feier) {
-  zielNeuerStream();
-  const c = zielCfg(), wert = Math.max(0, Math.round(saved.ziel.werte[c.art] || 0)), stufe = saved.ziel.stufen[c.art] || 0;
-  const ziel = c.weiter ? c.schritt * (stufe + 1) : c.schritt;
-  return { an: c.an, art: c.art, einheit: ZIEL_ARTEN[c.art], wert, ziel, vorher: c.weiter ? c.schritt * stufe : 0, stufe, geschafft: !c.weiter && stufe > 0, ...(feier ? { feier } : {}) };
+function zielFormat(f) {
+  const c = zielCfg(f), [einheit, plattform] = ZIEL_ARTEN[c.art], wert = Math.max(0, Math.floor((saved.ziel.werte[c.art] || 0) + 1e-6)), stufe = saved.ziel.stufen[f + ':' + c.art] || 0;
+  return { an: zielAn(), art: c.art, einheit, plattform, wert, ziel: c.weiter ? c.schritt * (stufe + 1) : c.schritt, vorher: c.weiter ? c.schritt * stufe : 0, stufe, geschafft: !c.weiter && stufe > 0 };
 }
+function zielInfo() { zielNeuerStream(); return { an: zielAn(), hoch: zielFormat('hoch'), quer: zielFormat('quer') }; }
 function zielAddieren(add) {
   zielNeuerStream();
   let geaendert = false;
-  for (const [k, v] of Object.entries(add)) { if (!(v > 0) || !ZIEL_ARTEN[k]) continue; saved.ziel.werte[k] = (saved.ziel.werte[k] || 0) + v; geaendert = true; }
-  return zielPruefen(geaendert);
+  for (const [k, v] of Object.entries(add)) { if (!(v > 0) || !Object.hasOwn(ZIEL_ARTEN, k)) continue; saved.ziel.werte[k] = (saved.ziel.werte[k] || 0) + v; geaendert = true; }
+  if (geaendert) zielPruefen();
 }
-function zielPruefen(geaendert) {
-  const c = zielCfg(); let feier = null;
-  const wert = saved.ziel.werte[c.art] || 0; let stufe = saved.ziel.stufen[c.art] || 0;
-  if (c.weiter) { while (wert >= c.schritt * (stufe + 1) && stufe < 1000) { stufe++; feier = c.schritt * stufe; } }
-  else if (!stufe && wert >= c.schritt) { stufe = 1; feier = c.schritt; }
-  if (stufe !== (saved.ziel.stufen[c.art] || 0)) { saved.ziel.stufen[c.art] = stufe; geaendert = true; }
-  if (!geaendert) return;
+function zielPruefen() {
+  const feiern = {};
+  for (const f of ['hoch', 'quer']) {
+    const c = zielCfg(f), k = f + ':' + c.art, wert = (saved.ziel.werte[c.art] || 0) + 1e-6; let stufe = saved.ziel.stufen[k] || 0;
+    if (c.weiter) { const neu = Math.floor(wert / c.schritt); if (neu > stufe) { stufe = neu; feiern[f] = c.schritt * neu; } }
+    else if (!stufe && wert >= c.schritt) { stufe = 1; feiern[f] = c.schritt; }
+    if (stufe) saved.ziel.stufen[k] = stufe;
+  }
   saved.ziel.letzt = Date.now(); zielMerken();
-  const vv = settingsFor('vorne'), doppelt = feier && c.art === 'likes' && vv.communityAn !== false && feier % communitySchritt(vv) === 0;   // feiert schon der Community-Alarm
-  broadcast('ziel', { ...zielInfo(feier), ...(doppelt ? { ohneAnim: true } : {}) }, ['vorne', 'aktion', 'studio']);
-  if (feier) remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft: ' + feier.toLocaleString('de-DE') + ' ' + ZIEL_ARTEN[c.art] });
+  const vv = settingsFor('vorne'), info = zielInfo();
+  for (const [f, feier] of Object.entries(feiern)) {
+    info[f].feier = feier; if (info[f].art === 'likes' && vv.communityAn !== false && feier % communitySchritt(vv) === 0) info[f].ohneAnim = true;   // feiert schon der Community-Alarm
+    remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft (' + (f === 'hoch' ? 'hochkant' : 'quer') + '): ' + feier.toLocaleString('de-DE') + ' ' + info[f].einheit + ({ tiktok: ' auf TikTok', twitch: ' auf Twitch', youtube: ' auf YouTube' }[info[f].plattform] || '') });
+  }
+  broadcast('ziel', info, ZIEL_ROLLEN);
 }
+let zielGeschenkt = { n: 0, at: 0 };   // eben verschenkte Abos: meldet Lumia sie zusätzlich einzeln, zählen sie nicht doppelt
 function zielZaehlen(a, source) {
   if (source === 'test') return;   // Test-Knöpfe zählen nicht (Test im Studio: „+10 % (Test)“)
   const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = a.alert, yt = ytArt(al);
   if (al === 'tiktok-like') return zielAddieren({ likes: a.likes ? a.likes.neu : n(s.amount || d.value) || 1 });
   if (al === 'tiktok-totalLikes') {   // Gesamtzahl des Lives: nur übernehmen, wenn größer als unser Zähler
-    const t = n(s.totalLikeCount || s.amount || d.value); if (t > (saved.ziel.werte.likes || 0)) { saved.ziel.werte.likes = t; zielPruefen(true); } return;
+    const t = n(s.totalLikeCount || s.amount || d.value); if (t > (saved.ziel.werte.likes || 0)) { saved.ziel.werte.likes = t; zielPruefen(); } return;
   }
-  if (al === 'tiktok-follower' || al === 'twitch-follower' || yt === 'abo') return zielAddieren({ follower: 1 });
+  if (al === 'tiktok-follower' || al === 'twitch-follower' || yt === 'abo') return zielAddieren({ follower: 1, [yt ? 'yt-abos' : al === 'twitch-follower' ? 'tw-follower' : 'tt-follower']: 1 });
+  if (al === 'twitch-bits') return zielAddieren({ 'tw-bits': n(s.amount || d.value) || 1 });
+  if (al === 'twitch-giftSubscription') { const m = n(s.giftAmount || s.amount || d.value) || 1; zielGeschenkt = { n: m, at: Date.now() }; return zielAddieren({ 'tw-abos': m }); }
+  if (al === 'twitch-subscriber') { if (d.isGift && zielGeschenkt.n > 0 && Date.now() - zielGeschenkt.at < 60000) { zielGeschenkt.n--; return; } return zielAddieren({ 'tw-abos': 1 }); }
+  if (yt === 'mitglied') return zielAddieren({ 'yt-mitglieder': 1 });
+  if (yt === 'geschenk') return zielAddieren({ 'yt-mitglieder': n(s.giftAmount || s.amount || d.value) || 1 });
+  if (yt === 'superchat' || yt === 'sticker') return zielAddieren({ 'yt-superchat': ytBetrag(s, d) });
   if (al === 'tiktok-share') return zielAddieren({ teilen: 1 });
   if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; return zielAddieren({ geschenke: m, muenzen: (n(s.coins) || n(s.value) || 1) * m }); }
 }
@@ -984,7 +997,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an, silvUhr: silvUhrAn() });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -2232,7 +2245,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       }
       // Tagesziel-Balken ein/aus (gilt für alle Quellen)
       if (a.id === 'ziel') {
-        const an = a.an === undefined || a.an === null ? !zielCfg().an : !!a.an;
+        const an = a.an === undefined || a.an === null ? !zielAn() : !!a.an;
         saved.ziel.aus = !an; a.an = an; saveSettings(); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']);
         a.label = 'Tagesziel ' + (an ? 'an' : 'aus');
       }
@@ -2411,7 +2424,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
     if (p === '/api/ziel' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       if (b.aktion === 'reset') { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = Date.now(); saveSettings(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); remember({ art: 'aktion', quelle: 'knopf', text: 'Tagesziel zurückgesetzt' }); }
-      else if (b.aktion === 'plus') { const c = zielCfg(); zielAddieren({ [c.art]: Math.max(1, Math.round(c.schritt / 10)) }); }
+      else if (b.aktion === 'plus') { const c = zielCfg(b.format === 'quer' ? 'quer' : 'hoch'); zielAddieren({ [c.art]: Math.max(1, Math.round(c.schritt / 10)) }); }
       else return json(res, 400, { fehler: 'aktion fehlt' });
       return json(res, 200, zielInfo());
     }
