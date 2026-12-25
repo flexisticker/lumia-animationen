@@ -72,45 +72,51 @@
     "label": "Spiele-Leiste „Was läuft gerade?“ zeigen",
     "value": true
   },
-  "gaesteAn": {
+  "zuschauerAn": {
     "order": 13,
+    "type": "checkbox",
+    "label": "Aktuelle Zuschauer je Kanal und gesamt oben zeigen – fragt dafür alle 15 Sekunden bei Lumia nach (nur lesen, löst dort nichts aus)",
+    "value": false
+  },
+  "gaesteAn": {
+    "order": 14,
     "type": "checkbox",
     "label": "Zuschauerliste (wer kommt rein, wer ist dabei) im Reiter „Live“ und in der Mod-Ansicht",
     "value": true
   },
   "gaesteTwitch": {
-    "order": 14,
+    "order": 15,
     "type": "input",
     "label": "Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma) – der Chat wird ohne Anmeldung nur mitgelesen",
     "value": ""
   },
   "gaesteDabeiMin": {
-    "order": 15,
+    "order": 16,
     "type": "number",
     "label": "TikTok/YouTube: gilt noch als dabei, wenn in den letzten … Minuten aktiv",
     "value": 15
   },
   "gaesteNie": {
-    "order": 16,
+    "order": 17,
     "type": "textarea",
     "rows": 3,
     "label": "Nie in der Zuschauerliste zeigen (eigene Konten, Bots; bekannte Bots fehlen schon)",
     "value": "michamodus\n3dbymicha"
   },
   "gaesteTage": {
-    "order": 17,
+    "order": 18,
     "type": "number",
     "label": "Besucher nach … Tagen ohne Besuch vergessen",
     "value": 180
   },
   "testKnoepfe": {
-    "order": 18,
+    "order": 19,
     "type": "checkbox",
     "label": "Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)",
     "value": false
   },
   "nameFeld": {
-    "order": 19,
+    "order": 20,
     "type": "checkbox",
     "label": "Feld für Namen (z. B. Gewinner) zeigen",
     "value": true

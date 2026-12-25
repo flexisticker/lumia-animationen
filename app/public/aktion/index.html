@@ -104,6 +104,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .aufgaben { flex: none; max-height: 45%; overflow-y: auto; } .aufgabe { display: flex; align-items: center; gap: 10px; background: #3a2a10; border: 1px solid #b98a1c; border-radius: 12px; padding: 6px 6px 6px 12px; margin-bottom: 8px; font-size: 18px; line-height: 1.15; }
 .aufgabe b { flex: 1; overflow-wrap: anywhere; } .aufgabe .txt { color: #e6d3a4; font-size: 15px; max-width: 40%; } .aufgabe button { font: inherit; font-weight: 800; font-size: 20px; flex: none; width: 52px; height: 46px; border: 0; border-radius: 9px; background: #2f8f68; color: #fff; cursor: pointer; } .dreht { margin: 0 0 8px; color: var(--c3); font-weight: 700; }
 #silvester .btn.active { background: #123d2a; border-color: #2ee08a; } #silvester .btn.active::after { content: "● an"; font-size: 12px; color: #7dffb8; }
+.zuschauer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 7px 16px; border-bottom: 1px solid var(--line); background: #130d20; } .zuschauer:empty { display: none; }
+.zuschauer span { display: inline-flex; align-items: center; gap: 7px; } .zuschauer small { font-size: 14px; color: var(--muted); } .zuschauer b { font-size: 20px; font-variant-numeric: tabular-nums; } .zuschauer .gesamt b { font-size: 24px; } .zuschauer .leise { font-size: 14px; color: var(--muted); }
 </style></head>
 <body><main class="az" id="az" data-tab="looks">
   <header>
@@ -112,6 +114,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
     <div id="status" class="status" role="status">bereit</div>
     <a id="admin" class="admin" href="/studio" style="display:none">⚙️ Studio</a>
   </header>
+  <div class="zuschauer" id="zuschauer" aria-label="Aktuelle Zuschauer"></div>
   <div class="inhalt">
     <section class="tab" data-t="live">
       <div class="live">
@@ -199,6 +202,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
       es.addEventListener('letzte', e => emit('letzte', { liste: JSON.parse(e.data) }));
       es.addEventListener('fensterstand', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { monitor: d.monitor }); });
@@ -536,6 +540,15 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
     document.getElementById('anzNeu').textContent = d.anzahlNeu || ''; document.getElementById('anzDabei').textContent = d.anzahlDabei || '';
     document.getElementById('gastInfo').textContent = [d.twitch === 'fehlt' && 'Twitch: Kanalname fehlt noch (Studio → Tablet-Steuerung)', d.twitch === 'getrennt' && 'Twitch gerade nicht erreichbar, neuer Versuch läuft', d.andrang && 'Viel los: Stammgäste und Aktive stehen oben'].filter(Boolean).join(' · ');
   }
+  function zuschauerZeigen(d) {
+    const k = document.getElementById('zuschauer'), z = n => n === null || n === undefined ? '–' : Number(n).toLocaleString('de-DE'); if (!d) return;
+    const teil = (sym, text, wert, art) => { const t = el('span', art || ''); t.append(sym, ...(text ? [el('small', '', text)] : []), el('b', '', wert)); return t; };
+    if (!d.an) return k.replaceChildren(el('span', 'leise', '👁 Zuschauerzahl ist aus · einschalten: Studio → Tablet-Steuerung'));
+    k.replaceChildren(teil('👁', 'Gesamt', z(d.gesamt), 'gesamt'), ...d.kanaele.map(x => teil(schild(x.plattform), '', z(x.zahl))));
+    if (!d.kanaele.length) k.append(el('span', 'leise', d.hinweis || 'Gerade ist kein Kanal live'));
+  }
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => zuschauerZeigen(d.zuschauer)).catch(() => {});
+  if (window.Overlay && Overlay.on) Overlay.on('zuschauer', zuschauerZeigen);
   document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
   if (D.gaesteAn === false) az.classList.add('ohne-gaeste'); gaesteZeigen({ neu: [], dabei: [], an: D.gaesteAn !== false });
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => gaesteZeigen(d.gaeste)).catch(() => {});

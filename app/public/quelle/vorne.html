@@ -343,6 +343,7 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
       es.addEventListener('letzte', e => emit('letzte', { liste: JSON.parse(e.data) }));
       es.addEventListener('fensterstand', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { monitor: d.monitor }); });
@@ -814,6 +815,15 @@ function communityAlarm(data, s) {
   enqueue({ anim, basis: 'likeziel', nr, user: 'IHR ALLE', amount: 1, plattform: 'tiktok', alert: data.alert, roh: { likes: n }, prio: 6, effekt: ['konfetti', 25000],
     text: String(D.communityText || '{LIKES} Likes – das habt ihr zusammen geschafft! 🏆').replace('{LIKES}', zahlDe(n)), ...(n >= 50000 && l.length > 1 ? { folge: l[(nr + 1) % l.length] } : {}), ttsEigen: D.communityTts });
 }
+// „Mehr als 10/25/50/100 Zuschauer“ je Kanal oder alle Kanäle zusammen: Danke an die Community mit eigenem Satz je Marke
+const ZU_MARKEN = zeilen(D.zuMarken);
+function zuschauerAlarm(data, s) {
+  const n = Number(s.stufe) || 0, alle = s.kanal === 'gesamt', nr = data.nr || 0, l = listeAus(ZU_MARKEN.get(String(n)) || ZU_MARKEN.get(zahlDe(n))), anim = l.length ? l[nr % l.length] : entryById('likeziel'); if (!anim) return;
+  const kanal = PF_NAME[s.kanal] || 'TikTok', stufe = n >= 100 ? 4 : n >= 50 ? 3 : n >= 25 ? 2 : 1, fuell = (t, z) => String(t || '').replace(/\{ZAHL\}/g, z).replace(/\{KANAL\}/g, kanal);
+  enqueue({ anim, basis: 'likeziel', nr, user: 'IHR ALLE', amount: 1, plattform: alle ? '' : PF_NAME[s.kanal] ? s.kanal : 'tiktok', alert: data.alert, roh: {}, prio: 3 + stufe / 2,
+    text: fuell(alle ? D.zuTextGesamt : D.zuText, zahlDe(n)), ttsEigen: fuell(D['zuTts' + (alle ? 'Gesamt' : '') + stufe], zahlWort(n)),
+    ...(stufe >= 3 ? { effekt: ['konfetti', stufe === 4 ? 25000 : 12000] } : {}), ...(stufe === 4 && l.length > 1 ? { folge: l[(nr + 1) % l.length] } : {}) });
+}
 
 // ---------- Ereignisse aus Lumia ----------
 const TEXT = {
@@ -906,6 +916,7 @@ function handleAlert(data) {
   const s = data.extraSettings || {};
   if (data.alert === 'mm-like-stufe') return likeStufe(data, s);
   if (data.alert === 'mm-community') return communityAlarm(data, s);
+  if (data.alert === 'mm-zuschauer') return zuschauerAlarm(data, s);
   if (data.alert === 'tiktok-totalLikes' && window.MM_START && D.communityAn !== false) return;   // feiert der Community-Alarm (Server zählt)
   if (String(data.alert || '').startsWith('youtube-')) return alarm(youtubeAlert(data, s), data);
   if (String(data.alert || '').startsWith('twitch-')) return alarm(twitchAlert(data, s), data);

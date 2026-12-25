@@ -11,6 +11,7 @@
   "youtubeAn": true,
   "mitmachenAn": true,
   "spieleAn": true,
+  "zuschauerAn": false,
   "gaesteAn": true,
   "gaesteTwitch": "",
   "gaesteDabeiMin": 15,

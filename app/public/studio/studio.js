@@ -738,7 +738,8 @@ function test(m) {
       .map(([a, l, x]) => h('button', { class: 'b', onclick: () => send(a, x) }, l))),
     h('h2', {}, 'Likes'), h('div', { class: 'row' }, ...[10, 50, 200, 1000].map(n => h('button', { class: 'b', onclick: () => send('tiktok-like', { amount: n }) }, n + ' Likes'))),
     h('h2', {}, 'Like-Stufen (eine Person) & Community'), h('div', { class: 'row' }, ...[100, 250, 500, 1000, 2000, 5000, 7500, 10000, 12500, 15000, 17500, 20000].map(n => h('button', { class: 'b', onclick: () => send('mm-like-stufe', { stufe: n }) }, n.toLocaleString('de-DE'))),
-      h('button', { class: 'b', onclick: () => send('mm-community', { username: '', stufe: 10000 }) }, '🏆 Community 10.000')));
+      h('button', { class: 'b', onclick: () => send('mm-community', { username: '', stufe: 10000 }) }, '🏆 Community 10.000')),
+    h('h2', {}, 'Zuschauer-Marken (mehr als …)'), ...[['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube'], ['gesamt', 'Alle zusammen']].map(([k, l]) => h('div', { class: 'row' }, ...[10, 25, 50, 100].map(n => h('button', { class: 'b', onclick: () => send('mm-zuschauer', { username: '', kanal: k, stufe: n }) }, l + ' ' + n)))));
 }
 // ---------- Browserquellen ----------
 function quellen(m) {

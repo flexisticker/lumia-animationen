@@ -313,6 +313,15 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
     document.getElementById('anzNeu').textContent = d.anzahlNeu || ''; document.getElementById('anzDabei').textContent = d.anzahlDabei || '';
     document.getElementById('gastInfo').textContent = [d.twitch === 'fehlt' && 'Twitch: Kanalname fehlt noch (Studio → Tablet-Steuerung)', d.twitch === 'getrennt' && 'Twitch gerade nicht erreichbar, neuer Versuch läuft', d.andrang && 'Viel los: Stammgäste und Aktive stehen oben'].filter(Boolean).join(' · ');
   }
+  function zuschauerZeigen(d) {
+    const k = document.getElementById('zuschauer'), z = n => n === null || n === undefined ? '–' : Number(n).toLocaleString('de-DE'); if (!d) return;
+    const teil = (sym, text, wert, art) => { const t = el('span', art || ''); t.append(sym, ...(text ? [el('small', '', text)] : []), el('b', '', wert)); return t; };
+    if (!d.an) return k.replaceChildren(el('span', 'leise', '👁 Zuschauerzahl ist aus · einschalten: Studio → Tablet-Steuerung'));
+    k.replaceChildren(teil('👁', 'Gesamt', z(d.gesamt), 'gesamt'), ...d.kanaele.map(x => teil(schild(x.plattform), '', z(x.zahl))));
+    if (!d.kanaele.length) k.append(el('span', 'leise', d.hinweis || 'Gerade ist kein Kanal live'));
+  }
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => zuschauerZeigen(d.zuschauer)).catch(() => {});
+  if (window.Overlay && Overlay.on) Overlay.on('zuschauer', zuschauerZeigen);
   document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
   if (D.gaesteAn === false) az.classList.add('ohne-gaeste'); gaesteZeigen({ neu: [], dabei: [], an: D.gaesteAn !== false });
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => gaesteZeigen(d.gaeste)).catch(() => {});

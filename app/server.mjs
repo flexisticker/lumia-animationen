@@ -4,6 +4,7 @@
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
+import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
@@ -358,6 +359,7 @@ function monitorEintrag(a, source) {
   else if (al === 'twitch-hypetrainStarted') { icon = '🚂'; text = 'Hype Train gestartet'; }
   else if (al === 'mm-like-stufe') { icon = '❤️'; text = n(s.stufe).toLocaleString('de-DE') + ' Likes'; }
   else if (al === 'mm-community') { icon = '🏆'; text = 'zusammen ' + n(s.stufe).toLocaleString('de-DE') + ' Likes'; }
+  else if (al === 'mm-zuschauer') { icon = '👀'; text = 'über ' + n(s.stufe).toLocaleString('de-DE') + ' Zuschauer ' + (s.kanal === 'gesamt' ? 'zusammen' : 'auf ' + ({ tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' }[s.kanal] || 'TikTok')); }
   else if (al === 'twitch-points') { icon = '🔮'; text = 'Kanalpunkte: ' + (s.rewardTitle || s.title || d.name || 'eingelöst'); }
   else if (al === 'twitch-watchStreak') { icon = '🔥'; text = 'Zuschau-Serie ' + (n(s.streak || s.amount || d.value) || ''); }
   else if (yt === 'jewels') { icon = '💎'; text = s.giftName || 'YouTube-Geschenk'; }
@@ -366,9 +368,9 @@ function monitorEintrag(a, source) {
   else if (yt === 'geschenk') { icon = '🎁'; text = 'verschenkt ' + (n(s.giftAmount || s.amount || d.value) || 1) + ' Mitgliedschaft(en)'; }
   else if (yt === 'superchat' || yt === 'sticker') { icon = yt === 'sticker' ? '💟' : '💬'; const b = ytBetrag(s, d); text = (yt === 'sticker' ? 'Super Sticker' : 'Super Chat') + (b ? ' ' + b.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' ' + (String(s.currency || 'EUR') === 'EUR' ? '€' : s.currency) : ''); }
   else return;
-  if (!name && !al.startsWith('twitch-hypetrain') && al !== 'mm-community') return;
+  if (!name && !al.startsWith('twitch-hypetrain') && al !== 'mm-community' && al !== 'mm-zuschauer') return;
   if (letzte.length && Date.now() - letzte[0].at > streamPause()) letzte.length = 0; // neuer Stream → neue Liste
-  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
+  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: al === 'mm-zuschauer' ? (ZU_KANAELE.includes(s.kanal) ? s.kanal : 'alle') : tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' || al === 'mm-zuschauer' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
   broadcast('letzte', letzte, ['hinten', 'aktion']);
@@ -380,6 +382,7 @@ function bonGroesse(a, s, d, yt) {
   if (al === 'tiktok-gift') return stufe((Number(s.coins) || Number(s.value) || 1) * (Number(s.giftAmount) || 1), [10, 100, 1000]);
   if (al === 'twitch-bits') return stufe(n, [50, 100, 1000]);
   if (al === 'mm-like-stufe') return stufe(Number(s.stufe) || 0, [500, 2000, 10000]);
+  if (al === 'mm-zuschauer') return stufe(Number(s.stufe) || 0, [10, 50, 100]);
   if (yt === 'superchat' || yt === 'sticker') return stufe(ytBetrag(s, d), [2, 5, 50]);
   if (al === 'twitch-raid' || al === 'mm-community') return 4;
   return /subscri|gift|member|sponsor|superFan|treasure/i.test(al) && yt !== 'abo' ? 3 : 1;
@@ -643,6 +646,28 @@ function gastAlarm(a, source) {
   const s = a.extraSettings || {}, al = a.alert, pf = (/^(tiktok|twitch|youtube|kick|facebook)-/.exec(al) || [])[1], name = s.displayname || s.displayName || s.username; if (!pf || !name || /-session/.test(al)) return;
   gastMelden({ plattform: pf, login: s.username || name, name, menge: a.likes ? a.likes.neu : 1, test: source === 'test' }, EINTRITT.test(al) ? 'rein' : al === 'tiktok-like' ? 'likes' : ytArt(al) === 'abo' ? 'sonst' : /gift|bits|subscri|superchat|sticker|member|jewel|sponsor/i.test(al) ? 'geschenk' : 'sonst');
 }
+// ---------- Zuschauerzahl je Kanal + gesamt (Tablet). Einzige Ausnahme von „nie etwas an Lumia senden“: reine Leseabfrage in zuschauer.mjs, nur mit Schalter `zuschauerAn` ----------
+let zuStand = null, zuZeit = 0, zuFehler = '', zuLaeuft = false, zuLetzt = '';
+const zuschauerAn = () => settingsFor('aktion').zuschauerAn === true;
+const zuschauerInfo = () => { if (!zuschauerAn()) return { an: false };
+  if (lumia.status !== 'verbunden') return { an: true, gesamt: null, kanaele: [], hinweis: 'Lumia ist nicht verbunden' };
+  const frisch = zuStand && Date.now() - zuZeit < 60000; return { an: true, ...(frisch ? zuStand : { gesamt: null, kanaele: [] }), hinweis: frisch ? '' : zuFehler }; };
+const zuschauerSenden = () => { const i = zuschauerInfo(), t = JSON.stringify(i); if (t !== zuLetzt) { zuLetzt = t; broadcast('zuschauer', i, ['aktion']); } };
+// Alarm „mehr als 10/25/50/100 Zuschauer“: je Kanal und gesamt, jede Marke einmal je Stream (Stand übersteht Neustarts)
+saved.zuMarken ||= leererMarkenStand();
+function zuschauerMarken() {
+  if (saved.zuMarken.letzt && Date.now() - saved.zuMarken.letzt > streamPause()) saved.zuMarken = leererMarkenStand();
+  const v = settingsFor('vorne'), neu = markenPruefen(saved.zuMarken, zuStand, markenAus(v.zuMarken)); if (zuStand.kanaele.length) saveSettings();
+  if (v.zuMarkenAn !== false) for (const x of neu) fireAlert({ alert: 'mm-zuschauer', extraSettings: { username: '', kanal: x.kanal, stufe: x.marke } }, 'lumia');
+}
+async function zuschauerHolen() {
+  if (zuLaeuft || !zuschauerAn() || lumia.status !== 'verbunden' || !secret.lumiaToken || ![...clients].some(c => c.role === 'aktion' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
+  zuLaeuft = true;
+  try { zuStand = await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); }
+  catch (e) { if (e.message !== zuFehler) remember({ art: 'info', quelle: 'zuschauer', text: '⚠️ Zuschauerzahl: ' + e.message }); zuFehler = e.message; }
+  finally { zuLaeuft = false; } zuschauerSenden();
+}
+setInterval(zuschauerHolen, Number(process.env.NODE_ENV !== 'production' && process.env.ZUSCHAUER_MS) || 15000);
 const GAESTE_WACH = 3600e3;   // Twitch nur mitlesen, solange gestreamt wird: OBS sendet oder in der letzten Stunde war etwas los
 const twitchLesen = twitchLeser({ url: process.env.NODE_ENV !== 'production' && process.env.TWITCH_IRC || undefined,
   status: x => { if (x === 'verbinde') for (const g of Object.values(gaeste.jetzt)) if (g.plattform === 'twitch') g.fest = false; if (x !== gaesteTwitch) { gaesteTwitch = x; gaesteSenden(); } },
@@ -672,7 +697,7 @@ function fireAlert(alert, source) {
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
   if (alert.alert === 'tiktok-like' && source !== 'test') return;   // einzelne Likes würden das Protokoll fluten
-  remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username || s.displayname, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.stufe && Number(s.stufe).toLocaleString('de-DE') + ' Likes', s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
+  remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username || s.displayname, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.stufe && Number(s.stufe).toLocaleString('de-DE') + (alert.alert === 'mm-zuschauer' ? ' Zuschauer (' + s.kanal + ')' : ' Likes'), s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
 }
 
 // ---------- Glücksrad, Infotafeln, Zuschauer-Licht ----------
@@ -1838,7 +1863,7 @@ hueTaktStarten();
 function hueRuhe() { hueGrundStart = Date.now(); hueGesendet = {}; hueTick(); }   // Grundlicht/Ansage neu ansetzen (Modus-, Kanal-, Einstellungswechsel)
 function hueKat(id, info = {}) {
   if (info.basis) id = String(info.basis);   // Variante gezeigt, Licht richtet sich nach dem Ereignis
-  if (info.alert === 'mm-like-stufe' || info.alert === 'mm-community') return 'likeziel';
+  if (info.alert === 'mm-like-stufe' || info.alert === 'mm-community' || info.alert === 'mm-zuschauer') return 'likeziel';
   const a = String(info.alert || ''), g = String(info.gruppe || ''), m = Number(info.muenzen) || 0;
   const yt = ytArt(a); if (yt) return yt === 'abo' ? 'yt-abo' : yt === 'superchat' || yt === 'sticker' || yt === 'jewels' ? 'yt-superchat' : 'yt-mitglied';
   if (id.startsWith('tw-')) return id === 'tw-follow' ? 'follow' : id.startsWith('tw-bits') ? 'tw-bits' : id.startsWith('tw-hypetrain') ? 'tw-hype' : id === 'tw-raid' ? 'tw-raid' : 'tw-sub';
@@ -2014,6 +2039,7 @@ const server = http.createServer(async (req, res) => {
         if (k === 'hinten') { clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); }
       }
       if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
+      if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
       saveSettings(); return json(res, 200, { ok: true });
     }
     if (p === '/api/lumia' && req.method === 'POST') {
@@ -2318,7 +2344,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
-    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo(), gaeste: gaesteInfo() });
+    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo(), gaeste: gaesteInfo(), zuschauer: zuschauerInfo() });
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {
