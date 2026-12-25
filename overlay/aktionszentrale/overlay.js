@@ -18,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -46,9 +46,21 @@ const btnBox = document.getElementById('buttons');
 lines.forEach(([id, label, ico]) => button(btnBox, { id, label: label || id, ico }));
 
 // Geschenk-Effekte von Hand (Schnee, Konfetti …) – laufen ~30 s, Licht macht mit
-const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩'], ['effekt:aus', 'Effekt stoppen', '⏹️']];
+const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩'], ['effekt:feuerwerk', 'Feuerwerk', '🎆'], ['effekt:aus', 'Effekt stoppen', '⏹️']];
 if (D.effekteAn === false) document.getElementById('effTitel').style.display = 'none';
 else EFFEKT_KNOEPFE.forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
+
+// Silvester: Countdown, Raketen, Animationen, Sounds; außerhalb der Tage um den Jahreswechsel weiter unten
+let silvUhrKnopf = null;
+if (D.silvesterAn === false) document.getElementById('silvTitel').style.display = 'none';
+else {
+  const sb = document.getElementById('silvester'), st = document.getElementById('silvTitel'), h = new Date(), nah = (h.getMonth() === 11 && h.getDate() >= 20) || (h.getMonth() === 0 && h.getDate() <= 2);
+  if (!nah) document.getElementById('xmasTitel').before(st, sb);
+  silvUhrKnopf = button(sb, { id: 'silvester:uhr', label: 'Countdown-Uhr', ico: '🕛' });
+  [['silvester:10', 'Letzte 10 Sekunden starten', '🔟'], ['silvester:60', 'Letzte Minute starten', '⏱️'], ['silvester:danke', 'Danke fürs alte Jahr', '💖'], ['silvester:rakete', 'Eine Rakete', '🚀'], ['silvester:feuerwerk', 'Feuerwerk (20 s)', '🎆'], ['silvester:orakel', 'Orakel-Spruch', '🔮'],
+    ...(window.MM_LIST || []).filter(a => /^silv-/.test(a.id)).map(a => [a.id, a.label, a.ico || '🎆']),
+    ['sound:silv-boeller', 'Böller', '🧨'], ['sound:silv-rakete', 'Raketenpfeifen', '🎇'], ['sound:silv-korken', 'Korken knallt', '🍾'], ['sound:silv-jubel', 'Jubel', '🙌'], ['sound:silv-troete', 'Tröte', '🎺']].forEach(([id, label, ico]) => button(sb, { id, label, ico }));
+}
 
 // Weihnachten: Animationen + reine Sounds (sound:<name> spielt /sounds/<name>.mp3)
 const XMAS_SOUNDS = [['sound:hohoho', 'Ho ho ho!', '🎅'], ['sound:schlitten', 'Schlittenglocken', '🔔'], ['sound:glocken', 'Kirchenglocken', '🛎️'],
@@ -215,6 +227,7 @@ const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Sc
   (['licht', 'ruhe', 'dienste', 'ziel', 'logo'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
 });
 function fensterZeigen(sicht) {
+  if (silvUhrKnopf) silvUhrKnopf.classList.toggle('active', !!(sicht && sicht.silvUhr));
   for (const f of FENSTER) {
     if (f.nr === 'licht') f.b.style.display = sicht && sicht.lichtMoeglich ? '' : 'none';
     if (f.nr === 'logo') f.b.style.display = sicht && sicht.logoMoeglich ? '' : 'none';

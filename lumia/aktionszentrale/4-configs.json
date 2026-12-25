@@ -42,69 +42,75 @@
     "label": "Bereich „Effekte“ (Schnee, Konfetti, Herzen, Sterne, Disco) zeigen",
     "value": true
   },
-  "weihnachtAn": {
+  "silvesterAn": {
     "order": 8,
+    "type": "checkbox",
+    "label": "Bereich „Silvester“ (Countdown, Raketen, Animationen) zeigen",
+    "value": true
+  },
+  "weihnachtAn": {
+    "order": 9,
     "type": "checkbox",
     "label": "Bereich „Weihnachten“ (Animationen + Sounds) zeigen",
     "value": true
   },
   "youtubeAn": {
-    "order": 9,
+    "order": 10,
     "type": "checkbox",
     "label": "Bereich „YouTube-Sounds“ zeigen",
     "value": true
   },
   "mitmachenAn": {
-    "order": 10,
+    "order": 11,
     "type": "checkbox",
     "label": "Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen",
     "value": true
   },
   "spieleAn": {
-    "order": 11,
+    "order": 12,
     "type": "checkbox",
     "label": "Spiele-Leiste „Was läuft gerade?“ zeigen",
     "value": true
   },
   "gaesteAn": {
-    "order": 12,
+    "order": 13,
     "type": "checkbox",
     "label": "Zuschauerliste (wer kommt rein, wer ist dabei) im Reiter „Live“ und in der Mod-Ansicht",
     "value": true
   },
   "gaesteTwitch": {
-    "order": 13,
+    "order": 14,
     "type": "input",
     "label": "Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma) – der Chat wird ohne Anmeldung nur mitgelesen",
     "value": ""
   },
   "gaesteDabeiMin": {
-    "order": 14,
+    "order": 15,
     "type": "number",
     "label": "TikTok/YouTube: gilt noch als dabei, wenn in den letzten … Minuten aktiv",
     "value": 15
   },
   "gaesteNie": {
-    "order": 15,
+    "order": 16,
     "type": "textarea",
     "rows": 3,
     "label": "Nie in der Zuschauerliste zeigen (eigene Konten, Bots; bekannte Bots fehlen schon)",
     "value": "michamodus\n3dbymicha"
   },
   "gaesteTage": {
-    "order": 16,
+    "order": 17,
     "type": "number",
     "label": "Besucher nach … Tagen ohne Besuch vergessen",
     "value": 180
   },
   "testKnoepfe": {
-    "order": 17,
+    "order": 18,
     "type": "checkbox",
     "label": "Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)",
     "value": false
   },
   "nameFeld": {
-    "order": 18,
+    "order": 19,
     "type": "checkbox",
     "label": "Feld für Namen (z. B. Gewinner) zeigen",
     "value": true

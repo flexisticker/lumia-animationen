@@ -107,7 +107,7 @@ function start(m) {
   }
   m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));
-  m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:aus', '⏹️ Effekt stoppen']]
+  m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']]
     .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
     h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Animationen & Einblendungen → „Geschenk-Effekte“ ein. Musikwunsch per Chat, Abspann und Begrüßung des ersten Chatters haben dort eigene Bereiche.'));
   m.append(h('h2', {}, 'Letzte Ereignisse'), h('div', { class: 'card log', id: 'log' }, ...(S.log || []).map(logLine)));
@@ -313,17 +313,17 @@ function mediaControl(bereich, key, f, v) {
 // Glücksrad & Mitmachen: Zeilen zusammenklicken (gespeichert als Text in den Einstellungen „vorne“)
 function mitmachenPage() {
   const m = $('#main'), V = S.vorne, speichern = async (k, v) => { V[k] = v; const r = await post('/api/settings', { vorne: { [k]: v } }); toast(r.ok ? '✓ Gespeichert' : 'Nicht gespeichert', r.ok ? '' : 'err'); };
-  const FARB = ['rot', 'grün', 'blau', 'gelb', 'orange', 'lila', 'pink', 'türkis', 'weiß'], EFF = { schnee: '❄️ Schneefall', konfetti: '🎊 Konfetti', herzen: '💗 Herzen', sterne: '✨ Sterne', disco: '🪩 Disco' };
+  const FARB = ['rot', 'grün', 'blau', 'gelb', 'orange', 'lila', 'pink', 'türkis', 'weiß'], EFF = { schnee: '❄️ Schneefall', konfetti: '🎊 Konfetti', herzen: '💗 Herzen', sterne: '✨ Sterne', disco: '🪩 Disco', feuerwerk: '🎆 Feuerwerk' };
   const aktionen = (wert, mitRad, neu) => { const s = h('select', { onchange: () => neu(s.value) }), dazu = (z, v, l) => { const o = h('option', { value: v }, l); z.append(o); }, gr = (l, f) => { const g = h('optgroup', { label: l }); f(g); s.append(g); };
     if (mitRad) dazu(s, 'rad', '🎡 Glücksrad drehen'); else dazu(s, '', 'nur Text');
-    gr('Licht', g => FARB.forEach(f => dazu(g, 'licht:' + f, '💡 Licht ' + f))); gr('Effekt', g => Object.entries(EFF).forEach(([k, l]) => dazu(g, 'effekt:' + k, l)));
+    gr('Licht', g => FARB.forEach(f => dazu(g, 'licht:' + f, '💡 Licht ' + f))); gr('Effekt', g => Object.entries(EFF).forEach(([k, l]) => dazu(g, 'effekt:' + k, l))); dazu(s, 'orakel', '🔮 Orakel-Spruch');
     gr('Szene wechseln (60 Sekunden, dann zurück)', g => S.spiele.forEach(x => dazu(g, 'look:' + x.id + ':60', '🎬 ' + x.name)));
     if (wert && ![...s.options].some(o => o.value === wert)) dazu(s, wert, wert); s.value = wert || (mitRad ? 'rad' : ''); return s; };
   // Editor: rows = Liste von Arrays, zelle(row, speichern) = Bedienelemente
   const editor = (rows, zelle, leer, sichern, knopf) => { const box = h('div', {}), zeichne = () => { box.innerHTML = ''; rows.forEach((r, i) => box.append(h('div', { class: 'mitzeile' }, ...zelle(r, () => sichern(rows)), h('button', { class: 'b', title: 'Zeile löschen', onclick: () => { rows.splice(i, 1); zeichne(); sichern(rows); } }, '✕'))));
       box.append(h('button', { class: 'b', onclick: () => { rows.push(leer()); zeichne(); const l = box.querySelectorAll('.mitzeile'); l[l.length - 1].querySelector('input').focus(); } }, '+ ' + knopf)); }; zeichne(); return box; };
   m.append(h('h1', {}, 'Glücksrad & Mitmachen'), h('p', { class: 'hint' }, 'Was Zuschauer auslösen können. Speichert sofort. Von Hand geht alles am Tablet unter „Effekte“.'));
-  const felder = String(V.radFelder || '').split('\n').filter(z => z.trim()).map(z => { const [t, ...r] = z.split('|').map(x => x.trim()); return { t, g: r.find(x => x && !isNaN(Number(x.replace(',', '.')))) || '1', a: r.find(x => /^(licht|effekt|look):/.test(x)) || '' }; });
+  const felder = String(V.radFelder || '').split('\n').filter(z => z.trim()).map(z => { const [t, ...r] = z.split('|').map(x => x.trim()); return { t, g: r.find(x => x && !isNaN(Number(x.replace(',', '.')))) || '1', a: r.find(x => /^((licht|effekt|look):|orakel$)/.test(x)) || '' }; });
   m.append(h('div', { class: 'card' }, h('h2', {}, '🎡 Felder im Glücksrad'), h('p', { class: 'hint' }, 'Höchstens 16. Bitte nur Spaß-Aktionen, keine Gewinne: Bits und Geschenke dürfen nicht der Einsatz für etwas Wertvolles sein.'),
     editor(felder, (r, los) => { const g = h('select', { title: 'Wie oft', onchange: () => { r.g = g.value; los(); } }, ...[['0.5', 'selten'], ['1', 'normal'], ['2', 'oft'], ['4', 'sehr oft']].map(([v, l]) => h('option', { value: v }, l))); if (![...g.options].some(o => o.value === r.g)) g.append(h('option', { value: r.g }, r.g + '×')); g.value = r.g;
       return [h('input', { type: 'text', value: r.t, maxlength: 60, placeholder: 'z. B. 10 Liegestütze', onchange: e => { r.t = e.target.value.replace(/[|\n]/g, ' ').trim(); los(); } }), g, aktionen(r.a, false, a => { r.a = a; los(); })]; },

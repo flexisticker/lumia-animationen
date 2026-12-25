@@ -13,11 +13,12 @@ const LABEL = {
   superfan: 'Superfan', schatzkiste: 'Schatzkiste', likeziel: 'Like-Ziel', 'battle-sieg': 'Battle-Ende', airhorn: 'Airhorn',
   torjubel: 'Torjubel', trommelwirbel: 'Trommelwirbel', applaus: 'Applaus', konfetti: 'Konfetti', verlosung: 'Verlosung',
   fanfare: 'Fanfare', lacher: 'Lacher', wow: 'Wow', rimshot: 'Ba-dum-tss', herzregen: 'Herzregen', partyalarm: 'Party-Alarm',
+  'silv-raketen': 'Raketensalve', 'silv-jahr': 'Goldene 2027', 'silv-korken': 'Sektkorken', 'silv-anstossen': 'Anstoßen', 'silv-wunderkerzen': 'Wunderkerzen', 'silv-schwein': 'Glücksschwein', 'silv-glocke': 'Mitternachts-Glocke',
   'xmas-schlitten': 'Schlitten', 'xmas-schnee': 'Schneegestöber', 'xmas-geschenke': 'Geschenkeregen', 'xmas-baum': 'Weihnachtsbaum', 'xmas-schneemann': 'Schneemann',
   'xmas-rentier': 'Rentier', 'xmas-lebkuchen': 'Lebkuchenmann', 'xmas-kugeln': 'Christbaumkugeln', 'xmas-sternschnuppe': 'Weihnachtsstern', 'xmas-elfen': 'Wichtel',
   'xa-folgen': 'Weihnachten: Neuer Follower', 'xa-teilen': 'Weihnachten: Live geteilt', 'xa-superfan': 'Weihnachten: Superfan', 'xa-likeziel': 'Weihnachten: Like-Ziel', 'xa-stufe-klein': 'Weihnachten: kleine Geschenke'
 };
-const ICON = { airhorn: '📯', torjubel: '⚽', trommelwirbel: '🥁', applaus: '👏', konfetti: '🎉', verlosung: '🎡', fanfare: '🎺',
+const ICON = { 'silv-raketen': '🚀', 'silv-jahr': '🥇', 'silv-korken': '🍾', 'silv-anstossen': '🥂', 'silv-wunderkerzen': '🎇', 'silv-schwein': '🐷', 'silv-glocke': '🔔', airhorn: '📯', torjubel: '⚽', trommelwirbel: '🥁', applaus: '👏', konfetti: '🎉', verlosung: '🎡', fanfare: '🎺',
   lacher: '😂', wow: '🤩', rimshot: '🥁', herzregen: '💖', partyalarm: '🚨',
   'xmas-schlitten': '🛷', 'xmas-schnee': '❄️', 'xmas-geschenke': '🎁', 'xmas-baum': '🎄', 'xmas-schneemann': '⛄',
   'xmas-rentier': '🦌', 'xmas-lebkuchen': '🍪', 'xmas-kugeln': '🔴', 'xmas-sternschnuppe': '🌟', 'xmas-elfen': '🧝‍♂️' };
@@ -36,7 +37,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -70,6 +71,7 @@ add('slogans', { type: 'textarea', label: 'Slogans (je Zeile einer)', value: SLO
 add('sloganSekunden', { type: 'number', label: 'Wechsel alle … Sekunden', value: 8, ...vis('banner') });
 
 add('nameAn', { type: 'checkbox', label: 'Namen animiert einblenden', value: true, ...vis('name') });
+add('geschenkBildAn', { type: 'checkbox', label: 'Bild des Geschenks beim Namen zeigen (Originalbild, sonst Symbol)', value: true, ...vis('name') });
 add('profilbildAn', { type: 'checkbox', label: 'Profilbild zeigen', value: true, ...vis('name') });
 add('plattformAn', { type: 'checkbox', label: 'Plattform anzeigen (TikTok / Twitch)', value: true, ...vis('name') });
 // Sprachausgabe: Stimme und Schlüssel stehen im Studio unter „Sprachausgabe“, hier die Texte. Platzhalter {NAME} {ANZAHL} {GESCHENK} {MONATE} {ZUSCHAUER} {PLATTFORM}
@@ -282,7 +284,7 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
   add('wunschModus', { type: 'dropdown', label: 'Ablauf', value: 'abstimmung', options: { abstimmung: 'Abstimmung: erster Wunsch startet eine Runde, die meisten Stimmen gewinnen', sofort: 'Sofort: der Wunsch wird direkt gespielt' }, ...vis('wunsch') });
   add('wunschDauer', { type: 'number', label: 'Abstimmung läuft … Sekunden', value: 45, ...vis('wunsch') });
   add('wunschSperreMin', { type: 'number', label: 'Danach … Minuten keine neuen Wünsche', value: 5, ...vis('wunsch') });
-  add('wunschGenres', { type: 'input', label: 'Nur diese Genres erlauben (IDs mit Komma, leer = alle): standard, hype, funk, chill, lofi, fantasy, space, synthwave, chiptune, mittelalter, mystisch, weihnachten', value: '', ...vis('wunsch') });
+  add('wunschGenres', { type: 'input', label: 'Nur diese Genres erlauben (IDs mit Komma, leer = alle): standard, hype, funk, chill, lofi, fantasy, space, synthwave, chiptune, mittelalter, mystisch, weihnachten, silvester', value: '', ...vis('wunsch') });
   add('wunschX', { type: 'slider', label: 'Hochkant · Kasten: Mitte von links', value: 50, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis('wunsch') });
   add('wunschY', { type: 'slider', label: 'Hochkant · Kasten: Mitte von oben', value: 30, options: { min: 2, max: 98, step: 0.5, suffix: ' %' }, ...vis('wunsch') });
   add('wunschQX', { type: 'slider', label: 'Quer · Kasten: Mitte von links', value: 82, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis('wunsch') });
@@ -296,9 +298,22 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
   add('abspannY', { type: 'slider', label: 'Hochkant · Abspann: Mitte von oben', value: 72, options: { min: 20, max: 95, step: 0.5, suffix: ' %' }, ...vis('abspann') });
   add('abspannQY', { type: 'slider', label: 'Quer · Abspann: Mitte von oben', value: 74, options: { min: 20, max: 95, step: 0.5, suffix: ' %' }, ...vis('abspann') });
 
+  add('silvText', { type: 'input', label: 'Kleine Uhr ({ZEIT}, {JAHR}) – läuft mit dem Look „Silvester“ oder per Tablet-Knopf „Countdown-Uhr“', value: 'Noch {ZEIT} bis {JAHR}', ...vis('silvester') });
+  add('silvAbStd', { type: 'number', label: 'Uhr erst ab … Stunden vor Mitternacht zeigen', value: 24, ...vis('silvester') });
+  add('silvVorlauf', { type: 'number', label: 'Countdown um … Sekunden vorziehen (Verzögerung des Streams, damit die Null bei den Zuschauern pünktlich kommt; 0 = genau Mitternacht)', value: 0, ...vis('silvester') });
+  add('silvFroh', { type: 'input', label: 'Text um Mitternacht (Zeile 1 | Zeile 2)', value: 'Frohes neues Jahr | {JAHR}', ...vis('silvester') });
+  add('silvDankeMin', { type: 'number', label: '„Danke für das alte Jahr“ mit den Top-Unterstützern des Streams von selbst … Minuten vor Mitternacht (0 = nur per Knopf)', value: 10, ...vis('silvester') });
+  add('silvGeschenke', { type: 'checkbox', label: 'Im Silvester-Look zündet jedes Geschenk eine Rakete mit dem Namen', value: true, ...vis('silvester') });
+  add('silvGrossAb', { type: 'number', label: 'Ab … Münzen/Bits ein ganzes Feuerwerk', value: 100, ...vis('silvester') });
+  add('silvTonLaut', { type: 'slider', label: 'Lautstärke der Knaller und Schläge', value: 100, options: { min: 0, max: 100, step: 5, suffix: ' %' }, ...vis('silvester') });
+  add('silvRad', { type: 'checkbox', label: 'Im Silvester-Look das Silvester-Glücksrad verwenden', value: true, ...vis('silvester') });
+  add('silvRadFelder', { type: 'textarea', rows: 10, label: 'Silvester-Glücksrad, je Zeile: Text | Gewicht | Aktion', value: ['Vorsatz verraten | 2', 'Orakel-Spruch | 2 | orakel', 'Silvester-Tanz | 2', '10 Liegestütze', 'Peinlichster Moment des Jahres', 'Feuerwerk! | 1 | effekt:feuerwerk', 'Mit Wasser anstoßen', 'Schönster Stream-Moment', 'Disco! | 1 | effekt:disco', 'Zuschauer stellt eine Frage'].join('\n'), ...vis('silvester') });
+  add('silvOrakel', { type: 'textarea', rows: 12, label: 'Orakel-Sprüche (je Zeile einer, {JAHR} möglich)', value: ['{JAHR} wird dein Loot endlich legendär.', 'Du wirst {JAHR} öfter „nur noch eine Runde“ sagen als je zuvor.', 'Ein Fremder im Chat wird dein bester Mitspieler.', 'Dein Internet hält durch. Meistens.', 'Du findest etwas wieder, das du längst aufgegeben hast. Vermutlich eine Socke.', 'Jemand denkt gerade an dich. Es ist der Endboss.', '{JAHR} gewinnst du ein Spiel, bei dem du es nicht erwartest.', 'Der erste Vorsatz hält bis zum 3. Januar. Der zweite länger.', 'Dich erwartet ein Lachanfall zur völlig falschen Zeit.', 'Du triffst eine gute Entscheidung. Sie hat mit Pizza zu tun.', 'Ein Update kommt genau dann, wenn du es eilig hast.', 'Die Sterne sagen: ein Schluck Wasser wäre jetzt gut.'].join('\n'), ...vis('silvester') });
+  pos('silv', 'silvester', 'kleine Uhr', 50, 21.5, 50, 24, 100, 100);
+
   add('effAn', { type: 'checkbox', label: 'Geschenk-Effekte an', value: true, ...vis('effekt') });
   add('effDauer', { type: 'number', label: 'Effekt läuft … Sekunden (gleicher Effekt nochmal = verlängert)', value: 30, ...vis('effekt') });
-  add('effZuordnung', { type: 'textarea', rows: 6, label: 'Zuordnung (je Zeile: geschenkname = effekt; Effekte: schnee, konfetti, herzen, sterne, disco)', value: 'Snowflake = schnee\nSnowman = schnee\nConfetti = konfetti\nHeart Me = herzen\nFinger Heart = herzen\nGalaxy = sterne\nDisco Ball = disco', ...vis('effekt') });
+  add('effZuordnung', { type: 'textarea', rows: 6, label: 'Zuordnung (je Zeile: geschenkname = effekt; Effekte: schnee, konfetti, herzen, sterne, disco, feuerwerk)', value: 'Snowflake = schnee\nSnowman = schnee\nConfetti = konfetti\nHeart Me = herzen\nFinger Heart = herzen\nGalaxy = sterne\nDisco Ball = disco', ...vis('effekt') });
   add('effAbMuenzen', { type: 'number', label: 'Außerdem: jedes Geschenk ab … Münzen löst einen zufälligen Effekt aus (0 = aus)', value: 0, ...vis('effekt') });
   add('effHue', { type: 'checkbox', label: 'Licht (Hue) macht mit', value: true, ...vis('effekt') });
   add('effMenge', { type: 'slider', label: 'Menge', value: 100, options: { min: 20, max: 250, step: 10, suffix: ' %' }, ...vis('effekt') });
@@ -354,8 +369,9 @@ aadd('modus1Name', { type: 'input', label: 'Name Modus 1 (nur alte Lumia-Steueru
 aadd('modus2Name', { type: 'input', label: 'Name Modus 2 (nur alte Lumia-Steuerung)', value: 'Zockmodus' });
 aadd('modus2Ico', { type: 'input', label: 'Symbol Modus 2', value: '🎮' });
 aadd('knoepfe', { type: 'textarea', rows: 14, label: 'Knöpfe (je Zeile: Animation | Beschriftung | Symbol)', value:
-  knoepfe.filter(a => a.gruppe === 'knopf' && !a.id.startsWith('xmas-')).map(a => `${a.id} | ${a.label} | ${ICON[a.id] || '✨'}`).join('\n') });
+  knoepfe.filter(a => a.gruppe === 'knopf' && !/^(xmas|silv)-/.test(a.id)).map(a => `${a.id} | ${a.label} | ${ICON[a.id] || '✨'}`).join('\n') });
 aadd('effekteAn', { type: 'checkbox', label: 'Bereich „Effekte“ (Schnee, Konfetti, Herzen, Sterne, Disco) zeigen', value: true });
+aadd('silvesterAn', { type: 'checkbox', label: 'Bereich „Silvester“ (Countdown, Raketen, Animationen) zeigen', value: true });
 aadd('weihnachtAn', { type: 'checkbox', label: 'Bereich „Weihnachten“ (Animationen + Sounds) zeigen', value: true });
 aadd('youtubeAn', { type: 'checkbox', label: 'Bereich „YouTube-Sounds“ zeigen', value: true });
 aadd('mitmachenAn', { type: 'checkbox', label: 'Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen', value: true });

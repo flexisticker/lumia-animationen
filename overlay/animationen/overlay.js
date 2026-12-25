@@ -210,6 +210,7 @@ function enqueue(item) {
 }
 
 function next() {
+  if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
   playing = queue.shift() || null;
   if (!playing) return;
   const item = playing;
@@ -330,11 +331,19 @@ function finish(item) {
 const GIFT_COLORS = { rose: ['#ff2e63', '#ff9ec7'], loewe: ['#ffb300', '#fff1a8'], galaxie: ['#7c4dff', '#4dd0ff'],
   universum: ['#7c4dff', '#ffd54f'], teamherz: ['#ff4f8b', '#ffd54f'], folgen: ['#ff3d7f', '#ff9ec7'] };
 function el(t, c, x) { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+// Originalbild des Geschenks neben Profilbild/Namen; kommt keins (oder lädt es nicht), steht dort das passende Symbol
+function geschenkBildZeigen(card, g) {
+  if (!g || D.geschenkBildAn === false || !(g.bild || g.ico)) return;
+  const b = el('div', 'geschenk-bild', g.ico || ''), kopf = card.querySelector('.avatar');
+  if (/^https:\/\//.test(g.bild || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.onload = () => { b.replaceChildren(im); b.classList.add('echt'); }; im.src = g.bild; }
+  if (kopf) { const z = el('div', 'kopfzeile'); kopf.replaceWith(z); z.append(kopf, b); } else card.append(b);
+}
 function showCard(item) {
   const [c1, c2] = GIFT_COLORS[item.anim.id] || [D.nameFarbe1 || '#ff3d7f', D.nameFarbe2 || '#ffb347'];
   const card = el('div', 'card');
   card.style.setProperty('--c1', c1); card.style.setProperty('--c2', c2);
   if (item.avatar && on('profilbildAn')) { const img = el('img', 'avatar'); img.src = item.avatar; img.alt = ''; card.append(img); }
+  geschenkBildZeigen(card, item.geschenk);
   const name = el('div', 'name');
   const user = String(item.user).slice(0, 24);
   [...user].forEach((ch, i) => { const s = el('span', null, ch === ' ' ? ' ' : ch); s.style.animationDelay = (0.25 + i * 0.045) + 's'; name.append(s); });
@@ -534,7 +543,7 @@ function handleAlert(data) {
     const amount = Number(s.giftAmount) || 1;
     const coins = (Number(s.coins) || Number(s.value) || 1) * amount;
     if (coins < num(D.minMuenzen, 1)) return;
-    alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
+    alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, geschenk: data.geschenk, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
       text: (D.geschenkText || 'schickt {GESCHENK}').replace('{GESCHENK}', s.giftName || 'ein Geschenk') }, data);
     return;
   }
@@ -560,7 +569,7 @@ function handleContent(raw) {
   if (c.id === 'streamprint') { spZwang = c.an === undefined ? !spManual : c.an; if (c.an === undefined) spManual = !spManual; spUpdate(); return; }
   if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
-  if (c.id === 'abspann') { abspannZeigen(true); return; }
+  if (c.id === 'abspann') { abspannZeigen(true, c.titel); return; }
   // Ankündigung fürs Teilen – Schatzkiste und Geschenketüte selbst startet Michael in TikTok, dafür gibt es keine Schnittstelle
   const VERLOSUNG = { schatz: ['schatzkiste', D.schatzText, 'Schatzkiste! | Jetzt Stream teilen & mitmachen', D.ttsSchatz], tuete: ['yt-geschenk', D.tueteText, 'Geschenketüte! | Jetzt Stream teilen & mitmachen', D.ttsTuete] };
   if (Object.hasOwn(VERLOSUNG, c.id)) {
@@ -679,7 +688,7 @@ function showScene(id) {
   if (secs) sceneTimer = setTimeout(() => scene.classList.remove('show'), secs * 1000);
 }
 
-window.MM = { handleAlert, handleContent, likeBurst, showScene, busy: () => !!playing || queue.length > 0 || scene.classList.contains('show') };
+window.MM = { stand: () => ({ funken: fw.length, effekt: efArt, laeuft: playing ? playing.anim.id : '', warten: queue.length }), handleAlert, handleContent, likeBurst, showScene, busy: () => silvLaeuft() || !!playing || queue.length > 0 || scene.classList.contains('show') };
 
 // ---------- Chat-Einblendung ----------
 let chatManual = false, chatZwang = null;
@@ -833,7 +842,7 @@ function radMalen(felder) {
 }
 function radKlack() { if (D.radTon === false) return; try { radTon ||= new AudioContext(); const o = radTon.createOscillator(), g = radTon.createGain(), t = radTon.currentTime; o.type = 'triangle'; o.frequency.value = 1500; g.gain.setValueAtTime(num(D.lautstaerke, 80) / 100 * .22, t); g.gain.exponentialRampToValueAtTime(.001, t + .035); o.connect(g).connect(radTon.destination); o.start(t); o.stop(t + .04); } catch (e) {} }
 function radZeigen(x) {
-  const n = (x.felder || []).length; if (!n) return; radWeg(); tafelBox.classList.remove('show'); radMalen(x.felder);
+  const n = (x.felder || []).length; if (!n) return; radWeg(); orakelBox.classList.remove('show'); tafelBox.classList.remove('show'); radMalen(x.felder);
   const kopf = radBox.querySelector('.rad-kopf'), erg = radBox.querySelector('.rad-erg'), w = 360 / n; kopf.replaceChildren(el('span', '', x.name ? x.name + ' dreht am Rad!' : 'Das Glücksrad dreht sich!')); erg.replaceChildren(); radBox.classList.add('show');
   const ziel = 360 * Math.max(4, Math.round(x.dreh / 1000)) - x.i * w + ((x.versatz ?? .5) - .5) * w * .7;   // nie genau auf der Linie
   radAnim = radC.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${ziel}deg)` }], { duration: x.dreh, delay: 500, easing: 'cubic-bezier(.12,.62,.08,1)', fill: 'both' });
@@ -883,20 +892,23 @@ function extraZeigen(x) {
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
   if (x.typ === 'tafel') return tafelZeigen(x);
-  if (x.typ === 'stopp') { radWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'silvester') return silvSetzen(x);
+  if (x.typ === 'rakete') { for (let i = 0; i < Math.min(5, x.n || 1); i++) setTimeout(() => fwRakete(i ? '' : x.name, true), i * 380); return; }
+  if (x.typ === 'orakel') return orakelZeigen(x);
+  if (x.typ === 'stopp') { radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 
 // ---------- Abspann: Top-Unterstützer bei der Ende-Ansage ----------
 const abspann = document.getElementById('abspann');
 let abspannTimer = null;
-async function abspannZeigen(allein) {
+async function abspannZeigen(allein, titel) {
   clearTimeout(abspannTimer);
   let d = { liste: [] }; try { d = await (await fetch('/api/top')).json(); } catch (e) {}
   const liste = abspann.querySelector('.ab-liste'); liste.replaceChildren();
   const l = d.liste || [];
   if (!l.length && !D.abspannLeer) { abspannWeg(); return; }
-  abspann.querySelector('.ab-titel').textContent = D.abspannTitel ?? '💖 Danke an eure Unterstützung';
+  abspann.querySelector('.ab-titel').textContent = titel || (D.abspannTitel ?? '💖 Danke an eure Unterstützung');
   l.forEach((u, i) => {
     const e = el('div', 'ab-eintrag platz' + (i + 1)), n = el('div', 'ab-name');
     if (PF_ICON[u.plattform]) n.append(pfIcon(u.plattform));
@@ -917,12 +929,13 @@ function efGroesse() { efCv.width = Math.min(innerWidth, 1920); efCv.height = Ma
 addEventListener('resize', efGroesse); efGroesse();
 const EF_FARBEN = { konfetti: ['#ff2e63', '#ffd54f', '#00e5ff', '#7cff6b', '#b388ff', '#ff9f43'], herzen: ['#ff2e63', '#ff6fa5', '#ff9ec7', '#e0115f'], sterne: ['#ffd54f', '#fff3c4', '#ffe082', '#b388ff'] };
 function effektStart(art, ms) {
-  if (art === 'aus') { efBis = 0; efArt = ''; clearTimeout(disco.t); disco.classList.remove('an'); efTeile.length = 0; return; }
+  if (art === 'aus') { efBis = 0; efArt = ''; clearTimeout(disco.t); disco.classList.remove('an'); efTeile.length = 0; fw.length = 0; return; }
   efArt = art; efBis = performance.now() + ms;
   disco.classList.toggle('an', art === 'disco');
   if (art === 'disco') { clearTimeout(disco.t); disco.t = setTimeout(() => disco.classList.remove('an'), ms); }
-  if (!efLauf) { efLauf = true; efLetzt = performance.now(); requestAnimationFrame(efSchleife); }
+  efAn();
 }
+function efAn() { if (!efLauf) { efLauf = true; efLetzt = performance.now(); requestAnimationFrame(efSchleife); } }
 function efNeu(art) {
   const W = efCv.width, H = efCv.height, s = H / 900, f = EF_FARBEN[art] || ['#fff'];
   const t = { art, x: Math.random() * W, y: -20 * s, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .1, c: f[Math.floor(Math.random() * f.length)], ph: Math.random() * 6.3 };
@@ -936,7 +949,8 @@ function efStern(x, y, r, rot) { efc.beginPath(); for (let i = 0; i < 10; i++) {
 function efSchleife(t) {
   const dt = Math.min(3, (t - efLetzt) / 16.7); efLetzt = t;
   const W = efCv.width, H = efCv.height, aktiv = t < efBis && efArt && efArt !== 'disco';
-  if (aktiv && efTeile.length < 700) { const rate = { schnee: 3, konfetti: 2.2, herzen: .8, sterne: .9 }[efArt] || 1; let n = rate * num(D.effMenge, 100) / 100 * dt * (W / 1080);
+  if (aktiv && efArt === 'feuerwerk' && t > fwNaechste) { const voll = silvPhaseJetzt() === 'froh' ? .45 : 1; fwNaechste = t + (260 + Math.random() * 520) * voll * 100 / Math.max(20, num(D.effMenge, 100)); fwRakete('', Math.random() < .3); }
+  if (aktiv && efArt !== 'feuerwerk' && efTeile.length < 700) { const rate = { schnee: 3, konfetti: 2.2, herzen: .8, sterne: .9 }[efArt] || 1; let n = rate * num(D.effMenge, 100) / 100 * dt * (W / 1080);
     while (n > 0) { if (n >= 1 || Math.random() < n) efNeu(efArt); n--; } }
   efc.clearRect(0, 0, W, H);
   for (let i = efTeile.length - 1; i >= 0; i--) {
@@ -949,5 +963,87 @@ function efSchleife(t) {
     efc.restore();
     if (p.y > H + 40) efTeile.splice(i, 1);
   }
-  if (aktiv || efTeile.length) requestAnimationFrame(efSchleife); else { efLauf = false; efc.clearRect(0, 0, W, H); }
+  if (fw.length) fwMalen(dt);
+  if (aktiv || efTeile.length || fw.length) requestAnimationFrame(efSchleife); else { efLauf = false; efc.clearRect(0, 0, W, H); }
+}
+
+
+// ---------- Feuerwerk: Raketen steigen auf und platzen (Canvas #effekt), auf Wunsch mit dem Namen in der Explosion ----------
+var fw = [], fwNaechste = 0, fwTon = 0;
+const FW_FARBEN = [['#ffd54f', '#fff3c4'], ['#ff2e63', '#ffb3c7'], ['#00e5ff', '#d5fbff'], ['#7cff6b', '#eaffd9'], ['#b388ff', '#ffd6ff'], ['#ff8a00', '#ffe0a3']];
+function fwSound(datei, laut, abstand) { const t = performance.now(); if (t < fwTon) return; fwTon = t + abstand; sfx('/sounds/' + datei + '.mp3', laut * num(D.silvTonLaut, 100) / 100); }
+function fwRakete(name, ton) {
+  if (fw.length > 1800) return; const W = efCv.width, H = efCv.height, f = FW_FARBEN[Math.floor(Math.random() * FW_FARBEN.length)];
+  fw.push({ rakete: true, x: W * (name ? .3 + Math.random() * .4 : .1 + Math.random() * .8), y: H, vx: (Math.random() - .5) * W * .0012, ziel: H * (name ? .3 : .12 + Math.random() * .32), f, name: String(name || ''), ton });
+  if (ton) fwSound('silv-rakete', 45, 900); efAn();
+}
+function fwPlatzen(p) {
+  const s = efCv.height / 900, art = Math.floor(Math.random() * 4), n = p.name ? 120 : 70 + Math.floor(Math.random() * 40), v = (p.name ? 7.2 : 5 + Math.random() * 2.4) * s;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, k = art === 1 ? 1 : art === 2 ? (i % 2 ? 1 : .55) : .25 + Math.random() * .8;   // Kugel, Ring, Doppelring
+    let vx = Math.cos(a) * v * k, vy = Math.sin(a) * v * k;
+    if (art === 3) { vx = 16 * Math.sin(a) ** 3 / 17 * v; vy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17 * v; }   // Herz
+    fw.push({ x: p.x, y: p.y, vx, vy, l: 1, d: .010 + Math.random() * .008, c: p.f[Math.random() < .3 ? 1 : 0], r: (1.6 + Math.random() * 1.6) * s });
+  }
+  fw.push({ blitz: true, x: p.x, y: p.y, l: 1, d: .08, c: p.f[1], r: 130 * s }); if (p.name) fw.push({ text: p.name, x: p.x, y: p.y, l: 1.6, d: .011, c: p.f[1] });
+  if (p.ton) fwSound('silv-boeller', 40, 700);
+}
+function fwMalen(dt) {
+  const W = efCv.width, H = efCv.height, s = H / 900; efc.save(); efc.globalCompositeOperation = 'lighter'; efc.lineCap = 'round';
+  const neu = [];
+  for (const p of fw) {
+    if (p.rakete) { const vy = Math.max(3 * s, (p.y - p.ziel) * .045 + 2 * s); p.y -= vy * dt; p.x += p.vx * dt; efc.globalAlpha = 1; efc.strokeStyle = p.f[0]; efc.lineWidth = 3 * s; efc.beginPath(); efc.moveTo(p.x, p.y); efc.lineTo(p.x - p.vx * 4, p.y + Math.min(60 * s, vy * 5)); efc.stroke();
+      if (p.y > p.ziel + 6 * s) neu.push(p); else neu.push({ platzt: p }); continue; }
+    p.l -= p.d * dt; if (p.l <= 0) continue; efc.globalAlpha = Math.min(1, p.l * 1.4);
+    if (p.blitz) { const g = efc.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, p.c); g.addColorStop(1, 'transparent'); efc.fillStyle = g; efc.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
+    else if (p.text) { efc.globalCompositeOperation = 'source-over'; let g = 58 * s; efc.font = '900 ' + g + 'px Poppins, system-ui, sans-serif'; const b = efc.measureText(p.text).width; if (b > W * .8) { g *= W * .8 / b; efc.font = '900 ' + g + 'px Poppins, system-ui, sans-serif'; }
+      const x = Math.max(W * .02 + Math.min(b, W * .8) / 2, Math.min(W * .98 - Math.min(b, W * .8) / 2, p.x)); efc.textAlign = 'center'; efc.textBaseline = 'middle'; efc.lineJoin = 'round'; efc.lineWidth = g * .16; efc.strokeStyle = '#14082a'; efc.strokeText(p.text, x, p.y); efc.fillStyle = p.c; efc.fillText(p.text, x, p.y); efc.globalCompositeOperation = 'lighter'; }
+    else { const b = Math.pow(.965, dt); p.vx *= b; p.vy = p.vy * b + .045 * s * dt; p.x += p.vx * dt; p.y += p.vy * dt; efc.strokeStyle = p.c; efc.lineWidth = p.r; efc.beginPath(); efc.moveTo(p.x, p.y); efc.lineTo(p.x - p.vx * 3.2, p.y - p.vy * 3.2); efc.stroke(); }
+    neu.push(p);
+  }
+  efc.restore(); fw = neu.filter(p => !p.platzt); for (const p of neu) if (p.platzt) fwPlatzen(p.platzt);
+}
+
+// ---------- Silvester-Countdown: kleine Uhr → letzte Minute groß → 10 … 1 → Frohes neues Jahr ----------
+// Der Server schickt die Restzeit (nicht die Uhrzeit) – so ist egal, ob die Uhr des Stream-PCs falsch geht.
+var silv = { phase: 'aus' }, silvAlt = '';
+const silvBox = document.getElementById('silv'), silvUhrEl = silvBox.querySelector('.silv-uhr'), silvMitte = silvBox.querySelector('.silv-mitte'), silvBlitz = silvBox.querySelector('.silv-blitz');
+{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', num(D['silv' + q + 'Y'], q ? 24 : 21.5) + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
+function silvRest() { return silv.phase === 'zeit' ? silv.ende - performance.now() : Infinity; }
+function silvPhaseJetzt() { return silv.phase; }
+function silvSperre() { return silvRest() < 11500 || (silv.phase === 'froh' && performance.now() < silv.start + 9000); }
+function silvLaeuft() { return silv.phase === 'froh' || silvRest() < 65000; }
+function silvSetzen(x) {
+  if (x.phase === 'zeit') silv = { phase: 'zeit', ende: performance.now() + x.rest, jahr: x.jahr };
+  else if (x.phase === 'froh') { if (silv.phase !== 'froh') silv = { phase: 'froh', start: performance.now() - (x.seit || 0), ms: x.ms, jahr: x.jahr }; }
+  else silv = { phase: 'aus' };
+  silvTick();
+}
+function silvTick() {
+  const r = silvRest(), jetzt = performance.now(); let stand = 'aus';
+  if (silv.phase === 'froh') { if (jetzt > silv.start + silv.ms) silv = { phase: 'aus' }; else stand = 'froh'; }
+  else if (silv.phase === 'zeit') { const s = Math.max(0, Math.ceil(r / 1000)); stand = r <= 0 ? 'null' : s <= 10 ? 'zahl' + s : s <= 60 ? 'gross' + s : 'uhr' + s; }
+  if (stand === silvAlt) return; const vorher = silvAlt; silvAlt = stand; if (stand === 'null') return;   // die Null meldet der Server – Licht, Musik und Bild gehen zusammen los
+  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art;
+  if (art === 'uhr') { const h = Math.floor(n / 3600), z = x => String(x).padStart(2, '0'), zeit = (h ? h + ':' : '') + z(Math.floor(n / 60) % 60) + ':' + z(n % 60), [vor, nach] = String(D.silvText || 'Noch {ZEIT} bis {JAHR}').replace('{JAHR}', silv.jahr).split('{ZEIT}');
+    silvUhrEl.replaceChildren(document.createTextNode('🎆 ' + (vor || '')), el('b', '', zeit), document.createTextNode(nach || '')); }
+  else if (art === 'gross') { silvMitte.replaceChildren(el('div', 'silv-zeile', silv.jahr + ' beginnt in'), el('div', 'silv-sek', String(n))); }
+  else if (art === 'zahl') { silvMitte.replaceChildren(el('div', 'silv-zahl', String(n))); silvBlitzen(); sfx('/sounds/silv-schlag.mp3', num(D.silvTonLaut, 100)); }
+  else if (art === 'froh') {
+    const [oben, unten] = String(D.silvFroh || 'Frohes neues Jahr | {JAHR}').replace(/\{JAHR\}/g, silv.jahr).split('|').map(x => x.trim());
+    silvMitte.replaceChildren(el('div', 'silv-froh1', oben), el('div', 'silv-froh2', unten || '')); 
+    if (jetzt - silv.start < 1500) { silvBlitzen(); sfx('/sounds/silv-mitternacht.mp3', num(D.silvTonLaut, 100)); setTimeout(() => { if (silv.phase === 'froh') sfx('/sounds/silv-jubel.mp3', num(D.silvTonLaut, 100) * .8); }, 1200); }
+    for (let i = 0; i < 6; i++) setTimeout(() => { if (silv.phase === 'froh') fwRakete('', false); }, i * 120);
+  } else silvMitte.replaceChildren();
+  if (/^froh|^zahl/.test(vorher) && !playing) setTimeout(() => { if (!playing && queue.length) next(); }, 50);
+}
+function silvBlitzen() { silvBlitz.classList.remove('an'); void silvBlitz.offsetWidth; silvBlitz.classList.add('an'); }
+setInterval(() => { silvTick(); if (!playing && queue.length && !silvSperre()) next(); }, 100);
+
+// ---------- Orakel-Spruch ----------
+var orakelBox = document.getElementById('orakel'), orakelT = null;
+function orakelZeigen(x) {
+  clearTimeout(orakelT); radWeg(); tafelBox.classList.remove('show');
+  orakelBox.replaceChildren(el('div', 'or-kugel', '🔮'), el('div', 'or-kopf', x.name ? 'Das Orakel für ' + x.name : 'Das Orakel spricht'), el('div', 'or-text', String(x.text || '').replace(/\{JAHR\}/g, x.jahr || '')));
+  orakelBox.classList.add('show'); orakelT = setTimeout(() => orakelBox.classList.remove('show'), 10000);
 }

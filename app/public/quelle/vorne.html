@@ -255,6 +255,34 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
 /* Tafel/Rad brauchen Platz: Drucker so lange weg */
 .sp { transition: opacity .4s, transform .7s cubic-bezier(.2,1.4,.4,1); } body:has(.tafel.show, .rad.show) .sp { opacity: 0; }
 .zettel b.lang { font-size: 7cqw; } .zettel b.sehrlang { font-size: 5.2cqw; }
+
+/* Originalbild des Geschenks in der Namenskarte */
+.kopfzeile { display: flex; justify-content: center; align-items: center; gap: 1.2vh; }
+.geschenk-bild { font-size: 8vh; line-height: 1; height: 9vh; display: grid; place-items: center; filter: drop-shadow(0 .4vh 1vh rgba(0,0,0,.65)); animation: geschenkRein .7s .15s cubic-bezier(.2,1.5,.4,1) both; }
+.geschenk-bild img { height: 11vh; max-width: 22vh; object-fit: contain; display: block; }
+.geschenk-bild.echt { height: 11vh; }
+@keyframes geschenkRein { from { transform: scale(0) rotate(-25deg); } }
+
+/* Silvester-Countdown */
+.silv { position: fixed; inset: 0; z-index: 24; pointer-events: none; font-weight: 900; color: #fff; text-align: center; }
+.silv-uhr, .silv-mitte { display: none; }
+.silv[data-art=uhr] .silv-uhr { display: block; position: absolute; left: var(--siX, 50%); top: var(--siY, 20%); translate: -50% -50%; scale: var(--siG, 1); white-space: nowrap; font-size: 2.3vh; font-weight: 700; padding: .5em 1.1em; border-radius: 2em;
+  background: linear-gradient(180deg, rgba(30,18,60,.86), rgba(12,8,30,.86)); border: .16em solid #ffc94d; }
+.silv-uhr b { font-variant-numeric: tabular-nums; color: #ffd76a; font-size: 1.25em; font-weight: 900; margin: 0 .1em; }
+.silv:is([data-art=gross], [data-art=zahl], [data-art=froh]) .silv-mitte { display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; inset: 0; }
+.silv[data-art=gross] .silv-mitte { inset: 19% 0 auto; } body.quer .silv[data-art=gross] .silv-mitte { inset: 21% 0 auto; }
+.silv-mitte > div { color: #ffe9a8; background: linear-gradient(180deg, #fffbe6 12%, #ffd34d 48%, #e08a00 88%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 .03em 0 #4a2300) drop-shadow(0 .05em .1em rgba(0,0,0,.85)); line-height: 1.05; }
+.silv-zeile { font-size: min(4.6vh, 8vw); }
+.silv-sek { font-size: min(17vh, 34vw); font-variant-numeric: tabular-nums; animation: silvPuls .9s ease-out; }
+.silv-zahl { font-size: min(62vh, 92vw); font-variant-numeric: tabular-nums; animation: silvZahl .98s cubic-bezier(.15,1.2,.3,1) both; }
+.silv-froh1 { font-size: min(11vh, 10.5vw); padding: 0 .2em; animation: silvZahl 1s cubic-bezier(.15,1.4,.3,1) both; }
+.silv-froh2 { font-size: min(34vh, 40vw); animation: silvZahl 1.1s .15s cubic-bezier(.15,1.4,.3,1) both; }
+.silv-blitz { position: absolute; inset: 0; background: #fff; opacity: 0; } .silv-blitz.an { animation: silvBlitz .5s ease-out; }
+@keyframes silvBlitz { from { opacity: .62; } to { opacity: 0; } }
+@keyframes silvPuls { from { transform: scale(1.18); } }
+@keyframes silvZahl { from { transform: scale(2.2); opacity: 0; } 25% { opacity: 1; } }
+.orakel { position: fixed; z-index: 9; left: 50%; top: 42%; translate: -50% -50%; width: min(84vw, 62vh); padding: 2.6vh 3vh 3vh; text-align: center; color: #fff; border-radius: 3vh; border: .4vh solid #b388ff; background: radial-gradient(circle at 50% 0, #4a2a8a, #160b30 75%); opacity: 0; transform: scale(.7); transition: opacity .35s, transform .45s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
+.orakel.show { opacity: 1; transform: none; } .or-kugel { font-size: 9vh; line-height: 1.1; } .or-kopf { font-size: 2.4vh; font-weight: 700; color: #ffd76a; overflow-wrap: anywhere; } .or-text { font-size: 3.5vh; font-weight: 800; line-height: 1.25; margin-top: 1vh; }
 </style></head>
 <body><div id="banner" class="banner"><span id="bannerText"></span></div>
 <div id="logo" class="logo"><div class="logo-hype"><div class="logo-bild"></div></div></div>
@@ -268,6 +296,8 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
 <div id="wunsch" class="wunsch"></div>
 <div id="rad" class="rad"><div class="rad-kopf"></div><div class="rad-feld"><canvas width="900" height="900"></canvas><div class="rad-zeiger"></div><div class="rad-mitte">★</div></div><div class="rad-erg"></div></div>
 <div id="tafel" class="tafel"></div>
+<div id="orakel" class="orakel"></div>
+<div id="silv" class="silv"><i class="silv-blitz"></i><div class="silv-uhr"></div><div class="silv-mitte"></div></div>
 <div id="abspann" class="abspann"><div class="ab-titel"></div><div class="ab-fenster"><div class="ab-liste"></div></div></div>
 <div id="ziel" class="ziel"><div class="ziel-kopf"><span class="ziel-titel"></span><span class="ziel-zahl"></span></div><div class="ziel-bahn"><div class="ziel-fuell"><div class="ziel-glanz"></div></div></div></div>
 <div id="sp" class="sp"><div class="sp-glow"></div><iframe id="spFrame" title="StreamPrint" allow="autoplay"></iframe><div id="bon" class="bon"><div class="bon-rolle"></div><div class="bon-geraet"><i class="bon-deckel"></i><i class="bon-schlitz"></i><b>MICHA<small>LIVE · THERMO</small></b><i class="bon-led"></i><i class="bon-gitter"></i></div></div></div>
@@ -307,7 +337,7 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
       const musikMsg = m => { if (!m) return; window.MM_MUSIK = m; emit('overlaycontent', { content: 'musik:' + JSON.stringify(m) }); };
       es.addEventListener('hallo', e => { const d = JSON.parse(e.data);
         // Neuer Programmstand (Update) → Seite neu laden, sobald nichts läuft (sonst lief alter Code weiter, bis man in OBS neu lädt)
-        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
@@ -336,7 +366,7 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
   };
 })();
 </script>
-<script>window.MM_LIST = [{"id":"rose","gruppe":"geschenk","match":["Rose","Rosa"],"datei":"rose.mp4","quer":"rose-quer.mp4","label":"Rose"},{"id":"gg","gruppe":"geschenk","match":["GG"],"datei":"gg.mp4","quer":"gg-quer.mp4","label":"GG"},{"id":"tiktok","gruppe":"geschenk","match":["TikTok"],"datei":"tiktok.mp4","quer":"tiktok-quer.mp4","label":"TikTok"},{"id":"fingerherz","gruppe":"geschenk","match":["Finger Heart","Fingerherz"],"datei":"fingerherz.mp4","quer":"fingerherz-quer.mp4","label":"Fingerherz"},{"id":"teamherz","gruppe":"geschenk","match":["Team Heart","Teamherz","Heart Me"],"datei":"teamherz.mp4","quer":"teamherz-quer.mp4","label":"Teamherz"},{"id":"donut","gruppe":"geschenk","match":["Doughnut","Donut"],"datei":"donut.mp4","quer":"donut-quer.mp4","label":"Donut"},{"id":"parfuem","gruppe":"geschenk","match":["Perfume","Parfüm"],"datei":"parfuem.mp4","quer":"parfuem-quer.mp4","label":"Parfüm"},{"id":"handherzen","gruppe":"geschenk","match":["Hand Hearts","Hand-Herzen"],"datei":"handherzen.mp4","quer":"handherzen-quer.mp4","label":"Hand-Herzen"},{"id":"sonnenbrille","gruppe":"geschenk","match":["Sunglasses","Sonnenbrille"],"datei":"sonnenbrille.mp4","quer":"sonnenbrille-quer.mp4","label":"Sonnenbrille"},{"id":"kanone","gruppe":"geschenk","match":["Money Gun","Confetti","Kanone","Konfetti"],"datei":"kanone.mp4","quer":"kanone-quer.mp4","label":"Konfetti-Kanone"},{"id":"corgi","gruppe":"geschenk","match":["Corgi"],"datei":"corgi.mp4","quer":"corgi-quer.mp4","label":"Corgi"},{"id":"kueken","gruppe":"geschenk","match":["Baby Chicks","Küken"],"datei":"kueken.mp4","quer":"kueken-quer.mp4","label":"Küken"},{"id":"galaxie","gruppe":"geschenk","match":["Galaxy","Galaxie"],"datei":"galaxie.mp4","quer":"galaxie-quer.mp4","label":"Galaxie"},{"id":"loewe","gruppe":"geschenk","match":["Lion","Löwe"],"datei":"loewe.mp4","quer":"loewe-quer.mp4","label":"Löwe"},{"id":"universum","gruppe":"geschenk","match":["Universe","Universum"],"datei":"universum.mp4","quer":"universum-quer.mp4","label":"Universum"},{"id":"daumenhoch","gruppe":"geschenk","match":["Thumbs Up","Daumen hoch","Like"],"datei":"daumenhoch.mp4","quer":"daumenhoch-quer.mp4","label":"Daumen hoch"},{"id":"lebkuchenherz","gruppe":"geschenk","match":["Gingerbread Heart","Lebkuchenherz","Gingerbread","Lebkuchen"],"datei":"lebkuchenherz.mp4","quer":"lebkuchenherz-quer.mp4","label":"Lebkuchenherz"},{"id":"herz","gruppe":"geschenk","match":["Heart","Herz"],"datei":"herz.mp4","quer":"herz-quer.mp4","label":"Herz"},{"id":"eiswaffel","gruppe":"geschenk","match":["Ice Cream Cone","Ice Cream","Eiswaffel","Eistüte","Eis"],"datei":"eiswaffel.mp4","quer":"eiswaffel-quer.mp4","label":"Eiswaffel"},{"id":"freundschaftskette","gruppe":"geschenk","match":["Friendship Necklace","Freundschaftskette","Freundschaftsband"],"datei":"freundschaftskette.mp4","quer":"freundschaftskette-quer.mp4","label":"Freundschaftskette"},{"id":"kappe","gruppe":"geschenk","match":["Cap","Kappe","Basecap"],"datei":"kappe.mp4","quer":"kappe-quer.mp4","label":"Kappe"},{"id":"hut","gruppe":"geschenk","match":["Hat and Mustache","Hut und Schnurrbart","Hut & Schnurrbart","Hat & Mustache"],"datei":"hut.mp4","quer":"hut-quer.mp4","label":"Hut & Schnurrbart"},{"id":"schwan","gruppe":"geschenk","match":["Swan","Schwan"],"datei":"schwan.mp4","quer":"schwan-quer.mp4","label":"Schwan"},{"id":"kranich","gruppe":"geschenk","match":["Paper Crane","Papierkranich","Kranich"],"datei":"kranich.mp4","quer":"kranich-quer.mp4","label":"Papierkranich"},{"id":"liebdich","gruppe":"geschenk","match":["Love you","I love you","Ich liebe dich","Hab dich lieb","Love You"],"datei":"liebdich.mp4","quer":"liebdich-quer.mp4","label":"Ich liebe dich"},{"id":"mikrofon","gruppe":"geschenk","match":["Mic","Microphone","Mikrofon","Mikro"],"datei":"mikrofon.mp4","quer":"mikrofon-quer.mp4","label":"Mikrofon"},{"id":"zug","gruppe":"geschenk","match":["Train","Zug"],"datei":"zug.mp4","quer":"zug-quer.mp4","label":"Zug"},{"id":"feuerwerk","gruppe":"geschenk","match":["Fireworks","Feuerwerk","Firework"],"datei":"feuerwerk.mp4","quer":"feuerwerk-quer.mp4","label":"Feuerwerk"},{"id":"wal","gruppe":"geschenk","match":["Whale diving","Whale Diving","Whale","Wal","Walsprung"],"datei":"wal.mp4","quer":"wal-quer.mp4","label":"Wal"},{"id":"motorrad","gruppe":"geschenk","match":["Motorcycle","Motorrad"],"datei":"motorrad.mp4","quer":"motorrad-quer.mp4","label":"Motorrad"},{"id":"privatjet","gruppe":"geschenk","match":["Private Jet","Privatjet","Jet"],"datei":"privatjet.mp4","quer":"privatjet-quer.mp4","label":"Privatjet"},{"id":"sportwagen","gruppe":"geschenk","match":["Sports Car","Sportwagen","Sports car","Auto"],"datei":"sportwagen.mp4","quer":"sportwagen-quer.mp4","label":"Sportwagen"},{"id":"einhorn","gruppe":"geschenk","match":["Unicorn Fantasy","Einhorn-Fantasie","Unicorn","Einhorn"],"datei":"einhorn.mp4","quer":"einhorn-quer.mp4","label":"Einhorn"},{"id":"interstellar","gruppe":"geschenk","match":["Interstellar"],"datei":"interstellar.mp4","quer":"interstellar-quer.mp4","label":"Interstellar"},{"id":"rosanebel","gruppe":"geschenk","match":["Rosa Nebula","Rosa Nebel","Rose Nebula","Nebula"],"datei":"rosanebel.mp4","quer":"rosanebel-quer.mp4","label":"Rosa Nebel"},{"id":"falke","gruppe":"geschenk","match":["Falcon","Falke"],"datei":"falke.mp4","quer":"falke-quer.mp4","label":"Falke"},{"id":"shuttle","gruppe":"geschenk","match":["TikTok Shuttle","Shuttle","Space Shuttle","Weltraum-Shuttle","Rakete","Rocket"],"datei":"shuttle.mp4","quer":"shuttle-quer.mp4","label":"Weltraum-Shuttle"},{"id":"stufe-klein","gruppe":"stufe","ab":1,"datei":"stufe-klein.mp4","quer":"stufe-klein-quer.mp4","label":"Stufe klein"},{"id":"stufe-mittel","gruppe":"stufe","ab":100,"datei":"stufe-mittel.mp4","quer":"stufe-mittel-quer.mp4","label":"Stufe mittel"},{"id":"stufe-gross","gruppe":"stufe","ab":1000,"datei":"stufe-gross.mp4","quer":"stufe-gross-quer.mp4","label":"Stufe groß"},{"id":"stufe-episch","gruppe":"stufe","ab":10000,"datei":"stufe-episch.mp4","quer":"stufe-episch-quer.mp4","label":"Stufe episch"},{"id":"folgen","gruppe":"ereignis","datei":"folgen.mp4","quer":"folgen-quer.mp4","label":"Neuer Follower"},{"id":"teilen","gruppe":"ereignis","datei":"teilen.mp4","quer":"teilen-quer.mp4","label":"Live geteilt"},{"id":"superfan","gruppe":"ereignis","datei":"superfan.mp4","quer":"superfan-quer.mp4","label":"Superfan"},{"id":"schatzkiste","gruppe":"ereignis","datei":"schatzkiste.mp4","quer":"schatzkiste-quer.mp4","label":"Schatzkiste"},{"id":"likeziel","gruppe":"ereignis","datei":"likeziel.mp4","quer":"likeziel-quer.mp4","label":"Like-Ziel"},{"id":"battle-sieg","gruppe":"ereignis","datei":"battle-sieg.mp4","quer":"battle-sieg-quer.mp4","label":"Battle-Ende"},{"id":"airhorn","gruppe":"knopf","datei":"airhorn.mp4","quer":"airhorn-quer.mp4","label":"Airhorn","ico":"📯"},{"id":"torjubel","gruppe":"knopf","datei":"torjubel.mp4","quer":"torjubel-quer.mp4","label":"Torjubel","ico":"⚽"},{"id":"trommelwirbel","gruppe":"knopf","datei":"trommelwirbel.mp4","quer":"trommelwirbel-quer.mp4","label":"Trommelwirbel","ico":"🥁"},{"id":"applaus","gruppe":"knopf","datei":"applaus.mp4","quer":"applaus-quer.mp4","label":"Applaus","ico":"👏"},{"id":"konfetti","gruppe":"knopf","datei":"konfetti.mp4","quer":"konfetti-quer.mp4","label":"Konfetti","ico":"🎉"},{"id":"verlosung","gruppe":"knopf","datei":"verlosung.mp4","quer":"verlosung-quer.mp4","label":"Verlosung","ico":"🎡"},{"id":"fanfare","gruppe":"knopf","datei":"fanfare.mp4","quer":"fanfare-quer.mp4","label":"Fanfare","ico":"🎺"},{"id":"lacher","gruppe":"knopf","datei":"lacher.mp4","quer":"lacher-quer.mp4","label":"Lacher","ico":"😂"},{"id":"wow","gruppe":"knopf","datei":"wow.mp4","quer":"wow-quer.mp4","label":"Wow","ico":"🤩"},{"id":"rimshot","gruppe":"knopf","datei":"rimshot.mp4","quer":"rimshot-quer.mp4","label":"Ba-dum-tss","ico":"🥁"},{"id":"herzregen","gruppe":"knopf","datei":"herzregen.mp4","quer":"herzregen-quer.mp4","label":"Herzregen","ico":"💖"},{"id":"partyalarm","gruppe":"knopf","datei":"partyalarm.mp4","quer":"partyalarm-quer.mp4","label":"Party-Alarm","ico":"🚨"},{"id":"tw-follow","gruppe":"twitch","datei":"tw-follow.mp4","label":"Twitch: Follow"},{"id":"tw-sub","gruppe":"twitch","datei":"tw-sub.mp4","label":"Twitch: Sub"},{"id":"tw-primesub","gruppe":"twitch","datei":"tw-primesub.mp4","label":"Twitch: Prime-Sub"},{"id":"tw-resub","gruppe":"twitch","datei":"tw-resub.mp4","label":"Twitch: Resub"},{"id":"tw-giftsub","gruppe":"twitch","datei":"tw-giftsub.mp4","label":"Twitch: Geschenk-Subs"},{"id":"tw-bits-klein","gruppe":"twitch","datei":"tw-bits-klein.mp4","label":"Twitch: Bits klein"},{"id":"tw-bits-mittel","gruppe":"twitch","datei":"tw-bits-mittel.mp4","label":"Twitch: Bits mittel"},{"id":"tw-bits-gross","gruppe":"twitch","datei":"tw-bits-gross.mp4","label":"Twitch: Bits groß"},{"id":"tw-bits-episch","gruppe":"twitch","datei":"tw-bits-episch.mp4","label":"Twitch: Bits episch"},{"id":"tw-hypetrain-start","gruppe":"twitch","datei":"tw-hypetrain-start.mp4","label":"Twitch: Hype Train Start"},{"id":"tw-hypetrain-level","gruppe":"twitch","datei":"tw-hypetrain-level.mp4","label":"Twitch: Hype Train Level"},{"id":"tw-hypetrain-ende","gruppe":"twitch","datei":"tw-hypetrain-ende.mp4","label":"Twitch: Hype Train Ende"},{"id":"tw-raid","gruppe":"twitch","datei":"tw-raid.mp4","label":"Twitch: Raid"},{"id":"xmas-schlitten","gruppe":"knopf","datei":"xmas-schlitten.mp4","quer":"xmas-schlitten-quer.mp4","label":"Schlitten","ico":"🛷"},{"id":"xmas-schnee","gruppe":"knopf","datei":"xmas-schnee.mp4","quer":"xmas-schnee-quer.mp4","label":"Schneegestöber","ico":"❄️"},{"id":"xmas-geschenke","gruppe":"knopf","datei":"xmas-geschenke.mp4","quer":"xmas-geschenke-quer.mp4","label":"Geschenkeregen","ico":"🎁"},{"id":"xmas-baum","gruppe":"knopf","datei":"xmas-baum.mp4","quer":"xmas-baum-quer.mp4","label":"Weihnachtsbaum","ico":"🎄"},{"id":"xmas-schneemann","gruppe":"knopf","datei":"xmas-schneemann.mp4","quer":"xmas-schneemann-quer.mp4","label":"Schneemann","ico":"⛄"},{"id":"xmas-rentier","gruppe":"knopf","datei":"xmas-rentier.mp4","quer":"xmas-rentier-quer.mp4","label":"Rentier","ico":"🦌"},{"id":"xmas-lebkuchen","gruppe":"knopf","datei":"xmas-lebkuchen.mp4","quer":"xmas-lebkuchen-quer.mp4","label":"Lebkuchenmann","ico":"🍪"},{"id":"xmas-kugeln","gruppe":"knopf","datei":"xmas-kugeln.mp4","quer":"xmas-kugeln-quer.mp4","label":"Christbaumkugeln","ico":"🔴"},{"id":"xmas-sternschnuppe","gruppe":"knopf","datei":"xmas-sternschnuppe.mp4","quer":"xmas-sternschnuppe-quer.mp4","label":"Weihnachtsstern","ico":"🌟"},{"id":"xmas-elfen","gruppe":"knopf","datei":"xmas-elfen.mp4","quer":"xmas-elfen-quer.mp4","label":"Wichtel","ico":"🧝‍♂️"},{"id":"xa-folgen","gruppe":"weihnachten","datei":"xa-folgen.mp4","quer":"xa-folgen-quer.mp4","label":"Weihnachten: Neuer Follower"},{"id":"xa-teilen","gruppe":"weihnachten","datei":"xa-teilen.mp4","quer":"xa-teilen-quer.mp4","label":"Weihnachten: Live geteilt"},{"id":"xa-superfan","gruppe":"weihnachten","datei":"xa-superfan.mp4","quer":"xa-superfan-quer.mp4","label":"Weihnachten: Superfan"},{"id":"xa-likeziel","gruppe":"weihnachten","datei":"xa-likeziel.mp4","quer":"xa-likeziel-quer.mp4","label":"Weihnachten: Like-Ziel"},{"id":"xa-stufe-klein","gruppe":"weihnachten","datei":"xa-stufe-klein.mp4","quer":"xa-stufe-klein-quer.mp4","label":"Weihnachten: kleine Geschenke"},{"id":"yt-abo","gruppe":"youtube","datei":"yt-abo.mp4","quer":"yt-abo-quer.mp4","label":"YouTube: neues Abo"},{"id":"yt-mitglied","gruppe":"youtube","datei":"yt-mitglied.mp4","quer":"yt-mitglied-quer.mp4","label":"YouTube: neues Mitglied"},{"id":"yt-treue","gruppe":"youtube","datei":"yt-treue.mp4","quer":"yt-treue-quer.mp4","label":"YouTube: Mitglied verlängert"},{"id":"yt-geschenk","gruppe":"youtube","datei":"yt-geschenk.mp4","quer":"yt-geschenk-quer.mp4","label":"YouTube: Mitgliedschaften verschenkt"},{"id":"yt-sc-klein","gruppe":"youtube","datei":"yt-sc-klein.mp4","quer":"yt-sc-klein-quer.mp4","label":"YouTube: Super Chat klein"},{"id":"yt-sc-mittel","gruppe":"youtube","datei":"yt-sc-mittel.mp4","quer":"yt-sc-mittel-quer.mp4","label":"YouTube: Super Chat mittel"},{"id":"yt-sc-gross","gruppe":"youtube","datei":"yt-sc-gross.mp4","quer":"yt-sc-gross-quer.mp4","label":"YouTube: Super Chat groß"},{"id":"yt-sc-episch","gruppe":"youtube","datei":"yt-sc-episch.mp4","quer":"yt-sc-episch-quer.mp4","label":"YouTube: Super Chat episch"},{"id":"yt-sticker","gruppe":"youtube","datei":"yt-sticker.mp4","quer":"yt-sticker-quer.mp4","label":"YouTube: Super Sticker"}]; window.MM_TESTS = [];
+<script>window.MM_LIST = [{"id":"rose","gruppe":"geschenk","match":["Rose","Rosa"],"datei":"rose.mp4","quer":"rose-quer.mp4","label":"Rose"},{"id":"gg","gruppe":"geschenk","match":["GG"],"datei":"gg.mp4","quer":"gg-quer.mp4","label":"GG"},{"id":"tiktok","gruppe":"geschenk","match":["TikTok"],"datei":"tiktok.mp4","quer":"tiktok-quer.mp4","label":"TikTok"},{"id":"fingerherz","gruppe":"geschenk","match":["Finger Heart","Fingerherz"],"datei":"fingerherz.mp4","quer":"fingerherz-quer.mp4","label":"Fingerherz"},{"id":"teamherz","gruppe":"geschenk","match":["Team Heart","Teamherz","Heart Me"],"datei":"teamherz.mp4","quer":"teamherz-quer.mp4","label":"Teamherz"},{"id":"donut","gruppe":"geschenk","match":["Doughnut","Donut"],"datei":"donut.mp4","quer":"donut-quer.mp4","label":"Donut"},{"id":"parfuem","gruppe":"geschenk","match":["Perfume","Parfüm"],"datei":"parfuem.mp4","quer":"parfuem-quer.mp4","label":"Parfüm"},{"id":"handherzen","gruppe":"geschenk","match":["Hand Hearts","Hand-Herzen"],"datei":"handherzen.mp4","quer":"handherzen-quer.mp4","label":"Hand-Herzen"},{"id":"sonnenbrille","gruppe":"geschenk","match":["Sunglasses","Sonnenbrille"],"datei":"sonnenbrille.mp4","quer":"sonnenbrille-quer.mp4","label":"Sonnenbrille"},{"id":"kanone","gruppe":"geschenk","match":["Money Gun","Confetti","Kanone","Konfetti"],"datei":"kanone.mp4","quer":"kanone-quer.mp4","label":"Konfetti-Kanone"},{"id":"corgi","gruppe":"geschenk","match":["Corgi"],"datei":"corgi.mp4","quer":"corgi-quer.mp4","label":"Corgi"},{"id":"kueken","gruppe":"geschenk","match":["Baby Chicks","Küken"],"datei":"kueken.mp4","quer":"kueken-quer.mp4","label":"Küken"},{"id":"galaxie","gruppe":"geschenk","match":["Galaxy","Galaxie"],"datei":"galaxie.mp4","quer":"galaxie-quer.mp4","label":"Galaxie"},{"id":"loewe","gruppe":"geschenk","match":["Lion","Löwe"],"datei":"loewe.mp4","quer":"loewe-quer.mp4","label":"Löwe"},{"id":"universum","gruppe":"geschenk","match":["Universe","Universum"],"datei":"universum.mp4","quer":"universum-quer.mp4","label":"Universum"},{"id":"daumenhoch","gruppe":"geschenk","match":["Thumbs Up","Daumen hoch","Like"],"datei":"daumenhoch.mp4","quer":"daumenhoch-quer.mp4","label":"Daumen hoch"},{"id":"lebkuchenherz","gruppe":"geschenk","match":["Gingerbread Heart","Lebkuchenherz","Gingerbread","Lebkuchen"],"datei":"lebkuchenherz.mp4","quer":"lebkuchenherz-quer.mp4","label":"Lebkuchenherz"},{"id":"herz","gruppe":"geschenk","match":["Heart","Herz"],"datei":"herz.mp4","quer":"herz-quer.mp4","label":"Herz"},{"id":"eiswaffel","gruppe":"geschenk","match":["Ice Cream Cone","Ice Cream","Eiswaffel","Eistüte","Eis"],"datei":"eiswaffel.mp4","quer":"eiswaffel-quer.mp4","label":"Eiswaffel"},{"id":"freundschaftskette","gruppe":"geschenk","match":["Friendship Necklace","Freundschaftskette","Freundschaftsband"],"datei":"freundschaftskette.mp4","quer":"freundschaftskette-quer.mp4","label":"Freundschaftskette"},{"id":"kappe","gruppe":"geschenk","match":["Cap","Kappe","Basecap"],"datei":"kappe.mp4","quer":"kappe-quer.mp4","label":"Kappe"},{"id":"hut","gruppe":"geschenk","match":["Hat and Mustache","Hut und Schnurrbart","Hut & Schnurrbart","Hat & Mustache"],"datei":"hut.mp4","quer":"hut-quer.mp4","label":"Hut & Schnurrbart"},{"id":"schwan","gruppe":"geschenk","match":["Swan","Schwan"],"datei":"schwan.mp4","quer":"schwan-quer.mp4","label":"Schwan"},{"id":"kranich","gruppe":"geschenk","match":["Paper Crane","Papierkranich","Kranich"],"datei":"kranich.mp4","quer":"kranich-quer.mp4","label":"Papierkranich"},{"id":"liebdich","gruppe":"geschenk","match":["Love you","I love you","Ich liebe dich","Hab dich lieb","Love You"],"datei":"liebdich.mp4","quer":"liebdich-quer.mp4","label":"Ich liebe dich"},{"id":"mikrofon","gruppe":"geschenk","match":["Mic","Microphone","Mikrofon","Mikro"],"datei":"mikrofon.mp4","quer":"mikrofon-quer.mp4","label":"Mikrofon"},{"id":"zug","gruppe":"geschenk","match":["Train","Zug"],"datei":"zug.mp4","quer":"zug-quer.mp4","label":"Zug"},{"id":"feuerwerk","gruppe":"geschenk","match":["Fireworks","Feuerwerk","Firework"],"datei":"feuerwerk.mp4","quer":"feuerwerk-quer.mp4","label":"Feuerwerk"},{"id":"wal","gruppe":"geschenk","match":["Whale diving","Whale Diving","Whale","Wal","Walsprung"],"datei":"wal.mp4","quer":"wal-quer.mp4","label":"Wal"},{"id":"motorrad","gruppe":"geschenk","match":["Motorcycle","Motorrad"],"datei":"motorrad.mp4","quer":"motorrad-quer.mp4","label":"Motorrad"},{"id":"privatjet","gruppe":"geschenk","match":["Private Jet","Privatjet","Jet"],"datei":"privatjet.mp4","quer":"privatjet-quer.mp4","label":"Privatjet"},{"id":"sportwagen","gruppe":"geschenk","match":["Sports Car","Sportwagen","Sports car","Auto"],"datei":"sportwagen.mp4","quer":"sportwagen-quer.mp4","label":"Sportwagen"},{"id":"einhorn","gruppe":"geschenk","match":["Unicorn Fantasy","Einhorn-Fantasie","Unicorn","Einhorn"],"datei":"einhorn.mp4","quer":"einhorn-quer.mp4","label":"Einhorn"},{"id":"interstellar","gruppe":"geschenk","match":["Interstellar"],"datei":"interstellar.mp4","quer":"interstellar-quer.mp4","label":"Interstellar"},{"id":"rosanebel","gruppe":"geschenk","match":["Rosa Nebula","Rosa Nebel","Rose Nebula","Nebula"],"datei":"rosanebel.mp4","quer":"rosanebel-quer.mp4","label":"Rosa Nebel"},{"id":"falke","gruppe":"geschenk","match":["Falcon","Falke"],"datei":"falke.mp4","quer":"falke-quer.mp4","label":"Falke"},{"id":"shuttle","gruppe":"geschenk","match":["TikTok Shuttle","Shuttle","Space Shuttle","Weltraum-Shuttle","Rakete","Rocket"],"datei":"shuttle.mp4","quer":"shuttle-quer.mp4","label":"Weltraum-Shuttle"},{"id":"stufe-klein","gruppe":"stufe","ab":1,"datei":"stufe-klein.mp4","quer":"stufe-klein-quer.mp4","label":"Stufe klein"},{"id":"stufe-mittel","gruppe":"stufe","ab":100,"datei":"stufe-mittel.mp4","quer":"stufe-mittel-quer.mp4","label":"Stufe mittel"},{"id":"stufe-gross","gruppe":"stufe","ab":1000,"datei":"stufe-gross.mp4","quer":"stufe-gross-quer.mp4","label":"Stufe groß"},{"id":"stufe-episch","gruppe":"stufe","ab":10000,"datei":"stufe-episch.mp4","quer":"stufe-episch-quer.mp4","label":"Stufe episch"},{"id":"folgen","gruppe":"ereignis","datei":"folgen.mp4","quer":"folgen-quer.mp4","label":"Neuer Follower"},{"id":"teilen","gruppe":"ereignis","datei":"teilen.mp4","quer":"teilen-quer.mp4","label":"Live geteilt"},{"id":"superfan","gruppe":"ereignis","datei":"superfan.mp4","quer":"superfan-quer.mp4","label":"Superfan"},{"id":"schatzkiste","gruppe":"ereignis","datei":"schatzkiste.mp4","quer":"schatzkiste-quer.mp4","label":"Schatzkiste"},{"id":"likeziel","gruppe":"ereignis","datei":"likeziel.mp4","quer":"likeziel-quer.mp4","label":"Like-Ziel"},{"id":"battle-sieg","gruppe":"ereignis","datei":"battle-sieg.mp4","quer":"battle-sieg-quer.mp4","label":"Battle-Ende"},{"id":"airhorn","gruppe":"knopf","datei":"airhorn.mp4","quer":"airhorn-quer.mp4","label":"Airhorn","ico":"📯"},{"id":"torjubel","gruppe":"knopf","datei":"torjubel.mp4","quer":"torjubel-quer.mp4","label":"Torjubel","ico":"⚽"},{"id":"trommelwirbel","gruppe":"knopf","datei":"trommelwirbel.mp4","quer":"trommelwirbel-quer.mp4","label":"Trommelwirbel","ico":"🥁"},{"id":"applaus","gruppe":"knopf","datei":"applaus.mp4","quer":"applaus-quer.mp4","label":"Applaus","ico":"👏"},{"id":"konfetti","gruppe":"knopf","datei":"konfetti.mp4","quer":"konfetti-quer.mp4","label":"Konfetti","ico":"🎉"},{"id":"verlosung","gruppe":"knopf","datei":"verlosung.mp4","quer":"verlosung-quer.mp4","label":"Verlosung","ico":"🎡"},{"id":"fanfare","gruppe":"knopf","datei":"fanfare.mp4","quer":"fanfare-quer.mp4","label":"Fanfare","ico":"🎺"},{"id":"lacher","gruppe":"knopf","datei":"lacher.mp4","quer":"lacher-quer.mp4","label":"Lacher","ico":"😂"},{"id":"wow","gruppe":"knopf","datei":"wow.mp4","quer":"wow-quer.mp4","label":"Wow","ico":"🤩"},{"id":"rimshot","gruppe":"knopf","datei":"rimshot.mp4","quer":"rimshot-quer.mp4","label":"Ba-dum-tss","ico":"🥁"},{"id":"herzregen","gruppe":"knopf","datei":"herzregen.mp4","quer":"herzregen-quer.mp4","label":"Herzregen","ico":"💖"},{"id":"partyalarm","gruppe":"knopf","datei":"partyalarm.mp4","quer":"partyalarm-quer.mp4","label":"Party-Alarm","ico":"🚨"},{"id":"tw-follow","gruppe":"twitch","datei":"tw-follow.mp4","label":"Twitch: Follow"},{"id":"tw-sub","gruppe":"twitch","datei":"tw-sub.mp4","label":"Twitch: Sub"},{"id":"tw-primesub","gruppe":"twitch","datei":"tw-primesub.mp4","label":"Twitch: Prime-Sub"},{"id":"tw-resub","gruppe":"twitch","datei":"tw-resub.mp4","label":"Twitch: Resub"},{"id":"tw-giftsub","gruppe":"twitch","datei":"tw-giftsub.mp4","label":"Twitch: Geschenk-Subs"},{"id":"tw-bits-klein","gruppe":"twitch","datei":"tw-bits-klein.mp4","label":"Twitch: Bits klein"},{"id":"tw-bits-mittel","gruppe":"twitch","datei":"tw-bits-mittel.mp4","label":"Twitch: Bits mittel"},{"id":"tw-bits-gross","gruppe":"twitch","datei":"tw-bits-gross.mp4","label":"Twitch: Bits groß"},{"id":"tw-bits-episch","gruppe":"twitch","datei":"tw-bits-episch.mp4","label":"Twitch: Bits episch"},{"id":"tw-hypetrain-start","gruppe":"twitch","datei":"tw-hypetrain-start.mp4","label":"Twitch: Hype Train Start"},{"id":"tw-hypetrain-level","gruppe":"twitch","datei":"tw-hypetrain-level.mp4","label":"Twitch: Hype Train Level"},{"id":"tw-hypetrain-ende","gruppe":"twitch","datei":"tw-hypetrain-ende.mp4","label":"Twitch: Hype Train Ende"},{"id":"tw-raid","gruppe":"twitch","datei":"tw-raid.mp4","label":"Twitch: Raid"},{"id":"xmas-schlitten","gruppe":"knopf","datei":"xmas-schlitten.mp4","quer":"xmas-schlitten-quer.mp4","label":"Schlitten","ico":"🛷"},{"id":"xmas-schnee","gruppe":"knopf","datei":"xmas-schnee.mp4","quer":"xmas-schnee-quer.mp4","label":"Schneegestöber","ico":"❄️"},{"id":"xmas-geschenke","gruppe":"knopf","datei":"xmas-geschenke.mp4","quer":"xmas-geschenke-quer.mp4","label":"Geschenkeregen","ico":"🎁"},{"id":"xmas-baum","gruppe":"knopf","datei":"xmas-baum.mp4","quer":"xmas-baum-quer.mp4","label":"Weihnachtsbaum","ico":"🎄"},{"id":"xmas-schneemann","gruppe":"knopf","datei":"xmas-schneemann.mp4","quer":"xmas-schneemann-quer.mp4","label":"Schneemann","ico":"⛄"},{"id":"xmas-rentier","gruppe":"knopf","datei":"xmas-rentier.mp4","quer":"xmas-rentier-quer.mp4","label":"Rentier","ico":"🦌"},{"id":"xmas-lebkuchen","gruppe":"knopf","datei":"xmas-lebkuchen.mp4","quer":"xmas-lebkuchen-quer.mp4","label":"Lebkuchenmann","ico":"🍪"},{"id":"xmas-kugeln","gruppe":"knopf","datei":"xmas-kugeln.mp4","quer":"xmas-kugeln-quer.mp4","label":"Christbaumkugeln","ico":"🔴"},{"id":"xmas-sternschnuppe","gruppe":"knopf","datei":"xmas-sternschnuppe.mp4","quer":"xmas-sternschnuppe-quer.mp4","label":"Weihnachtsstern","ico":"🌟"},{"id":"xmas-elfen","gruppe":"knopf","datei":"xmas-elfen.mp4","quer":"xmas-elfen-quer.mp4","label":"Wichtel","ico":"🧝‍♂️"},{"id":"xa-folgen","gruppe":"weihnachten","datei":"xa-folgen.mp4","quer":"xa-folgen-quer.mp4","label":"Weihnachten: Neuer Follower"},{"id":"xa-teilen","gruppe":"weihnachten","datei":"xa-teilen.mp4","quer":"xa-teilen-quer.mp4","label":"Weihnachten: Live geteilt"},{"id":"xa-superfan","gruppe":"weihnachten","datei":"xa-superfan.mp4","quer":"xa-superfan-quer.mp4","label":"Weihnachten: Superfan"},{"id":"xa-likeziel","gruppe":"weihnachten","datei":"xa-likeziel.mp4","quer":"xa-likeziel-quer.mp4","label":"Weihnachten: Like-Ziel"},{"id":"xa-stufe-klein","gruppe":"weihnachten","datei":"xa-stufe-klein.mp4","quer":"xa-stufe-klein-quer.mp4","label":"Weihnachten: kleine Geschenke"},{"id":"yt-abo","gruppe":"youtube","datei":"yt-abo.mp4","quer":"yt-abo-quer.mp4","label":"YouTube: neues Abo"},{"id":"yt-mitglied","gruppe":"youtube","datei":"yt-mitglied.mp4","quer":"yt-mitglied-quer.mp4","label":"YouTube: neues Mitglied"},{"id":"yt-treue","gruppe":"youtube","datei":"yt-treue.mp4","quer":"yt-treue-quer.mp4","label":"YouTube: Mitglied verlängert"},{"id":"yt-geschenk","gruppe":"youtube","datei":"yt-geschenk.mp4","quer":"yt-geschenk-quer.mp4","label":"YouTube: Mitgliedschaften verschenkt"},{"id":"yt-sc-klein","gruppe":"youtube","datei":"yt-sc-klein.mp4","quer":"yt-sc-klein-quer.mp4","label":"YouTube: Super Chat klein"},{"id":"yt-sc-mittel","gruppe":"youtube","datei":"yt-sc-mittel.mp4","quer":"yt-sc-mittel-quer.mp4","label":"YouTube: Super Chat mittel"},{"id":"yt-sc-gross","gruppe":"youtube","datei":"yt-sc-gross.mp4","quer":"yt-sc-gross-quer.mp4","label":"YouTube: Super Chat groß"},{"id":"yt-sc-episch","gruppe":"youtube","datei":"yt-sc-episch.mp4","quer":"yt-sc-episch-quer.mp4","label":"YouTube: Super Chat episch"},{"id":"yt-sticker","gruppe":"youtube","datei":"yt-sticker.mp4","quer":"yt-sticker-quer.mp4","label":"YouTube: Super Sticker"},{"id":"silv-raketen","gruppe":"knopf","datei":"silv-raketen.mp4","quer":"silv-raketen-quer.mp4","label":"Raketensalve","ico":"🚀"},{"id":"silv-jahr","gruppe":"knopf","datei":"silv-jahr.mp4","quer":"silv-jahr-quer.mp4","label":"Goldene 2027","ico":"🥇"},{"id":"silv-korken","gruppe":"knopf","datei":"silv-korken.mp4","quer":"silv-korken-quer.mp4","label":"Sektkorken","ico":"🍾"},{"id":"silv-anstossen","gruppe":"knopf","datei":"silv-anstossen.mp4","quer":"silv-anstossen-quer.mp4","label":"Anstoßen","ico":"🥂"},{"id":"silv-wunderkerzen","gruppe":"knopf","datei":"silv-wunderkerzen.mp4","quer":"silv-wunderkerzen-quer.mp4","label":"Wunderkerzen","ico":"🎇"},{"id":"silv-schwein","gruppe":"knopf","datei":"silv-schwein.mp4","quer":"silv-schwein-quer.mp4","label":"Glücksschwein","ico":"🐷"},{"id":"silv-glocke","gruppe":"knopf","datei":"silv-glocke.mp4","quer":"silv-glocke-quer.mp4","label":"Mitternachts-Glocke","ico":"🔔"}]; window.MM_TESTS = [];
 MM_START(function () {
 // MichaModus – Animationen (Lumia Custom Overlay, Reiter JS)
 // Spielt zu TikTok-Ereignissen, Aktionsknöpfen und Chat-Befehlen eine Vollbild-Animation mit Ton,
@@ -550,6 +580,7 @@ function enqueue(item) {
 }
 
 function next() {
+  if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
   playing = queue.shift() || null;
   if (!playing) return;
   const item = playing;
@@ -670,11 +701,19 @@ function finish(item) {
 const GIFT_COLORS = { rose: ['#ff2e63', '#ff9ec7'], loewe: ['#ffb300', '#fff1a8'], galaxie: ['#7c4dff', '#4dd0ff'],
   universum: ['#7c4dff', '#ffd54f'], teamherz: ['#ff4f8b', '#ffd54f'], folgen: ['#ff3d7f', '#ff9ec7'] };
 function el(t, c, x) { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+// Originalbild des Geschenks neben Profilbild/Namen; kommt keins (oder lädt es nicht), steht dort das passende Symbol
+function geschenkBildZeigen(card, g) {
+  if (!g || D.geschenkBildAn === false || !(g.bild || g.ico)) return;
+  const b = el('div', 'geschenk-bild', g.ico || ''), kopf = card.querySelector('.avatar');
+  if (/^https:\/\//.test(g.bild || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.onload = () => { b.replaceChildren(im); b.classList.add('echt'); }; im.src = g.bild; }
+  if (kopf) { const z = el('div', 'kopfzeile'); kopf.replaceWith(z); z.append(kopf, b); } else card.append(b);
+}
 function showCard(item) {
   const [c1, c2] = GIFT_COLORS[item.anim.id] || [D.nameFarbe1 || '#ff3d7f', D.nameFarbe2 || '#ffb347'];
   const card = el('div', 'card');
   card.style.setProperty('--c1', c1); card.style.setProperty('--c2', c2);
   if (item.avatar && on('profilbildAn')) { const img = el('img', 'avatar'); img.src = item.avatar; img.alt = ''; card.append(img); }
+  geschenkBildZeigen(card, item.geschenk);
   const name = el('div', 'name');
   const user = String(item.user).slice(0, 24);
   [...user].forEach((ch, i) => { const s = el('span', null, ch === ' ' ? ' ' : ch); s.style.animationDelay = (0.25 + i * 0.045) + 's'; name.append(s); });
@@ -874,7 +913,7 @@ function handleAlert(data) {
     const amount = Number(s.giftAmount) || 1;
     const coins = (Number(s.coins) || Number(s.value) || 1) * amount;
     if (coins < num(D.minMuenzen, 1)) return;
-    alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
+    alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, geschenk: data.geschenk, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
       text: (D.geschenkText || 'schickt {GESCHENK}').replace('{GESCHENK}', s.giftName || 'ein Geschenk') }, data);
     return;
   }
@@ -900,7 +939,7 @@ function handleContent(raw) {
   if (c.id === 'streamprint') { spZwang = c.an === undefined ? !spManual : c.an; if (c.an === undefined) spManual = !spManual; spUpdate(); return; }
   if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
-  if (c.id === 'abspann') { abspannZeigen(true); return; }
+  if (c.id === 'abspann') { abspannZeigen(true, c.titel); return; }
   // Ankündigung fürs Teilen – Schatzkiste und Geschenketüte selbst startet Michael in TikTok, dafür gibt es keine Schnittstelle
   const VERLOSUNG = { schatz: ['schatzkiste', D.schatzText, 'Schatzkiste! | Jetzt Stream teilen & mitmachen', D.ttsSchatz], tuete: ['yt-geschenk', D.tueteText, 'Geschenketüte! | Jetzt Stream teilen & mitmachen', D.ttsTuete] };
   if (Object.hasOwn(VERLOSUNG, c.id)) {
@@ -1019,7 +1058,7 @@ function showScene(id) {
   if (secs) sceneTimer = setTimeout(() => scene.classList.remove('show'), secs * 1000);
 }
 
-window.MM = { handleAlert, handleContent, likeBurst, showScene, busy: () => !!playing || queue.length > 0 || scene.classList.contains('show') };
+window.MM = { stand: () => ({ funken: fw.length, effekt: efArt, laeuft: playing ? playing.anim.id : '', warten: queue.length }), handleAlert, handleContent, likeBurst, showScene, busy: () => silvLaeuft() || !!playing || queue.length > 0 || scene.classList.contains('show') };
 
 // ---------- Chat-Einblendung ----------
 let chatManual = false, chatZwang = null;
@@ -1173,7 +1212,7 @@ function radMalen(felder) {
 }
 function radKlack() { if (D.radTon === false) return; try { radTon ||= new AudioContext(); const o = radTon.createOscillator(), g = radTon.createGain(), t = radTon.currentTime; o.type = 'triangle'; o.frequency.value = 1500; g.gain.setValueAtTime(num(D.lautstaerke, 80) / 100 * .22, t); g.gain.exponentialRampToValueAtTime(.001, t + .035); o.connect(g).connect(radTon.destination); o.start(t); o.stop(t + .04); } catch (e) {} }
 function radZeigen(x) {
-  const n = (x.felder || []).length; if (!n) return; radWeg(); tafelBox.classList.remove('show'); radMalen(x.felder);
+  const n = (x.felder || []).length; if (!n) return; radWeg(); orakelBox.classList.remove('show'); tafelBox.classList.remove('show'); radMalen(x.felder);
   const kopf = radBox.querySelector('.rad-kopf'), erg = radBox.querySelector('.rad-erg'), w = 360 / n; kopf.replaceChildren(el('span', '', x.name ? x.name + ' dreht am Rad!' : 'Das Glücksrad dreht sich!')); erg.replaceChildren(); radBox.classList.add('show');
   const ziel = 360 * Math.max(4, Math.round(x.dreh / 1000)) - x.i * w + ((x.versatz ?? .5) - .5) * w * .7;   // nie genau auf der Linie
   radAnim = radC.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${ziel}deg)` }], { duration: x.dreh, delay: 500, easing: 'cubic-bezier(.12,.62,.08,1)', fill: 'both' });
@@ -1223,20 +1262,23 @@ function extraZeigen(x) {
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
   if (x.typ === 'tafel') return tafelZeigen(x);
-  if (x.typ === 'stopp') { radWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'silvester') return silvSetzen(x);
+  if (x.typ === 'rakete') { for (let i = 0; i < Math.min(5, x.n || 1); i++) setTimeout(() => fwRakete(i ? '' : x.name, true), i * 380); return; }
+  if (x.typ === 'orakel') return orakelZeigen(x);
+  if (x.typ === 'stopp') { radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 
 // ---------- Abspann: Top-Unterstützer bei der Ende-Ansage ----------
 const abspann = document.getElementById('abspann');
 let abspannTimer = null;
-async function abspannZeigen(allein) {
+async function abspannZeigen(allein, titel) {
   clearTimeout(abspannTimer);
   let d = { liste: [] }; try { d = await (await fetch('/api/top')).json(); } catch (e) {}
   const liste = abspann.querySelector('.ab-liste'); liste.replaceChildren();
   const l = d.liste || [];
   if (!l.length && !D.abspannLeer) { abspannWeg(); return; }
-  abspann.querySelector('.ab-titel').textContent = D.abspannTitel ?? '💖 Danke an eure Unterstützung';
+  abspann.querySelector('.ab-titel').textContent = titel || (D.abspannTitel ?? '💖 Danke an eure Unterstützung');
   l.forEach((u, i) => {
     const e = el('div', 'ab-eintrag platz' + (i + 1)), n = el('div', 'ab-name');
     if (PF_ICON[u.plattform]) n.append(pfIcon(u.plattform));
@@ -1257,12 +1299,13 @@ function efGroesse() { efCv.width = Math.min(innerWidth, 1920); efCv.height = Ma
 addEventListener('resize', efGroesse); efGroesse();
 const EF_FARBEN = { konfetti: ['#ff2e63', '#ffd54f', '#00e5ff', '#7cff6b', '#b388ff', '#ff9f43'], herzen: ['#ff2e63', '#ff6fa5', '#ff9ec7', '#e0115f'], sterne: ['#ffd54f', '#fff3c4', '#ffe082', '#b388ff'] };
 function effektStart(art, ms) {
-  if (art === 'aus') { efBis = 0; efArt = ''; clearTimeout(disco.t); disco.classList.remove('an'); efTeile.length = 0; return; }
+  if (art === 'aus') { efBis = 0; efArt = ''; clearTimeout(disco.t); disco.classList.remove('an'); efTeile.length = 0; fw.length = 0; return; }
   efArt = art; efBis = performance.now() + ms;
   disco.classList.toggle('an', art === 'disco');
   if (art === 'disco') { clearTimeout(disco.t); disco.t = setTimeout(() => disco.classList.remove('an'), ms); }
-  if (!efLauf) { efLauf = true; efLetzt = performance.now(); requestAnimationFrame(efSchleife); }
+  efAn();
 }
+function efAn() { if (!efLauf) { efLauf = true; efLetzt = performance.now(); requestAnimationFrame(efSchleife); } }
 function efNeu(art) {
   const W = efCv.width, H = efCv.height, s = H / 900, f = EF_FARBEN[art] || ['#fff'];
   const t = { art, x: Math.random() * W, y: -20 * s, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .1, c: f[Math.floor(Math.random() * f.length)], ph: Math.random() * 6.3 };
@@ -1276,7 +1319,8 @@ function efStern(x, y, r, rot) { efc.beginPath(); for (let i = 0; i < 10; i++) {
 function efSchleife(t) {
   const dt = Math.min(3, (t - efLetzt) / 16.7); efLetzt = t;
   const W = efCv.width, H = efCv.height, aktiv = t < efBis && efArt && efArt !== 'disco';
-  if (aktiv && efTeile.length < 700) { const rate = { schnee: 3, konfetti: 2.2, herzen: .8, sterne: .9 }[efArt] || 1; let n = rate * num(D.effMenge, 100) / 100 * dt * (W / 1080);
+  if (aktiv && efArt === 'feuerwerk' && t > fwNaechste) { const voll = silvPhaseJetzt() === 'froh' ? .45 : 1; fwNaechste = t + (260 + Math.random() * 520) * voll * 100 / Math.max(20, num(D.effMenge, 100)); fwRakete('', Math.random() < .3); }
+  if (aktiv && efArt !== 'feuerwerk' && efTeile.length < 700) { const rate = { schnee: 3, konfetti: 2.2, herzen: .8, sterne: .9 }[efArt] || 1; let n = rate * num(D.effMenge, 100) / 100 * dt * (W / 1080);
     while (n > 0) { if (n >= 1 || Math.random() < n) efNeu(efArt); n--; } }
   efc.clearRect(0, 0, W, H);
   for (let i = efTeile.length - 1; i >= 0; i--) {
@@ -1289,7 +1333,89 @@ function efSchleife(t) {
     efc.restore();
     if (p.y > H + 40) efTeile.splice(i, 1);
   }
-  if (aktiv || efTeile.length) requestAnimationFrame(efSchleife); else { efLauf = false; efc.clearRect(0, 0, W, H); }
+  if (fw.length) fwMalen(dt);
+  if (aktiv || efTeile.length || fw.length) requestAnimationFrame(efSchleife); else { efLauf = false; efc.clearRect(0, 0, W, H); }
+}
+
+
+// ---------- Feuerwerk: Raketen steigen auf und platzen (Canvas #effekt), auf Wunsch mit dem Namen in der Explosion ----------
+var fw = [], fwNaechste = 0, fwTon = 0;
+const FW_FARBEN = [['#ffd54f', '#fff3c4'], ['#ff2e63', '#ffb3c7'], ['#00e5ff', '#d5fbff'], ['#7cff6b', '#eaffd9'], ['#b388ff', '#ffd6ff'], ['#ff8a00', '#ffe0a3']];
+function fwSound(datei, laut, abstand) { const t = performance.now(); if (t < fwTon) return; fwTon = t + abstand; sfx('/sounds/' + datei + '.mp3', laut * num(D.silvTonLaut, 100) / 100); }
+function fwRakete(name, ton) {
+  if (fw.length > 1800) return; const W = efCv.width, H = efCv.height, f = FW_FARBEN[Math.floor(Math.random() * FW_FARBEN.length)];
+  fw.push({ rakete: true, x: W * (name ? .3 + Math.random() * .4 : .1 + Math.random() * .8), y: H, vx: (Math.random() - .5) * W * .0012, ziel: H * (name ? .3 : .12 + Math.random() * .32), f, name: String(name || ''), ton });
+  if (ton) fwSound('silv-rakete', 45, 900); efAn();
+}
+function fwPlatzen(p) {
+  const s = efCv.height / 900, art = Math.floor(Math.random() * 4), n = p.name ? 120 : 70 + Math.floor(Math.random() * 40), v = (p.name ? 7.2 : 5 + Math.random() * 2.4) * s;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, k = art === 1 ? 1 : art === 2 ? (i % 2 ? 1 : .55) : .25 + Math.random() * .8;   // Kugel, Ring, Doppelring
+    let vx = Math.cos(a) * v * k, vy = Math.sin(a) * v * k;
+    if (art === 3) { vx = 16 * Math.sin(a) ** 3 / 17 * v; vy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17 * v; }   // Herz
+    fw.push({ x: p.x, y: p.y, vx, vy, l: 1, d: .010 + Math.random() * .008, c: p.f[Math.random() < .3 ? 1 : 0], r: (1.6 + Math.random() * 1.6) * s });
+  }
+  fw.push({ blitz: true, x: p.x, y: p.y, l: 1, d: .08, c: p.f[1], r: 130 * s }); if (p.name) fw.push({ text: p.name, x: p.x, y: p.y, l: 1.6, d: .011, c: p.f[1] });
+  if (p.ton) fwSound('silv-boeller', 40, 700);
+}
+function fwMalen(dt) {
+  const W = efCv.width, H = efCv.height, s = H / 900; efc.save(); efc.globalCompositeOperation = 'lighter'; efc.lineCap = 'round';
+  const neu = [];
+  for (const p of fw) {
+    if (p.rakete) { const vy = Math.max(3 * s, (p.y - p.ziel) * .045 + 2 * s); p.y -= vy * dt; p.x += p.vx * dt; efc.globalAlpha = 1; efc.strokeStyle = p.f[0]; efc.lineWidth = 3 * s; efc.beginPath(); efc.moveTo(p.x, p.y); efc.lineTo(p.x - p.vx * 4, p.y + Math.min(60 * s, vy * 5)); efc.stroke();
+      if (p.y > p.ziel + 6 * s) neu.push(p); else neu.push({ platzt: p }); continue; }
+    p.l -= p.d * dt; if (p.l <= 0) continue; efc.globalAlpha = Math.min(1, p.l * 1.4);
+    if (p.blitz) { const g = efc.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, p.c); g.addColorStop(1, 'transparent'); efc.fillStyle = g; efc.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
+    else if (p.text) { efc.globalCompositeOperation = 'source-over'; let g = 58 * s; efc.font = '900 ' + g + 'px Poppins, system-ui, sans-serif'; const b = efc.measureText(p.text).width; if (b > W * .8) { g *= W * .8 / b; efc.font = '900 ' + g + 'px Poppins, system-ui, sans-serif'; }
+      const x = Math.max(W * .02 + Math.min(b, W * .8) / 2, Math.min(W * .98 - Math.min(b, W * .8) / 2, p.x)); efc.textAlign = 'center'; efc.textBaseline = 'middle'; efc.lineJoin = 'round'; efc.lineWidth = g * .16; efc.strokeStyle = '#14082a'; efc.strokeText(p.text, x, p.y); efc.fillStyle = p.c; efc.fillText(p.text, x, p.y); efc.globalCompositeOperation = 'lighter'; }
+    else { const b = Math.pow(.965, dt); p.vx *= b; p.vy = p.vy * b + .045 * s * dt; p.x += p.vx * dt; p.y += p.vy * dt; efc.strokeStyle = p.c; efc.lineWidth = p.r; efc.beginPath(); efc.moveTo(p.x, p.y); efc.lineTo(p.x - p.vx * 3.2, p.y - p.vy * 3.2); efc.stroke(); }
+    neu.push(p);
+  }
+  efc.restore(); fw = neu.filter(p => !p.platzt); for (const p of neu) if (p.platzt) fwPlatzen(p.platzt);
+}
+
+// ---------- Silvester-Countdown: kleine Uhr → letzte Minute groß → 10 … 1 → Frohes neues Jahr ----------
+// Der Server schickt die Restzeit (nicht die Uhrzeit) – so ist egal, ob die Uhr des Stream-PCs falsch geht.
+var silv = { phase: 'aus' }, silvAlt = '';
+const silvBox = document.getElementById('silv'), silvUhrEl = silvBox.querySelector('.silv-uhr'), silvMitte = silvBox.querySelector('.silv-mitte'), silvBlitz = silvBox.querySelector('.silv-blitz');
+{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', num(D['silv' + q + 'Y'], q ? 24 : 21.5) + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
+function silvRest() { return silv.phase === 'zeit' ? silv.ende - performance.now() : Infinity; }
+function silvPhaseJetzt() { return silv.phase; }
+function silvSperre() { return silvRest() < 11500 || (silv.phase === 'froh' && performance.now() < silv.start + 9000); }
+function silvLaeuft() { return silv.phase === 'froh' || silvRest() < 65000; }
+function silvSetzen(x) {
+  if (x.phase === 'zeit') silv = { phase: 'zeit', ende: performance.now() + x.rest, jahr: x.jahr };
+  else if (x.phase === 'froh') { if (silv.phase !== 'froh') silv = { phase: 'froh', start: performance.now() - (x.seit || 0), ms: x.ms, jahr: x.jahr }; }
+  else silv = { phase: 'aus' };
+  silvTick();
+}
+function silvTick() {
+  const r = silvRest(), jetzt = performance.now(); let stand = 'aus';
+  if (silv.phase === 'froh') { if (jetzt > silv.start + silv.ms) silv = { phase: 'aus' }; else stand = 'froh'; }
+  else if (silv.phase === 'zeit') { const s = Math.max(0, Math.ceil(r / 1000)); stand = r <= 0 ? 'null' : s <= 10 ? 'zahl' + s : s <= 60 ? 'gross' + s : 'uhr' + s; }
+  if (stand === silvAlt) return; const vorher = silvAlt; silvAlt = stand; if (stand === 'null') return;   // die Null meldet der Server – Licht, Musik und Bild gehen zusammen los
+  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art;
+  if (art === 'uhr') { const h = Math.floor(n / 3600), z = x => String(x).padStart(2, '0'), zeit = (h ? h + ':' : '') + z(Math.floor(n / 60) % 60) + ':' + z(n % 60), [vor, nach] = String(D.silvText || 'Noch {ZEIT} bis {JAHR}').replace('{JAHR}', silv.jahr).split('{ZEIT}');
+    silvUhrEl.replaceChildren(document.createTextNode('🎆 ' + (vor || '')), el('b', '', zeit), document.createTextNode(nach || '')); }
+  else if (art === 'gross') { silvMitte.replaceChildren(el('div', 'silv-zeile', silv.jahr + ' beginnt in'), el('div', 'silv-sek', String(n))); }
+  else if (art === 'zahl') { silvMitte.replaceChildren(el('div', 'silv-zahl', String(n))); silvBlitzen(); sfx('/sounds/silv-schlag.mp3', num(D.silvTonLaut, 100)); }
+  else if (art === 'froh') {
+    const [oben, unten] = String(D.silvFroh || 'Frohes neues Jahr | {JAHR}').replace(/\{JAHR\}/g, silv.jahr).split('|').map(x => x.trim());
+    silvMitte.replaceChildren(el('div', 'silv-froh1', oben), el('div', 'silv-froh2', unten || '')); 
+    if (jetzt - silv.start < 1500) { silvBlitzen(); sfx('/sounds/silv-mitternacht.mp3', num(D.silvTonLaut, 100)); setTimeout(() => { if (silv.phase === 'froh') sfx('/sounds/silv-jubel.mp3', num(D.silvTonLaut, 100) * .8); }, 1200); }
+    for (let i = 0; i < 6; i++) setTimeout(() => { if (silv.phase === 'froh') fwRakete('', false); }, i * 120);
+  } else silvMitte.replaceChildren();
+  if (/^froh|^zahl/.test(vorher) && !playing) setTimeout(() => { if (!playing && queue.length) next(); }, 50);
+}
+function silvBlitzen() { silvBlitz.classList.remove('an'); void silvBlitz.offsetWidth; silvBlitz.classList.add('an'); }
+setInterval(() => { silvTick(); if (!playing && queue.length && !silvSperre()) next(); }, 100);
+
+// ---------- Orakel-Spruch ----------
+var orakelBox = document.getElementById('orakel'), orakelT = null;
+function orakelZeigen(x) {
+  clearTimeout(orakelT); radWeg(); tafelBox.classList.remove('show');
+  orakelBox.replaceChildren(el('div', 'or-kugel', '🔮'), el('div', 'or-kopf', x.name ? 'Das Orakel für ' + x.name : 'Das Orakel spricht'), el('div', 'or-text', String(x.text || '').replace(/\{JAHR\}/g, x.jahr || '')));
+  orakelBox.classList.add('show'); orakelT = setTimeout(() => orakelBox.classList.remove('show'), 10000);
 }
 
 });</script></body></html>

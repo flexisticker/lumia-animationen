@@ -856,6 +856,55 @@
       "label": "YouTube: Super Sticker",
       "key": "black",
       "bild": "cute heart sticker slaps on, wiggles, flies away"
+    },
+    {
+      "id": "silv-raketen",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "salvo of golden and coloured rockets rising and bursting",
+      "ton": "whistles, booms, crackle"
+    },
+    {
+      "id": "silv-jahr",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "golden 3D digits 2027 slam in with sparks and confetti",
+      "ton": "deep hit, triumphant fanfare"
+    },
+    {
+      "id": "silv-korken",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "champagne cork pops, golden foam and sparkles fountain",
+      "ton": "cork pop, fizz, cheer"
+    },
+    {
+      "id": "silv-anstossen",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "two champagne glasses clink, golden splash",
+      "ton": "glass clink, cheerful jingle"
+    },
+    {
+      "id": "silv-wunderkerzen",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "sparklers draw glowing trails",
+      "ton": "sizzle, soft chimes"
+    },
+    {
+      "id": "silv-schwein",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "lucky pig with top hat dances",
+      "ton": "funny brass groove"
+    },
+    {
+      "id": "silv-glocke",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "golden bell swings and rings in midnight",
+      "ton": "big bell strikes, cheering"
     }
   ]
 }

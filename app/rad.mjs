@@ -6,10 +6,11 @@ const ALIAS = { gruen: 'grün', tuerkis: 'türkis', weiss: 'weiß', red: 'rot', 
 export const farbe = t => { const k = klein(t), n = ALIAS[k] || k; return Object.hasOwn(FARBEN, n) ? { name: n, hex: FARBEN[n] } : null; };
 
 // Aktionen: rad | licht:rot | effekt:schnee | look:<id>[:Sekunden, danach zurück]
-export const EFFEKTNAMEN = { schnee: 'Schneefall', konfetti: 'Konfetti-Regen', herzen: 'Herzregen', sterne: 'Sternenregen', disco: 'Disco-Licht' };
+export const EFFEKTNAMEN = { schnee: 'Schneefall', konfetti: 'Konfetti-Regen', herzen: 'Herzregen', sterne: 'Sternenregen', disco: 'Disco-Licht', feuerwerk: 'Feuerwerk' };
 export function aktionAus(t) {
   const [art, was, sek] = String(t || '').split(':').map(x => x.trim()), a = klein(art);
   if (a === 'rad') return { art: 'rad' };
+  if (a === 'orakel') return { art: 'orakel' };
   if (a === 'licht') { const f = farbe(was); return f && { art: 'licht', farbe: f }; }
   if (a === 'effekt') return Object.hasOwn(EFFEKTNAMEN, klein(was)) ? { art: 'effekt', id: klein(was) } : null;
   if (a === 'look') return /^[\w-]{1,60}$/.test(was || '') ? { art: 'look', id: was, sek: Math.max(0, Math.min(3600, Number(sek) || 0)) } : null;
@@ -64,7 +65,7 @@ export function symbol(was) {
   const w = klein(was); if (Object.hasOwn(SYMBOLE, w)) return SYMBOLE[w];
   return /gemeinsam/.test(w) ? '🏆' : /likes?$/.test(w) ? '❤️' : /bits?$/.test(w) ? '💎' : /^(kanal)?punkte/.test(w) ? '🔮' : /^super ?(chat|sticker)/.test(w) ? '💰' : /^!/.test(w) ? '💬' : /sub|abo/.test(w) ? '💜' : '🎁';
 }
-const aktionText = (k, looks) => k.art === 'rad' ? 'Glücksrad drehen' : k.art === 'licht' ? 'mein Licht wird ' + k.farbe.name : k.art === 'effekt' ? EFFEKTNAMEN[k.id] : 'Szene: ' + (looks[k.id] || k.id);
+const aktionText = (k, looks) => k.art === 'rad' ? 'Glücksrad drehen' : k.art === 'licht' ? 'mein Licht wird ' + k.farbe.name : k.art === 'effekt' ? EFFEKTNAMEN[k.id] : k.art === 'orakel' ? 'Orakel-Spruch' : 'Szene: ' + (looks[k.id] || k.id);
 // Infotafel je Plattform: was die Auslöser gerade wirklich tun + eigene Zeilen
 export function tafel(pf, v, { licht = false, looks = {}, bilder = {} } = {}) {   // „Community“ = communitySchritt
   const l = [], geht = k => k.art !== 'licht' || licht;

@@ -1,56 +1,28 @@
 {
-"eisdrache": {
-"saum": 0.24
-},
-"lavatitan": {
-"saum": 0.09
-},
-"golddrache": {
-"saum": 0.1
-},
-"roboterherz": {
-"saum": 0.14
-},
-"kroenung": {
-"saum": 0.17
-},
-"goldregen": {
-"saum": 0.15
-},
-"gluehherz": {
-"netz": [
-1.9,
-4.1
-]
-},
-"neonherz": {
-"netz": [
-0,
-0
-]
-},
-"herzfeuerwerk": {
-"netz": [
-0,
-0
-]
-},
-"supernova": {
-"netz": [
-0,
-0
-]
-},
-"meteore": {
-"netz": [
-0,
-0
-]
-},
-"drachephoenix": {
-"netz": [
-0,
-3.2
-]
-}
+"eisdrache": {"saum": 0.24},
+"lavatitan": {"saum": 0.09},
+"golddrache": {"saum": 0.1},
+"roboterherz": {"saum": 0.14},
+"kroenung": {"saum": 0.17},
+"goldregen": {"saum": 0.15},
+"gluehherz": {"netz": [1.9, 4.1]},
+"neonherz": {"netz": [0, 0]},
+"herzfeuerwerk": {"netz": [0, 0]},
+"supernova": {"netz": [0, 0]},
+"meteore": {"netz": [0, 0]},
+"drachephoenix": {"netz": [0, 3.2]},
+"silv-raketen": {"netz": [0, 0]},
+"silv-raketen-quer": {"netz": [0, 0]},
+"silv-wunderkerzen": {"netz": [0, 0]},
+"silv-wunderkerzen-quer": {"netz": [0, 0]},
+"silv-korken-quer": {"netz": [0, 3.1]},
+"silv-jahr": {"netz": [0, 3.7]},
+"silv-jahr-quer": {"netz": [0, 3.6]},
+"herzfeuerwerk-quer": {"netz": [0, 0]},
+"neonherz-quer": {"netz": [0, 0]},
+"supernova-quer": {"netz": [0, 0]},
+"meteore-quer": {"netz": [0, 0]},
+"golddrache-quer": {"saum": 0.1, "netz": [0.9, 2.3]},
+"lavatitan-quer": {"saum": 0.09},
+"roboterherz-quer": {"saum": 0.14}
 }

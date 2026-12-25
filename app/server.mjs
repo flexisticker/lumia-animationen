@@ -5,6 +5,7 @@
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
+import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -93,6 +94,7 @@ const MUSIK = [
   { id: 'chill', name: 'Lo-Fi Chill', datei: '/musik/chill.mp3' }, { id: 'lofi', name: 'Lo-Fi Talk (Loft)', datei: '/musik/lofi.mp3' }, { id: 'fantasy', name: 'Fantasy-Abenteuer', datei: '/musik/fantasy.mp3' }, { id: 'space', name: 'Weltraum', datei: '/musik/space.mp3' },
   { id: 'synthwave', name: 'Synthwave Retro', datei: '/musik/synthwave.mp3' }, { id: 'chiptune', name: '8-Bit Jump & Run', datei: '/musik/chiptune.mp3' },
   { id: 'mittelalter', name: 'Mittelalter-Dorf', datei: '/musik/mittelalter.mp3' }, { id: 'mystisch', name: 'Mystisch', datei: '/musik/mystisch.mp3' }, { id: 'weihnachten', name: '🎄 Weihnachten', datei: '/musik/weihnachten.mp3' },
+  { id: 'silvester', name: '🎆 Silvester-Party', datei: '/musik/silvester.mp3' }, { id: 'neujahr', name: '🥂 Neujahr (nach Mitternacht)', datei: '/musik/neujahr.mp3' },
 ].filter(x => !x.datei || fs.existsSync(path.join(MEDIA, x.datei)));
 // Playlist je Genre: <genre>.mp3 + <genre>-2.mp3, -3.mp3 … (alles, was im Medienordner liegt)
 for (const x of MUSIK) {
@@ -110,11 +112,11 @@ const SPIEL_VORGABEN = [
   ['wow-forever', 'WoW Forever', 'wow-forever', 'fantasy'], ['star-citizen', 'Star Citizen', 'star-citizen', 'space'], ['skerrion', 'Skerrion', 'skerrion', 'mystisch'],
   ['retro', 'Retro-Games', 'retro', 'synthwave'], ['rpg', 'RPG (allgemein)', 'rpg', 'fantasy'], ['scifi', 'Sci-Fi (allgemein)', 'scifi', 'space'],
   ['jumprun', 'Jump & Run', 'jumprun', 'chiptune'], ['pagonia', 'Pioneers of Pagonia', 'aufbau', 'mittelalter'], ['siedler4', 'Die Siedler 4', 'aufbau', 'mittelalter'],
-  ['aufbau-strategie', 'Aufbau & Strategie', 'strategie', 'mittelalter'], ['talk', 'Talk-Runde', 'talk', 'lofi', true], ['weihnachten', '🎄 Weihnachts-Stream', 'weihnachten', 'weihnachten', true], ['werkstatt', '🖨️ 3D-Druck-Werkstatt', '/hintergrund/werkstatt', 'chill'], ['party-buehne', '🎉 Party-Bühne', '/hintergrund/party-schleife', '', true], ['zockerbude', '🎮 Zockerbude', '/hintergrund/zockerbude', ''],
+  ['aufbau-strategie', 'Aufbau & Strategie', 'strategie', 'mittelalter'], ['talk', 'Talk-Runde', 'talk', 'lofi', true], ['weihnachten', '🎄 Weihnachts-Stream', 'weihnachten', 'weihnachten', true], ['silvester', '🎆 Silvester', 'silvester', 'silvester', true], ['werkstatt', '🖨️ 3D-Druck-Werkstatt', '/hintergrund/werkstatt', 'chill'], ['party-buehne', '🎉 Party-Bühne', '/hintergrund/party-schleife', '', true], ['zockerbude', '🎮 Zockerbude', '/hintergrund/zockerbude', ''],
 ];
 // Kategorien für „Was läuft gerade“ (Reihenfolge = Reihenfolge am Tablet; eigene können im Studio dazukommen)
 const KAT_STANDARD = [{ id: 'spiele', name: 'Spiele', ico: '🎮' }, { id: 'talk', name: 'Talk', ico: '💬' }, { id: 'werkstatt', name: 'Werkstatt', ico: '🛠️' }, { id: 'party', name: 'Party', ico: '🎉' }, { id: 'specials', name: 'Specials & Feiertage', ico: '🎄' }];
-const KAT_VORGABE = { talk: 'talk', werkstatt: 'werkstatt', 'party-buehne': 'party', weihnachten: 'specials' };
+const KAT_VORGABE = { talk: 'talk', werkstatt: 'werkstatt', 'party-buehne': 'party', weihnachten: 'specials', silvester: 'specials' };
 if (!Array.isArray(saved.kategorien) || !saved.kategorien.length) saved.kategorien = KAT_STANDARD.map(k => ({ ...k }));
 saved.spieleVorgaben ||= [];
 for (const [id, name, bild, musik, ohneFenster] of SPIEL_VORGABEN) {
@@ -124,7 +126,8 @@ for (const [id, name, bild, musik, ohneFenster] of SPIEL_VORGABEN) {
   const basis = bild.startsWith('/') ? bild : `/hintergrund/spiele/${bild}`, v = `${basis}.mp4`, q = `${basis}-quer.mp4`;
   saved.spiele.push({ id, name, kategorie: KAT_VORGABE[id] || (ohneFenster ? 'talk' : 'spiele'), video: fs.existsSync(path.join(MEDIA, v)) ? v : '', videoQuer: fs.existsSync(path.join(MEDIA, q)) ? q : '', szene: '', musik, ohneFenster: !!ohneFenster,
     ...(id === 'talk' ? { start: 'Talk-Runde startet gleich! | Hol dir einen Kaffee und quatsch mit', ende: 'Danke für die Talk-Runde! | Bis zum nächsten Mal' } : {}),
-    ...(id === 'weihnachten' ? { start: 'Weihnachts-Stream startet gleich! | Kakao holen & reinkuscheln 🎄', ende: 'Frohe Weihnachten! | Danke, dass ihr da wart ❤️', jingle: '/sounds/weihnachten.mp3' } : {}) });
+    ...(id === 'weihnachten' ? { start: 'Weihnachts-Stream startet gleich! | Kakao holen & reinkuscheln 🎄', ende: 'Frohe Weihnachten! | Danke, dass ihr da wart ❤️', jingle: '/sounds/weihnachten.mp3' } : {}),
+    ...(id === 'silvester' ? { start: 'Silvester-Party startet gleich! | Gläser raus, Raketen bereit 🎆', ende: 'Frohes neues Jahr! | Danke, dass ihr mit mir gefeiert habt 🥂', jingle: '/sounds/silv-troete.mp3' } : {}) });
 }
 // Vorgabe-Videos, die erst später ins Image kamen (z. B. Talk-Runde), nachtragen, solange das Spiel noch keins hat
 for (const [id, , bild] of SPIEL_VORGABEN) {
@@ -262,7 +265,7 @@ const profilListe = () => Object.entries(PRESETS).map(([id, p]) => ({ id, name: 
 const saveSettings = () => writeJson(SETTINGS_FILE, saved);
 if (saved.kanalUebernahmeListe && !saved.kanalUebernahmeGespeichert) { saved.kanalUebernahmeGespeichert = true; saveSettings(); }
 const quellenListe = () => [...clients].filter(c => c.role === 'vorne' || c.role === 'hinten').map(c => ({ rolle: c.role, format: c.format, pfad: c.pfad, groesse: c.groesse }));
-function broadcastAll() { for (const k of BEREICHE) broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k]); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); }
+function broadcastAll() { for (const k of BEREICHE) broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k]); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); silvTakt(); }
 
 // ---------- Live-Verteilung (SSE) ----------
 const clients = new Set();
@@ -389,13 +392,16 @@ const GESCHENK_KATALOG = [['Rose', 1], ['TikTok', 1], ['GG', 1], ['Ice Cream Con
   ['TikTok Shuttle', 20000], ['Lion', 29999], ['Universe', 34999]];
 saved.geschenke ||= {};
 const geschenkKey = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60);
+// Originalbild des Geschenks: aus dem Alarm, sonst das zuletzt gesehene (Feldname bei Lumia ungeprüft, darum mehrere)
+const geschenkBildRoh = s => { const f = [s.giftPictureUrl, s.giftPicture, s.giftImage, s.giftIcon, s.image].find(x => typeof x === 'string' && /^https:\/\//.test(x)); return f && f.length <= 500 ? f : ''; };
+const geschenkBild = (s = {}) => { const k = geschenkKey(s.giftName); return geschenkBildRoh(s) || (Object.hasOwn(saved.geschenke, k) && saved.geschenke[k].bild) || ''; };
 function geschenkGesehen(a, source) {
   if (a.alert !== 'tiktok-gift' || source === 'test') return;
   const s = a.extraSettings || {}, k = geschenkKey(s.giftName); if (!k) return;
   const g = saved.geschenke[k] ||= { name: String(s.giftName).slice(0, 60), anzahl: 0 };
   const m = Number(s.coins) || Number(s.value) || 0; if (m > 0) g.muenzen = m;
-  const bild = [s.giftPictureUrl, s.giftPicture, s.giftImage, s.giftIcon, s.image].find(x => typeof x === 'string' && /^https:\/\//.test(x));
-  if (bild) g.bild = bild.slice(0, 500);
+  const bild = geschenkBildRoh(s);
+  if (bild) g.bild = bild;
   g.anzahl++; g.zuletzt = Date.now();
   const keys = Object.keys(saved.geschenke); if (keys.length > 500) { keys.sort((x, y) => (saved.geschenke[x].zuletzt || 0) - (saved.geschenke[y].zuletzt || 0)); delete saved.geschenke[keys[0]]; }
   saveSettings(); broadcast('geschenke', geschenkListe(), ['studio']);
@@ -516,7 +522,7 @@ function chatExtras(m) {
 // Musikwunsch: „!musik chill“ – sofort oder als Abstimmung (jede:r eine Stimme, letzte zählt), danach Sperre
 const WUNSCH_ALIAS = { party: 'standard', standard: 'standard', edm: 'hype', hype: 'hype', techno: 'hype', funk: 'funk', funky: 'funk', disco: 'funk', chill: 'chill', chillig: 'chill',
   lofi: 'lofi', 'lo-fi': 'lofi', talk: 'lofi', fantasy: 'fantasy', abenteuer: 'fantasy', space: 'space', weltraum: 'space', weltall: 'space', synthwave: 'synthwave', retro: 'synthwave',
-  '8bit': 'chiptune', '8-bit': 'chiptune', chiptune: 'chiptune', jumprun: 'chiptune', mittelalter: 'mittelalter', mystisch: 'mystisch', mystic: 'mystisch', weihnachten: 'weihnachten', xmas: 'weihnachten', christmas: 'weihnachten' };
+  '8bit': 'chiptune', '8-bit': 'chiptune', chiptune: 'chiptune', jumprun: 'chiptune', mittelalter: 'mittelalter', mystisch: 'mystisch', mystic: 'mystisch', weihnachten: 'weihnachten', xmas: 'weihnachten', christmas: 'weihnachten', silvester: 'silvester', neujahr: 'silvester' };
 const wunsch = { laeuft: false, ende: 0, stimmen: new Map(), timer: null, sperreBis: 0, listeBis: 0 };
 const wunschErlaubt = v => { const l = String(v.wunschGenres || '').toLowerCase().split(/[\s,;]+/).filter(Boolean); return MUSIK.filter(x => !l.length || l.includes(x.id)); };
 function wunschGenre(w, v) {
@@ -562,12 +568,13 @@ function wunschEnde() {
 // ---------- Geschenk-Effekte: Geschenk schaltet für ~30 s Schnee, Konfetti, Herzen, Sterne oder Disco frei (+ Hue) ----------
 const EFFEKTE = { schnee: { ico: '❄️', name: 'Schneefall', hue: { effekt: 'funkeln', farbe1: '#bfe9ff', farbe2: '#ffffff' } },
   konfetti: { ico: '🎊', name: 'Konfetti', hue: { effekt: 'regenbogen' } }, herzen: { ico: '💗', name: 'Herzregen', hue: { effekt: 'atmen', farbe1: '#ff2e63', farbe2: '#ff9ec7' } },
-  sterne: { ico: '✨', name: 'Sternenregen', hue: { effekt: 'funkeln', farbe1: '#ffd54f', farbe2: '#7c4dff' } }, disco: { ico: '🪩', name: 'Disco', hue: { effekt: 'wechsel', farbe1: '#ff00c8', farbe2: '#00e5ff' } } };
+  sterne: { ico: '✨', name: 'Sternenregen', hue: { effekt: 'funkeln', farbe1: '#ffd54f', farbe2: '#7c4dff' } }, disco: { ico: '🪩', name: 'Disco', hue: { effekt: 'wechsel', farbe1: '#ff00c8', farbe2: '#00e5ff' } },
+  feuerwerk: { ico: '🎆', name: 'Feuerwerk', hue: { effekt: 'funkeln', farbe1: '#ff8a00', farbe2: '#ffffff' } } };
 let effektLaeuft = { id: '', bis: 0 };
 function effektStarten(id, info = {}) {
   const e = EFFEKTE[id]; if (!e) return false;
-  const v = chatV(); if (v.effAn === false) return false;
-  const dauer = Math.max(5, Math.min(120, Number(v.effDauer) || 30)) * 1000, jetzt = Date.now();
+  const v = chatV(); if (v.effAn === false && !info.immer) return false;
+  const dauer = Math.max(5, Math.min(120, info.sek || Number(v.effDauer) || 30)) * 1000, jetzt = Date.now();
   // gleicher Effekt läuft schon → verlängern; anderer → ersetzen
   const bis = (effektLaeuft.id === id && effektLaeuft.bis > jetzt ? effektLaeuft.bis : jetzt) + dauer;
   effektLaeuft = { id, bis: Math.min(bis, jetzt + 180000) };
@@ -648,6 +655,7 @@ function fireAlert(alert, source) {
     if (source !== 'test') pfMerken(plattformVon(alert.alert)); return gastAlarm(alert, source);
   }
   alert.nr = variantenNr(alert);
+  if (alert.alert === 'tiktok-gift') { const g = geschenkBild(alert.extraSettings), n = (alert.extraSettings || {}).giftName; alert.geschenk = { bild: g, ico: n ? symbol(n) : '' }; }
   likesPruefen(alert, source);
   broadcast('alert', alert, ['vorne']);
   monitorEintrag(alert, source);
@@ -658,6 +666,7 @@ function fireAlert(alert, source) {
   gastAlarm(alert, source);
   effektVonGeschenk(alert);
   mitmachenAlarm(alert, source);
+  silvGeschenk(alert);
   if (alert.alert === 'tiktok-like') hueLike();
   const s = alert.extraSettings || {};
   if (alert.alert === 'tiktok-like' && source !== 'test') return;   // einzelne Likes würden das Protokoll fluten
@@ -671,8 +680,10 @@ const pfAktiv = {}, pfMerken = pf => { if (['tiktok', 'twitch', 'youtube'].inclu
 const radInfo = () => ({ liste: saved.rad.liste, laeuft: rad.jetzt ? { name: rad.jetzt.name, grund: rad.jetzt.grund } : null, warten: rad.schlange.length });
 const radMelden = () => broadcast('rad', radInfo(), ['aktion', 'studio']);
 function radEintrag(e, feld) { saved.rad.liste.unshift({ id: crypto.randomUUID(), at: Date.now(), name: e.name, plattform: e.plattform, grund: e.grund, feld, test: !!e.test }); saved.rad.liste = saved.rad.liste.slice(0, 40); saveSettings(); }
+// Im Silvester-Look dreht sich das Silvester-Rad (abschaltbar)
+const radFelder = () => { const v = settingsFor('vorne'), s = silvLook() && v.silvRad !== false ? felderAus(v.silvRadFelder) : []; return s.length ? s : felderAus(v.radFelder); };
 function radDrehen(e, wartenMs = 0) {
-  if (!felderAus(settingsFor('vorne').radFelder).length) return 'Im Glücksrad steht noch kein Feld (Studio → Animationen → Glücksrad)';
+  if (!radFelder().length) return 'Im Glücksrad steht noch kein Feld (Studio → Animationen → Glücksrad)';
   if (rad.schlange.length >= 20) return 'Glücksrad: schon 20 Drehungen in der Schlange';
   rad.schlange.push({ name: String(e.name || '').slice(0, 40), plattform: e.plattform || '', grund: e.grund || '', test: !!e.test, ab: Date.now() + wartenMs });
   radMelden(); radWeiter(); return '';
@@ -681,12 +692,12 @@ function radWeiter() {
   if (rad.jetzt) return; clearTimeout(rad.timer); const n = rad.schlange[0]; if (!n) return;
   const warten = n.ab - Date.now(); if (warten > 0) { rad.timer = setTimeout(radWeiter, warten); return; }
   rad.schlange.shift();
-  const v = settingsFor('vorne'), felder = felderAus(v.radFelder), i = ziehen(felder); if (i < 0) return radMelden();
+  const v = settingsFor('vorne'), felder = radFelder(), i = ziehen(felder); if (i < 0) return radMelden();
   const dreh = Math.max(3, Math.min(20, Number(v.radSekunden) || 7)) * 1000; rad.jetzt = { ...n, feld: felder[i] };
   broadcast('extra', { typ: 'rad', felder: felder.map(f => f.text), i, dreh, name: n.name, plattform: n.plattform, grund: n.grund, versatz: Math.random() }, ['vorne']); radMelden();
   rad.timer = setTimeout(() => {
     const f = rad.jetzt.feld; radEintrag(rad.jetzt, f.text); remember({ art: 'aktion', quelle: 'glücksrad', text: '🎡 ' + (n.name ? n.name + ': ' : '') + f.text });
-    if (f.aktion) aktionTun(f.aktion, { name: n.name });
+    if (f.aktion) aktionTun(f.aktion, { name: n.name, warten: 6500 });
     rad.timer = setTimeout(() => { rad.jetzt = null; radMelden(); radWeiter(); }, 7000); radMelden();
   }, dreh + 600);
 }
@@ -719,6 +730,7 @@ function aktionTun(k, { name = '', plattform = '', grund = '', test = false, war
   if (k.art === 'licht') return lichtFaerben(k.farbe, name) ? '' : 'Licht geht nicht: Hue ist aus oder nicht gekoppelt';
   if (k.art === 'effekt') return effektStarten(k.id, { name }) ? '' : 'Effekte sind abgeschaltet (Studio → Geschenk-Effekte)';
   if (k.art === 'look') return lookAufZeit(k, name);
+  if (k.art === 'orakel') return orakel(name, warten);
   return 'Unbekannte Aktion';
 }
 function mitmachenAlarm(a, source) {
@@ -743,6 +755,63 @@ function tafelZeigen(nur, vonHand) {
 setInterval(() => { const v = settingsFor('vorne'), jetzt = Date.now(); if (v.tafelAn !== true) { tafelNaechste = 0; return; }
   const alle = Math.max(1, Number(v.tafelAlleMin) || 10) * 60000; tafelNaechste ||= jetzt + alle; if (jetzt < tafelNaechste || rad.jetzt) return;
   tafelNaechste = jetzt + alle; tafelZeigen(); }, 5000);
+
+// ---------- Silvester: Countdown, Feuerwerk um Mitternacht, Raketen zu Geschenken, Orakel ----------
+saved.silvester ||= { uhr: null, gefeiert: 0, danke: 0 };   // uhr: null = zusammen mit dem Silvester-Look, true/false = von Hand
+const silv = { hand: 0, handJahr: 0, froh: 0, frohJahr: 0, timer: null, folge: [], musikVorher: '', orakel: -1 };
+function silvLook() { return saved.modus === 'zocken' && saved.spiel === 'silvester'; }
+function silvUhrAn() { return (saved.silvester || {}).uhr ?? silvLook(); }
+const silvInfo = () => { const v = settingsFor('vorne'); return silvPhase(Date.now(), { ...silv, an: silvUhrAn(), gefeiert: saved.silvester.gefeiert, vorlauf: Math.max(0, Math.min(120, Number(v.silvVorlauf) || 0)), abStd: v.silvAbStd }); };
+const silvSenden = x => broadcast('extra', { typ: 'silvester', ...x }, ['vorne']);
+// Läuft bei jeder Änderung und sonst minütlich (gleicht dabei die Uhr in den Quellen ab); kurz vor null punktgenau
+function silvTakt() {
+  clearTimeout(silv.timer); const x = silvInfo(); let warten = 60000;
+  if (x.phase === 'zeit') {
+    if (x.rest <= 0) return silvNull(x);
+    warten = Math.min(warten, x.rest);
+    const dankeMs = Math.max(0, Number(settingsFor('vorne').silvDankeMin ?? 10)) * 60000;
+    if (!x.hand && dankeMs && saved.silvester.danke !== x.jahr) { if (x.rest <= dankeMs) { saved.silvester.danke = x.jahr; saveSettings(); if (x.rest > dankeMs - 90000) silvDanke(x.jahr); } else warten = Math.min(warten, x.rest - dankeMs); }
+  }
+  silvSenden(x); silv.timer = setTimeout(silvTakt, Math.max(5, warten));
+}
+function silvNull(x) {
+  const jetzt = Date.now(); Object.assign(silv, { hand: 0, froh: jetzt, frohJahr: x.jahr });
+  if (!x.hand || Math.abs(mitternacht(x.jahr) - jetzt) < 300000) Object.assign(saved.silvester, { gefeiert: x.jahr });   // von Hand kurz vor/nach Mitternacht gestartet: nicht gleich noch einmal feiern
+  saveSettings(); silvSenden(silvInfo());
+  effektStarten('feuerwerk', { immer: true, sek: 60 }); if (hueAlert && hueAlert.kat === 'effekt') { hueAlert.def = { ...hueAlert.def, effekt: 'regenbogen' }; hueAlert.blitz = true; }
+  if (saved.musik.titel !== 'aus' && MUSIK.some(m => m.id === 'neujahr')) { if (saved.musik.titel !== 'neujahr') silv.musikVorher = saved.musik.titel; setMusik({ titel: 'neujahr' }, 'silvester'); }
+  silv.folge.forEach(clearTimeout); silv.folge = [['silv-jahr', 11], ['silv-anstossen', 18], ['silv-glocke', 25]].map(([id, s]) => setTimeout(() => broadcast('aktion', { id }, ['vorne']), s * 1000));
+  silv.folge.push(setTimeout(silvMusikZurueck, 145000));
+  remember({ art: 'aktion', quelle: 'silvester', text: '🎆 ' + (x.hand ? 'Countdown von Hand: ' : '') + 'Frohes neues Jahr ' + x.jahr + '!' });
+  silv.timer = setTimeout(silvTakt, 11000);
+}
+function silvMusikZurueck() { if (saved.musik.titel === 'neujahr' && silv.musikVorher) setMusik({ titel: silv.musikVorher, vonSpiel: silv.musikVorher === 'silvester' }); silv.musikVorher = ''; }
+// STOPP beendet Probe und Feier; der echte Countdown läuft weiter (aus: Knopf „Countdown-Uhr“)
+function silvStopp() { const lief = silv.hand || silv.froh || silv.folge.length; silv.hand = 0; silv.froh = 0; silv.folge.forEach(clearTimeout); silv.folge = []; if (lief) silvMusikZurueck(); silvTakt(); }
+function silvDanke(jahr) { const n = topListe(saved.top || { liste: {} }, 10).length; if (n) broadcast('aktion', { id: 'abspann', titel: '💖 Danke für ' + (jahr - 1) + '!' }, ['vorne']); return n; }
+function silvKnopf(was) {
+  const jetzt = Date.now();
+  if (was === '10' || was === '60') { silv.folge.forEach(clearTimeout); silv.folge = []; Object.assign(silv, { froh: 0, handJahr: probeJahr(jetzt), hand: jetzt + (was === '10' ? 11000 : 60500) }); silvTakt(); return was === '10' ? 'Countdown läuft: letzte 10 Sekunden' : 'Countdown läuft: letzte Minute (STOPP bricht ab)'; }
+  if (was === 'uhr') { saved.silvester.uhr = !silvUhrAn(); if (saved.silvester.uhr === silvLook()) saved.silvester.uhr = null; saveSettings(); silvTakt(); fensterMelden();
+    const x = silvInfo(), std = Math.max(1, Number(settingsFor('vorne').silvAbStd) || 24); return !silvUhrAn() ? 'Countdown-Uhr aus' : x.phase === 'aus' ? 'Countdown-Uhr an – zu sehen ab ' + std + ' Stunden vor Mitternacht am 31.12.' : 'Countdown-Uhr an'; }
+  if (was === 'danke') return silvDanke(probeJahr(jetzt)) ? 'Danke-Abspann läuft' : 'Noch keine Unterstützer in diesem Stream';
+  if (was === 'rakete') { broadcast('extra', { typ: 'rakete', n: 1 }, ['vorne']); return 'Rakete gezündet'; }
+  if (was === 'feuerwerk') { effektStarten('feuerwerk', { immer: true, sek: 20 }); return 'Feuerwerk läuft'; }
+  if (was === 'orakel') { orakel(''); return 'Das Orakel spricht'; }
+  return '';
+}
+function silvGeschenk(a) {
+  const v = settingsFor('vorne'); if (!silvLook() || v.silvGeschenke === false) return;
+  const w = geschenkWert(a); if (!w) return; const s = a.extraSettings || {}, name = String(s.displayname || s.username || '').slice(0, 24);
+  if (w >= Math.max(1, Number(v.silvGrossAb) || 100)) { broadcast('extra', { typ: 'rakete', n: 3, name }, ['vorne']); effektStarten('feuerwerk', { immer: true, sek: 12, name }); }
+  else broadcast('extra', { typ: 'rakete', n: Math.min(3, Math.max(1, Number(s.giftAmount) || 1)), name }, ['vorne']);
+}
+function orakel(name, warten = 0) {
+  const l = String(settingsFor('vorne').silvOrakel || '').split('\n').map(x => x.trim()).filter(Boolean); if (!l.length) return 'Kein Orakel-Spruch eingetragen (Studio → Animationen → Silvester)';
+  let i; do i = crypto.randomInt(l.length); while (l.length > 1 && i === silv.orakel); silv.orakel = i;
+  setTimeout(() => broadcast('extra', { typ: 'orakel', name: String(name || '').slice(0, 40), text: l[i].slice(0, 160), jahr: probeJahr(Date.now()) }, ['vorne']), warten); return '';
+}
+setTimeout(silvTakt, 500);
 
 // ---------- Lumia-Verbindung ----------
 const lumia = { status: 'aus', fehler: '', seit: null, ereignisse: 0 };
@@ -828,7 +897,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an, silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -961,7 +1030,7 @@ function setModus(modus, spielId, quelle, fromObs) {
   }
   saveSettings();
   if (changed) {
-    broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); fensterMelden();
+    broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); fensterMelden(); silvTakt();
     // Musik je Spiel: beim Zocken die Musik des Spiels, zurück in Modus 1 wieder Standard (nur wenn das Spiel sie gesetzt hatte)
     const sp = saved.spiele.find(x => x.id === saved.spiel);
     if (m === 'zocken' && sp && sp.musik && sp.musik !== saved.musik.titel && saved.musik.titel !== 'aus') setMusik({ titel: sp.musik, vonSpiel: true });
@@ -1691,6 +1760,7 @@ const HUE_SPIEL_LICHT = {
   'aufbau-strategie': { effekt: 'flackern', farbe1: '#ffb347', farbe2: '#ffd08a', hell: 80 },   // Kerzen im Kriegsraum
   talk: { effekt: 'zweifarbig', farbe1: '#ffb36b', farbe2: '#c86bff', hell: 80 },
   weihnachten: { effekt: 'kaminfeuer', farbe1: '#ff3000', farbe2: '#ffb040' },      // Kaminfeuer: Glut (Farbe 1) ↔ Flamme (Farbe 2)
+  silvester: { effekt: 'funkeln', farbe1: '#ffb020', farbe2: '#3a6bff' },           // Gold mit blauem Glitzern
   werkstatt: { effekt: 'zweifarbig', farbe1: '#00c2ff', farbe2: '#ffe6c4' },
   'party-buehne': { effekt: 'atmen', farbe1: '#ff3d7f', farbe2: '#7c4dff' },
   zockerbude: { effekt: 'zweifarbig', farbe1: '#6a4bff', farbe2: '#00c2ff' },
@@ -1919,7 +1989,7 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), stand: STAND })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), stand: STAND })}\n\n`);
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
@@ -2048,6 +2118,7 @@ const server = http.createServer(async (req, res) => {
         if (a.id === 'gast:alle') for (const x of Object.values(gaeste.jetzt)) x.gegruesst = true; else if (g) g.gegruesst = a.an !== false;
         gaesteSpeichern(); gaesteSenden(); return json(res, 200, { ok: a.id === 'gast:alle' || !!g, label: a.id === 'gast:alle' ? 'Alle abgehakt' : g ? g.name + (g.gegruesst ? ' gegrüßt' : ' wieder in der Liste') : 'Nicht mehr in der Liste' });
       }
+      if (typeof a.id === 'string' && a.id.startsWith('silvester:')) { const label = silvKnopf(a.id.slice(10)); return json(res, 200, { ok: !!label, label: label || 'Unbekannter Knopf' }); }
       if (a.id === 'tafel') { const pf = ['tiktok', 'twitch', 'youtube'].includes(a.plattform) ? a.plattform : ''; return json(res, 200, { ok: true, label: tafelZeigen(pf, true) ? 'Infotafel wird gezeigt' : 'Für diese Plattform steht nichts auf der Tafel' }); }
 if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(k, { name: String(a.name || '').slice(0, 40), grund: 'von Hand' }) : 'Unbekannte Aktion'; return json(res, 200, { ok: !f, label: f || String(a.label || 'Ausgelöst').slice(0, 60) }); }
       if (a.id === 'favorit') {   // Lieblings-Looks oben am Tablet
@@ -2055,7 +2126,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         return json(res, 200, { ok: true, label: saved.favoriten.length + ' Favoriten gespeichert' });
       }
       if (a.id === 'stopp') {   // alles, was gerade läuft, sofort beenden: Animation, Warteschlange, Stimme, Effekt
-        radStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
+        radStopp(); silvStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
         remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt' });
       }
       if (typeof a.id === 'string' && a.id.startsWith('szene:')) hueAnsage(a.id.slice(6));
