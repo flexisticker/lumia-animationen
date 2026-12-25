@@ -138,6 +138,8 @@
   "chatBefehleWeg": true,
   "chatHintergrund": true,
   "spWann": "aus",
+  "spArt": "eingebaut",
+  "spLaut": 25,
   "spUrl": "",
   "spWeiterleiten": false,
   "spEventUrl": "",

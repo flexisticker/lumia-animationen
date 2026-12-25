@@ -56,12 +56,21 @@ export function ausgeloest(a, v) {
   return regelnAus(v[KANALFELD[pf]]).filter(r => passt(r.was, a, pf));
 }
 export const zeilenAus = t => String(t || '').split('\n').map(z => { const [was, ...rest] = z.split('|').map(x => x.trim()); return was && rest.length ? { was: was.slice(0, 40), text: rest.join(' | ').slice(0, 70) } : null; }).filter(Boolean);
+// Symbol vor der Bezeichnung (Tafel, Ereignisliste, Bondrucker)
+const SYMBOLE = { rose: '🌹', rosa: '🌸', tiktok: '🎵', gg: '🎮', 'ice cream cone': '🍦', 'heart me': '💖', 'thumbs up': '👍', 'finger heart': '🫰', panda: '🐼', 'friendship necklace': '📿', heart: '❤️', perfume: '🧴', 'love bang': '💥', doughnut: '🍩', donut: '🍩', 'love you': '💌', cap: '🧢', 'paper crane': '🕊️',
+  'hat and mustache': '🎩', mic: '🎤', 'gingerbread heart': '🍪', 'hand hearts': '🫶', confetti: '🎊', sunglasses: '😎', corgi: '🐶', coral: '🪸', 'money gun': '💸', 'baby chicks': '🐥', swan: '🦢', train: '🚂', galaxy: '🌌', fireworks: '🎆', 'gift box': '🎁', 'whale diving': '🐋', motorcycle: '🏍️', 'private jet': '🛩️',
+  'unicorn fantasy': '🦄', 'sports car': '🏎️', interstellar: '🌠', falcon: '🦅', 'rosa nebula': '🌺', 'tiktok shuttle': '🚀', lion: '🦁', universe: '🪐', community: '🏆', abo: '🔔', 'mitglied werden': '👑', teilen: '🔁', folgen: '➕', follow: '➕', raid: '🚀' };
+export function symbol(was) {
+  const w = klein(was); if (Object.hasOwn(SYMBOLE, w)) return SYMBOLE[w];
+  return /gemeinsam/.test(w) ? '🏆' : /likes?$/.test(w) ? '❤️' : /bits?$/.test(w) ? '💎' : /^(kanal)?punkte/.test(w) ? '🔮' : /^super ?(chat|sticker)/.test(w) ? '💰' : /^!/.test(w) ? '💬' : /sub|abo/.test(w) ? '💜' : '🎁';
+}
 const aktionText = (k, looks) => k.art === 'rad' ? 'Glücksrad drehen' : k.art === 'licht' ? 'mein Licht wird ' + k.farbe.name : k.art === 'effekt' ? EFFEKTNAMEN[k.id] : 'Szene: ' + (looks[k.id] || k.id);
 // Infotafel je Plattform: was die Auslöser gerade wirklich tun + eigene Zeilen
-export function tafel(pf, v, { licht = false, looks = {} } = {}) {   // „Community“ = communitySchritt
+export function tafel(pf, v, { licht = false, looks = {}, bilder = {} } = {}) {   // „Community“ = communitySchritt
   const l = [], geht = k => k.art !== 'licht' || licht;
   if (v.mitAn !== false) for (const r of regelnAus(v[KANALFELD[pf]])) if (geht(r.aktion)) l.push({ was: /^community$/i.test(r.was) ? (Number(v.communitySchritt) || 10000).toLocaleString('de-DE') + ' Likes gemeinsam' : r.was.replace(/^punkte: ?/i, 'Kanalpunkte: '), text: aktionText(r.aktion, looks), neu: true });
   if (licht && v.lichtChatAn !== false && klein(v.lichtBefehl)) l.push({ was: klein(v.lichtBefehl) + ' blau', text: 'Lichtfarbe wünschen (Chat)', neu: true });
   if (v.radChatAn === true && klein(v.radBefehl)) l.push({ was: klein(v.radBefehl), text: 'Glücksrad drehen (Chat)', neu: true });
-  return [...l, ...zeilenAus({ tiktok: v.tafelTiktok, twitch: v.tafelTwitch, youtube: v.tafelYoutube }[pf])].slice(0, 8);
+  const alle = [...l, ...zeilenAus({ tiktok: v.tafelTiktok, twitch: v.tafelTwitch, youtube: v.tafelYoutube }[pf])].slice(0, 8);
+  return alle.map(z => ({ ...z, ico: symbol(z.was), ...(pf === 'tiktok' && bilder[klein(z.was)] ? { bild: bilder[klein(z.was)] } : {}) }));
 }

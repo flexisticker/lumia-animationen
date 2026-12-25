@@ -719,13 +719,34 @@ const artJetzt = () => (curMode === 'party' || (curSpiel && curSpiel.ohneFenster
 const sp = document.getElementById('sp'), spFrame = document.getElementById('spFrame');
 // StreamPrint: in der Quer-Quelle eigene Werte (spQ*), wenn „eigene Lage“ an ist
 const spG = k => (FORMAT === 'quer' && D.spQEigen !== false && D['spQ' + k] !== undefined && D['spQ' + k] !== '') ? D['spQ' + k] : D['sp' + k];
+// ---------- Eingebauter Bondrucker: jeder Follow, jedes Geschenk … kommt als Zettel aus dem Schlitz ----------
+const bonBox = document.getElementById('bon'), bonRolle = bonBox.querySelector('.bon-rolle'), bonReihe = []; let bonLaeuft = false, bonTon = null;
+function bonZettel(e) {
+  const z = document.createElement('div'), d = document.createElement('div'), dazu = (t, c, x) => { const k = document.createElement(t); k.className = c; k.textContent = x; d.append(k); }; z.className = 'zettel g' + (e.gross || 1);
+  dazu('span', 'pfz', (PF_NAME[e.plattform] || e.plattform) + ' · ' + new Date(e.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })); dazu('span', 'ico', e.icon); dazu('b', e.name.length > 18 ? 'sehrlang' : e.name.length > 11 ? 'lang' : '', e.name); dazu('span', 'txt', e.text); if (e.nachricht) dazu('span', 'nachricht', '„' + e.nachricht + '“'); if ((e.gross || 1) > 2) dazu('span', 'dank', '★ DANKE! ★');
+  z.append(d); return z;
+}
+function bonGeraeusch(sek) {   // Rauschen im Takt des Schrittmotors
+  const laut = num(D.spLaut, 25) / 100 * num(D.lautstaerke, 80) / 100; if (!laut || !sp.classList.contains('show')) return;
+  try { bonTon ||= new AudioContext(); const c = bonTon, n = Math.ceil(c.sampleRate * sek), b = c.createBuffer(1, n, c.sampleRate), w = b.getChannelData(0), takt = c.sampleRate / 34; for (let i = 0; i < n; i++) w[i] = (Math.random() * 2 - 1) * ((i % takt) / takt < .55 ? 1 : .25);
+    const q = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; q.buffer = b; f.type = 'bandpass'; f.frequency.value = 2600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(laut, t + .04); g.gain.setValueAtTime(laut, t + Math.max(.05, sek - .08)); g.gain.linearRampToValueAtTime(0, t + sek); q.connect(f).connect(g).connect(c.destination); q.start(t); } catch (e) {}
+}
+function bonWeiter() {
+  if (bonLaeuft || !bonReihe.length) return; const e = bonReihe.shift(), z = bonZettel(e); z.style.height = '0'; bonRolle.append(z); while (bonRolle.children.length > 14) bonRolle.firstChild.remove();
+  const h = z.firstChild.offsetHeight, sek = Math.max(.5, Math.min(2.2, h / innerHeight * 7)); bonLaeuft = true; bonBox.classList.add('druckt'); bonGeraeusch(sek);
+  z.style.transition = `height ${sek}s steps(${Math.max(6, Math.round(sek * 22))})`; void z.offsetHeight; z.style.height = h + 'px';
+  setTimeout(() => { z.style.transition = ''; z.style.height = 'auto'; bonBox.classList.remove('druckt'); bonLaeuft = false; bonWeiter(); }, sek * 1000 + 250);
+}
+function bonDrucken(e) { if (D.spArt === 'extern' || !e) return; if (bonReihe.length > 25) bonReihe.shift(); bonReihe.push(e); bonWeiter(); }
+if (D.spArt !== 'extern' && window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { for (const e of (d.letzte || []).slice(0, 8)) bonRolle.prepend(bonZettel(e)); }).catch(() => {});   // nach Neuladen: letzte Zettel hängen noch da
 function spUpdate() {
   const wann = spG('Wann') || 'aus';
-  const show = !!D.spUrl && (spZwang === true || spZwang === false ? spZwang : (wann === 'immer' || wann === artJetzt() || (wann === 'knopf' && spManual)));
-  if (show && !spFrame.src) spFrame.src = D.spUrl;
+  const extern = D.spArt === 'extern', show = (!extern || !!D.spUrl) && (spZwang === true || spZwang === false ? spZwang : (wann === 'immer' || wann === artJetzt() || (wann === 'knopf' && spManual)));
+  if (extern && show && !spFrame.src) spFrame.src = D.spUrl;
+  spFrame.style.display = extern ? '' : 'none'; bonBox.style.display = extern ? 'none' : ''; bonBox.querySelector('b').firstChild.data = String(D.bannerText || 'LIVE').slice(0, 14).toUpperCase();
   Object.assign(sp.style, { left: num(spG('X'), 3) + 'vw', top: num(spG('Y'), 20) + 'vh', width: num(spG('Breite'), 32) + 'vw', height: num(spG('Hoehe'), 60) + 'vh' });
   sp.style.setProperty('--spR', num(D.spRund, 18) + 'px');
-  sp.classList.toggle('rahmen', D.spRahmen !== false);
+  sp.classList.toggle('rahmen', extern && D.spRahmen !== false);
   sp.classList.toggle('show', show);
 }
 spUpdate(); chatUpdate();
@@ -817,7 +838,7 @@ const tafelBox = document.getElementById('tafel'); let tafelT = null;
 function tafelZeigen(x) {
   const t = x[FORMAT === 'quer' ? 'quer' : 'hoch']; if (!t || radBox.classList.contains('show')) return; clearTimeout(tafelT);
   const h3 = el('h3'); const ico = pfIcon(t.pf, 'i'); if (ico) h3.append(ico); h3.append(el('span', '', String(D.tafelTitel || 'Mach mit auf {PLATTFORM}!').replace('{PLATTFORM}', PF_NAME[t.pf] || t.pf)));
-  tafelBox.replaceChildren(h3, ...t.zeilen.map(z => { const d = el('div', z.neu ? '' : 'eigen'); d.append(el('b', '', z.was), el('span', '', z.text)); return d; }));
+  tafelBox.replaceChildren(h3, ...t.zeilen.map(z => { const d = el('div', z.neu ? '' : 'eigen'); const i = el('span', 'ico', z.ico || ''); if (/^https:\/\//.test(z.bild || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.onload = () => i.replaceChildren(im); im.src = z.bild; } d.append(i, el('b', '', z.was), el('span', '', z.text)); return d; }));
   tafelBox.classList.add('show'); tafelT = setTimeout(() => tafelBox.classList.remove('show'), x.sek * 1000);
 }
 function extraZeigen(x) {
@@ -851,6 +872,7 @@ function extraZeigen(x) {
     return;
   }
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
+  if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
   if (x.typ === 'tafel') return tafelZeigen(x);
   if (x.typ === 'stopp') { radWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }

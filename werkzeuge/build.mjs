@@ -36,7 +36,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'StreamPrint – hochkant (TikTok)', streamprintq: 'StreamPrint – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', lage: 'Lage der Texte (Namenskarte, Like-Schild, Ansagen)', ziel: 'Tagesziel-Balken', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -182,9 +182,11 @@ add('chatMax', { type: 'number', label: 'Höchstens … Nachrichten', value: 8, 
 add('chatAusblenden', { type: 'number', label: 'Nachricht ausblenden nach … s (0 = nie)', value: 45, ...vis('chat') });
 add('chatBefehleWeg', { type: 'checkbox', label: 'Befehle mit ! nicht zeigen', value: true, ...vis('chat') });
 add('chatHintergrund', { type: 'checkbox', label: 'Dunkle Blasen hinter den Nachrichten', value: true, ...vis('chat') });
-add('spWann', { type: 'dropdown', label: 'StreamPrint zeigen', value: 'aus', options: { aus: 'aus', immer: 'immer', knopf: 'per Knopf (Steuerung)', party: 'nur ohne Spielfenster (Talk, Party, Specials)', zocken: 'nur mit Spielfenster (Spiele, Werkstatt)' }, ...vis('streamprint') });
-add('spUrl', { type: 'input', label: 'Adresse des Overlays', value: '', placeholder: 'http://192.168.175.20:8000/overlay?seite=mitte', ...vis('streamprint') });
-add('spWeiterleiten', { type: 'checkbox', label: 'Ereignisse an StreamPrint weiterleiten', value: false, ...vis('streamprint') });
+add('spWann', { type: 'dropdown', label: 'Bondrucker zeigen', value: 'aus', options: { aus: 'aus', immer: 'immer', knopf: 'per Knopf (Steuerung)', party: 'nur ohne Spielfenster (Talk, Party, Specials)', zocken: 'nur mit Spielfenster (Spiele, Werkstatt)' }, ...vis('streamprint') });
+add('spArt', { type: 'dropdown', label: 'Welcher Drucker', value: 'eingebaut', options: { eingebaut: 'eingebaut (läuft von selbst, nichts zu starten)', extern: 'StreamPrint-Programm auf dem PC (Adresse unten)' }, ...vis('streamprint') });
+add('spLaut', { type: 'slider', label: 'Druckgeräusch (eingebauter Drucker)', value: 25, options: { min: 0, max: 100, step: 5, suffix: ' %' }, ...vis('streamprint') });
+add('spUrl', { type: 'input', label: 'Nur StreamPrint-Programm: Adresse des Overlays', value: '', placeholder: 'http://192.168.175.20:8000/overlay?seite=mitte', ...vis('streamprint') });
+add('spWeiterleiten', { type: 'checkbox', label: 'Ereignisse zusätzlich an das StreamPrint-Programm schicken (nur für den echten Papierdrucker)', value: false, ...vis('streamprint') });
 add('spEventUrl', { type: 'input', label: 'StreamPrint-Empfang (POST)', value: '', placeholder: 'http://192.168.175.20:8000/event', ...vis('streamprint') });
 add('spX', { type: 'slider', label: 'Abstand links', value: 3, options: { min: 0, max: 95, step: 0.5, suffix: ' %' }, ...vis('streamprint') });
 add('spY', { type: 'slider', label: 'Abstand oben', value: 20, options: { min: 0, max: 95, step: 0.5, suffix: ' %' }, ...vis('streamprint') });
@@ -194,7 +196,7 @@ add('spRund', { type: 'slider', label: 'Runde Ecken', value: 18, options: { min:
 add('spRahmen', { type: 'checkbox', label: 'Leuchtrahmen in Banner-Farben', value: true, ...vis('streamprint') });
 // Querformat-Quelle (vorne-quer): eigene Lage/Größe/Wann
 add('spQEigen', { type: 'checkbox', label: 'Eigene Lage & Größe fürs Querformat (aus = wie hochkant)', value: true, ...vis('streamprintq') });
-add('spQWann', { type: 'dropdown', label: 'StreamPrint zeigen (quer)', value: '', options: { '': 'wie hochkant', aus: 'aus', immer: 'immer', knopf: 'per Knopf (Steuerung)', party: 'nur ohne Spielfenster (Talk, Party, Specials)', zocken: 'nur mit Spielfenster (Spiele, Werkstatt)' }, ...vis('streamprintq') });
+add('spQWann', { type: 'dropdown', label: 'Bondrucker zeigen (quer)', value: '', options: { '': 'wie hochkant', aus: 'aus', immer: 'immer', knopf: 'per Knopf (Steuerung)', party: 'nur ohne Spielfenster (Talk, Party, Specials)', zocken: 'nur mit Spielfenster (Spiele, Werkstatt)' }, ...vis('streamprintq') });
 add('spQX', { type: 'slider', label: 'Abstand links', value: 76, options: { min: 0, max: 95, step: 0.5, suffix: ' %' }, ...vis('streamprintq') });
 add('spQY', { type: 'slider', label: 'Abstand oben', value: 12, options: { min: 0, max: 95, step: 0.5, suffix: ' %' }, ...vis('streamprintq') });
 add('spQBreite', { type: 'slider', label: 'Breite', value: 20, options: { min: 5, max: 100, step: 0.5, suffix: ' %' }, ...vis('streamprintq') });

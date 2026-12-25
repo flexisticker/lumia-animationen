@@ -3,7 +3,7 @@
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
-import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel } from './rad.mjs';
+import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -339,7 +339,7 @@ function monitorEintrag(a, source) {
   const name = String(s.displayname || s.username || '').slice(0, 40), al = a.alert;
   const tw = al.startsWith('twitch-'), yt = ytArt(al), plan = String(s.subPlan || s.tier || '');
   let icon = '', text = '';
-  if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; icon = /rose/i.test(s.giftName || '') ? '🌹' : '🎁'; text = (m > 1 ? m + '× ' : '') + (s.giftName || 'Geschenk'); }
+  if (al === 'tiktok-gift') { const m = n(s.giftAmount) || 1; icon = symbol(s.giftName); text = (m > 1 ? m + '× ' : '') + (s.giftName || 'Geschenk'); }
   else if (al === 'tiktok-follower' || al === 'twitch-follower') { icon = '➕'; text = 'folgt jetzt'; }
   else if (al === 'tiktok-share') { icon = '🔁'; text = 'hat das Live geteilt'; }
   else if (al === 'tiktok-superFan') { icon = '⭐'; text = 'ist jetzt Superfan'; }
@@ -361,10 +361,21 @@ function monitorEintrag(a, source) {
   else return;
   if (!name && !al.startsWith('twitch-hypetrain') && al !== 'mm-community') return;
   if (letzte.length && Date.now() - letzte[0].at > streamPause()) letzte.length = 0; // neuer Stream → neue Liste
-  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test' });
+  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
   broadcast('letzte', letzte, ['hinten', 'aktion']);
+  broadcast('extra', { typ: 'bon', bon: letzte[0] }, ['vorne']);
+}
+// Zettelgröße im eingebauten Bondrucker: 1 klein … 4 riesig, nach Wert
+function bonGroesse(a, s, d, yt) {
+  const al = a.alert, n = Number(s.amount || d.value) || 0, stufe = (w, [b, c, e]) => (w >= e ? 4 : w >= c ? 3 : w >= b ? 2 : 1);
+  if (al === 'tiktok-gift') return stufe((Number(s.coins) || Number(s.value) || 1) * (Number(s.giftAmount) || 1), [10, 100, 1000]);
+  if (al === 'twitch-bits') return stufe(n, [50, 100, 1000]);
+  if (al === 'mm-like-stufe') return stufe(Number(s.stufe) || 0, [500, 2000, 10000]);
+  if (yt === 'superchat' || yt === 'sticker') return stufe(ytBetrag(s, d), [2, 5, 50]);
+  if (al === 'twitch-raid' || al === 'mm-community') return 4;
+  return /subscri|gift|member|sponsor|superFan|treasure/i.test(al) && yt !== 'abo' ? 3 : 1;
 }
 // ---------- TikTok-Geschenke: Übersicht im Studio ----------
 // Startliste bekannter Münz-Geschenke (Münzwerte ungefähr – TikTok ändert sie ab und zu). Was im Live wirklich ankommt, wird zusätzlich gemerkt.
@@ -690,7 +701,7 @@ let tafelNaechste = 0, tafelRunde = 0;
 function tafelZeigen(nur, vonHand) {
   const v = settingsFor('vorne'), aktiv = ['tiktok', 'twitch', 'youtube'].filter(p => Date.now() - (pfAktiv[p] || 0) < 1800e3), n = tafelRunde++;
   const wahl = (w, ohne) => { if (nur) return nur; if (w && w !== 'auto') return vonHand || aktiv.includes(w) ? w : ''; const l = aktiv.filter(p => p !== ohne); return l.length ? l[n % l.length] : vonHand ? (ohne ? 'twitch' : 'tiktok') : ''; };
-  const zu = pf => { const z = pf ? tafel(pf, v, { licht: hueBereit(), looks: Object.fromEntries(saved.spiele.map(x => [x.id, x.name])) }) : []; return z.length ? { pf, zeilen: z } : null; };
+  const zu = pf => { const z = pf ? tafel(pf, v, { licht: hueBereit(), looks: Object.fromEntries(saved.spiele.map(x => [x.id, x.name])), bilder: Object.fromEntries(Object.entries(saved.geschenke).filter(([, g]) => g.bild).map(([k, g]) => [k, g.bild])) }) : []; return z.length ? { pf, zeilen: z } : null; };
   const x = { typ: 'tafel', hoch: zu(wahl(v.tafelHoch || 'tiktok', '')), quer: zu(wahl(v.tafelQuer || 'auto', 'tiktok')), sek: Math.max(5, Math.min(120, Number(v.tafelSek) || 15)) };
   if (!x.hoch && !x.quer) return false; broadcast('extra', x, ['vorne']); return true;
 }
@@ -775,14 +786,14 @@ saved.zwang ||= { chat: null, streamprint: null };
 const artJetztServer = () => { const sp = saved.spiele.find(x => x.id === saved.spiel); return saved.modus === 'party' || (sp && sp.ohneFenster) ? 'party' : 'zocken'; };
 function einblendungSichtbar(id) {
   const v = settingsFor('vorne');
-  if (id === 'streamprint' && !v.spUrl) return false;
+  if (id === 'streamprint' && v.spArt === 'extern' && !v.spUrl) return false;
   if (saved.zwang[id] === true || saved.zwang[id] === false) return saved.zwang[id];
   const wann = (id === 'chat' ? v.chatWann || 'party' : v.spWann || 'aus');
   return wann === 'immer' || wann === artJetztServer();
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: !!settingsFor('vorne').spUrl, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielCfg().an });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -2017,7 +2028,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         const an = a.an === undefined || a.an === null ? !einblendungSichtbar(a.id) : !!a.an;
         saved.zwang[a.id] = an; a.an = an; saveSettings(); fensterMelden();
         a.label = (a.id === 'chat' ? 'Chat ' : 'Bondrucker ') + (an ? 'an' : 'aus');
-        if (a.id === 'streamprint' && !settingsFor('vorne').spUrl) a.label = 'Bondrucker: keine StreamPrint-Adresse eingestellt';
+        if (a.id === 'streamprint' && settingsFor('vorne').spArt === 'extern' && !settingsFor('vorne').spUrl) a.label = 'Bondrucker: keine StreamPrint-Adresse eingestellt';
       }
       // Tagesziel-Balken ein/aus (gilt für alle Quellen)
       if (a.id === 'ziel') {
