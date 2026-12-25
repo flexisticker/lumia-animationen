@@ -907,6 +907,27 @@
       "ton": "big bell strikes, cheering"
     },
     {
+      "id": "silv-herz",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "huge glowing firework heart pulses and bursts into golden glitter",
+      "ton": "rocket whistles, deep boom, crackle"
+    },
+    {
+      "id": "silv-kanone",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "golden party cannon fires confetti and streamers twice",
+      "ton": "cannon pops, party horn"
+    },
+    {
+      "id": "silv-kleeblatt",
+      "gruppe": "knopf",
+      "key": "black",
+      "bild": "rain of four-leaf clovers, horseshoes and coins, giant clover bursts",
+      "ton": "chimes, coins jingling"
+    },
+    {
       "id": "seifenherzen",
       "gruppe": "likestufen",
       "label": "Herz-Seifenblasen",

@@ -13,12 +13,12 @@ const LABEL = {
   superfan: 'Superfan', schatzkiste: 'Schatzkiste', likeziel: 'Like-Ziel', 'battle-sieg': 'Battle-Ende', airhorn: 'Airhorn',
   torjubel: 'Torjubel', trommelwirbel: 'Trommelwirbel', applaus: 'Applaus', konfetti: 'Konfetti', verlosung: 'Verlosung',
   fanfare: 'Fanfare', lacher: 'Lacher', wow: 'Wow', rimshot: 'Ba-dum-tss', herzregen: 'Herzregen', partyalarm: 'Party-Alarm',
-  'silv-raketen': 'Raketensalve', 'silv-jahr': 'Goldene 2027', 'silv-korken': 'Sektkorken', 'silv-anstossen': 'Anstoßen', 'silv-wunderkerzen': 'Wunderkerzen', 'silv-schwein': 'Glücksschwein', 'silv-glocke': 'Mitternachts-Glocke',
+  'silv-raketen': 'Raketensalve', 'silv-jahr': 'Goldene 2027', 'silv-korken': 'Sektkorken', 'silv-anstossen': 'Anstoßen', 'silv-wunderkerzen': 'Wunderkerzen', 'silv-schwein': 'Glücksschwein', 'silv-glocke': 'Mitternachts-Glocke', 'silv-herz': 'Feuerwerk-Herz', 'silv-kanone': 'Konfettikanonen', 'silv-kleeblatt': 'Kleeblatt-Regen',
   'xmas-schlitten': 'Schlitten', 'xmas-schnee': 'Schneegestöber', 'xmas-geschenke': 'Geschenkeregen', 'xmas-baum': 'Weihnachtsbaum', 'xmas-schneemann': 'Schneemann',
   'xmas-rentier': 'Rentier', 'xmas-lebkuchen': 'Lebkuchenmann', 'xmas-kugeln': 'Christbaumkugeln', 'xmas-sternschnuppe': 'Weihnachtsstern', 'xmas-elfen': 'Wichtel',
   'xa-folgen': 'Weihnachten: Neuer Follower', 'xa-teilen': 'Weihnachten: Live geteilt', 'xa-superfan': 'Weihnachten: Superfan', 'xa-likeziel': 'Weihnachten: Like-Ziel', 'xa-stufe-klein': 'Weihnachten: kleine Geschenke'
 };
-const ICON = { 'silv-raketen': '🚀', 'silv-jahr': '🥇', 'silv-korken': '🍾', 'silv-anstossen': '🥂', 'silv-wunderkerzen': '🎇', 'silv-schwein': '🐷', 'silv-glocke': '🔔', airhorn: '📯', torjubel: '⚽', trommelwirbel: '🥁', applaus: '👏', konfetti: '🎉', verlosung: '🎡', fanfare: '🎺',
+const ICON = { 'silv-raketen': '🚀', 'silv-jahr': '🥇', 'silv-korken': '🍾', 'silv-anstossen': '🥂', 'silv-wunderkerzen': '🎇', 'silv-schwein': '🐷', 'silv-glocke': '🔔', 'silv-herz': '💖', 'silv-kanone': '🎉', 'silv-kleeblatt': '🍀', airhorn: '📯', torjubel: '⚽', trommelwirbel: '🥁', applaus: '👏', konfetti: '🎉', verlosung: '🎡', fanfare: '🎺',
   lacher: '😂', wow: '🤩', rimshot: '🥁', herzregen: '💖', partyalarm: '🚨',
   'xmas-schlitten': '🛷', 'xmas-schnee': '❄️', 'xmas-geschenke': '🎁', 'xmas-baum': '🎄', 'xmas-schneemann': '⛄',
   'xmas-rentier': '🦌', 'xmas-lebkuchen': '🍪', 'xmas-kugeln': '🔴', 'xmas-sternschnuppe': '🌟', 'xmas-elfen': '🧝‍♂️' };
