@@ -14,7 +14,7 @@ async function load() {
 const NAV = [
   ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
-  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
+  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
@@ -57,7 +57,7 @@ function render() {
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
   ({ start, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
     galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
-    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -274,6 +274,33 @@ function lumiaPage(m) {
     h('li', {}, 'Dort den Zugriff aus dem Netzwerk (LAN-Zugriff) erlauben und Lumia neu starten.'),
     h('li', {}, 'In der Windows-Firewall eingehend Port 39231 (TCP) für Lumia erlauben.'),
     h('li', {}, 'Hier IP-Adresse des PCs, Port und Schlüssel eintragen, „Verbindung an“ und speichern. Lumia zeigt dann „MichaModus Studio verbunden“.'))));
+}
+// ---------- Moderation: PIN, Twitch, YouTube ----------
+async function modPage(haupt) {
+  const m = h('div'); haupt.append(m);
+  const kopf = [h('h1', {}, 'Moderation'), h('p', { class: 'hint' }, 'Nachrichten löschen, Auszeit, Bann und mehr – für Twitch und YouTube direkt aus dem gemeinsamen Chat in der Mod-Ansicht. Du musst jeden Dienst einmal verbinden.')];
+  let D; try { D = await (await fetch('/api/mod', { cache: 'no-store' })).json(); } catch { D = null; } if (page.id !== 'moderation') return;
+  const neu = () => { if (page.id === 'moderation') render(); }, ruf = async (pfad, d, ok) => { const r = await post('/api/mod' + pfad, d), j = await r.json().catch(() => ({})); toast(r.ok ? ok : j.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'warn'); if (r.ok) neu(); return r.ok; };
+  const link = (u, t) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', style: 'color:#9fd0ff' }, t || u), teile = [...kopf]; if (!D) { m.replaceChildren(...kopf, h('div', { class: 'card' }, 'Keine Antwort vom Programm.')); return; }
+  const pin = h('input', { type: 'password', autocomplete: 'off', placeholder: 'mindestens 4 Zeichen' }), zurueck = h('button', { class: 'b', onclick: () => { if (confirm('PIN und beide Anmeldungen löschen? Danach musst du Twitch und YouTube neu verbinden.')) ruf('/zuruecksetzen', {}, '✓ Zurückgesetzt'); } }, 'PIN vergessen');
+  const pinKarte = (titel, text, knopf, pfad) => h('form', { class: 'card', onsubmit: e => { e.preventDefault(); ruf(pfad, { pin: pin.value }, '✓ ' + (pfad === '/pin' ? 'Entsperrt' : 'PIN gespeichert')); } }, h('b', {}, titel), h('p', { class: 'hint' }, text), field('PIN', pin), h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p' }, knopf), D.pinDa ? zurueck : null));
+  if (!D.pinDa) teile.push(pinKarte('Schritt 1: PIN festlegen', 'Mit den Mod-Knöpfen kann man Leute sperren. Deshalb fragt jedes Gerät einmal nach dieser PIN, danach bleibt es 12 Stunden offen.', 'PIN speichern', '/pin-setzen'));
+  else if (!D.frei) teile.push(pinKarte('PIN eingeben', 'Zum Einrichten bitte entsperren.', 'Entsperren', '/pin'));
+  else {
+    const karte = (dienst, name, schritte, mitSecret) => { const k = D.konten[dienst], id = h('input', { type: 'text', autocomplete: 'off', placeholder: k.app ? '(gespeichert – nur zum Ändern ausfüllen)' : 'Client-ID' }), geheim = h('input', { type: 'password', autocomplete: 'off', placeholder: k.app ? '•••••••• (gespeichert)' : 'Clientschlüssel' });
+      return h('div', { class: 'card' }, h('div', { class: 'row' }, h('b', {}, name), h('span', { class: 'pill ' + ({ verbunden: 'ok', warten: 'warn', abgelaufen: 'err' }[k.status] || '') }, { verbunden: 'verbunden: ' + k.name, warten: 'wartet auf dich', abgelaufen: 'Anmeldung abgelaufen' }[k.status] || 'nicht verbunden')),
+        k.fehler ? h('p', { class: 'warntext' }, k.fehler) : null,
+        k.status === 'warten' ? h('div', {}, h('p', {}, 'Öffne ', link(k.url, 'diese Seite von ' + name.split(' ')[0]), ', melde dich mit deinem Kanal an und bestätige diesen Code:'), h('p', { style: 'font-size:34px;font-weight:800;letter-spacing:.12em' }, k.code), h('p', { class: 'hint' }, 'Die Seite hier merkt von selbst, wenn du fertig bist.')) : null,
+        k.status === 'verbunden' ? null : h('details', k.app ? {} : { open: '' }, h('summary', {}, 'So geht es'), h('ol', {}, ...schritte.map(s => h('li', {}, ...[s].flat())))),
+        k.status === 'verbunden' ? null : [field('Client-ID', id), mitSecret ? field('Clientschlüssel', geheim) : null],
+        h('div', { class: 'row', style: 'margin-top:12px' }, k.status === 'verbunden' ? null : h('button', { class: 'b p', onclick: () => ruf('/verbinden', { dienst, clientId: id.value, clientSecret: geheim.value }, '✓ Code ist da') }, k.status === 'warten' ? 'Neuen Code holen' : 'Verbinden'),
+          k.status === 'aus' ? null : h('button', { class: 'b', onclick: () => { if (confirm(name + ' trennen?')) ruf('/trennen', { dienst }, '✓ Getrennt'); } }, k.status === 'warten' ? 'Abbrechen' : 'Trennen'))); };
+    teile.push(karte('twitch', 'Twitch', [['Öffne ', link('https://dev.twitch.tv/console/apps/create'), ' und melde dich mit deinem Twitch-Konto an (Twitch verlangt dafür die Zwei-Faktor-Anmeldung).'], 'Name: zum Beispiel „Live-Studio“ mit deinem Kanalnamen dahinter. Umleitungs-URL: http://localhost – Kategorie: Chat Bot.', 'Client-Typ: „Öffentlich“ (Public). Das ist wichtig, sonst klappt die Anmeldung hier nicht.', 'Erstellen, dann „Verwalten“ öffnen und die Client-ID hier eintragen. Auf „Verbinden“ drücken.']),
+      karte('youtube', 'YouTube (Google)', [['Öffne ', link('https://console.cloud.google.com/projectcreate'), ' und lege ein Projekt an, zum Beispiel „Live-Studio“.'], ['Aktiviere dort die ', link('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3'), '.'], 'Richte den Zustimmungsbildschirm ein (Google Auth Platform): Zielgruppe „Extern“, dann „App veröffentlichen“. Bleibt sie auf „Test“, kann die Anmeldung schon nach wenigen Tagen ablaufen.', 'Clients → Client erstellen → Typ „Fernseher und Geräte mit eingeschränkter Eingabe“. Client-ID und Clientschlüssel hier eintragen, „Verbinden“ drücken.', 'Google warnt beim Anmelden, dass die App nicht überprüft ist. Das ist deine eigene App: „Erweitert“ → fortfahren.'], true),
+      h('div', { class: 'card' }, h('b', {}, 'TikTok'), h('p', { class: 'hint' }, 'TikTok bietet keinen offiziellen Weg, Zuschauer von außen stummzuschalten oder zu blockieren. In der Mod-Ansicht kannst du jemanden aus deinem Stream ausblenden (Chat, Alarme, Ansagen) und mit einem Tipp das Profil öffnen. Stummschalten machst du oder deine TikTok-Moderatoren in TikTok selbst.')),
+      pinKarte('PIN ändern', 'Alle anderen Geräte müssen die neue PIN eingeben.', 'Neue PIN speichern', '/pin-setzen'));
+  }
+  m.replaceChildren(...teile);
 }
 // ---------- Einstellungsseiten aus dem Schema ----------
 function field(label, input, extra) { return h('div', { class: 'f' }, h('label', {}, label), h('div', {}, input, extra || null)); }
@@ -766,6 +793,7 @@ async function reload() { S = await fetch('/api/settings', { cache: 'no-store' }
 const es = new EventSource('/api/events?rolle=studio');
 es.addEventListener('hallo', e => { const d = JSON.parse(e.data); if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) location.reload(); window.MM_STAND = d.stand; } });
 es.addEventListener('lumia', e => { if (!S) return; S.status = JSON.parse(e.data); renderNav(); if (['start', 'lumia'].includes(page.id)) render(); });
+es.addEventListener('mod', () => { if (page.id === 'moderation' && !(document.activeElement && document.activeElement.matches('input') && document.activeElement.value)) render(); });
 es.addEventListener('log', e => { if (!S) return; const l = JSON.parse(e.data); S.log = [l, ...(S.log || [])].slice(0, 50); const box = $('#log'); if (box) box.prepend(logLine(l)); });
 es.addEventListener('quellen', e => { if (!S) return; S.quellenListe = JSON.parse(e.data);
   if ((page.id === 'hinten' || page.id === 'vorne') && !document.activeElement.matches('input,select,textarea')) { const y = scrollY; render(); scrollTo(0, y); } });

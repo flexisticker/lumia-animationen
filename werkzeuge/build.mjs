@@ -391,7 +391,7 @@ aadd('mitmachenAn', { type: 'checkbox', label: 'Bereich „Mitmachen“ (Glücks
 aadd('spieleAn', { type: 'checkbox', label: 'Spiele-Leiste „Was läuft gerade?“ zeigen', value: true });
 aadd('zuschauerAn', { type: 'checkbox', label: 'Aktuelle Zuschauer je Kanal und gesamt oben zeigen – fragt dafür alle 15 Sekunden bei Lumia nach (nur lesen, löst dort nichts aus)', value: false });
 aadd('gaesteAn', { type: 'checkbox', label: 'Zuschauerliste (wer kommt rein, wer ist dabei) im Reiter „Live“ und in der Mod-Ansicht', value: true });
-aadd('gaesteTwitch', { type: 'input', label: 'Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma) – der Chat wird ohne Anmeldung nur mitgelesen', value: '' });
+aadd('gaesteTwitch', { type: 'input', label: 'Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma, leer = der unter „Moderation“ verbundene Kanal) – der Chat wird ohne Anmeldung nur mitgelesen', value: '' });
 aadd('gaesteDabeiMin', { type: 'number', label: 'TikTok/YouTube: gilt noch als dabei, wenn in den letzten … Minuten aktiv', value: 15 });
 aadd('gaesteNie', { type: 'textarea', rows: 3, label: 'Nie in der Zuschauerliste zeigen (eigene Konten, Bots; bekannte Bots fehlen schon)', value: 'michamodus\n3dbymicha' });
 aadd('gaesteTage', { type: 'number', label: 'Besucher nach … Tagen ohne Besuch vergessen', value: 180 });

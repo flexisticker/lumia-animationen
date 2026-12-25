@@ -276,22 +276,65 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   obs(window.MM_OBS); lum(window.MM_LUMIA); qu(window.MM_QUELLEN);
   { const sp = (window.MM_SPIELE || []).find(x => x.id === window.MM_SPIEL); jetztZeigen(sp && sp.name); }
 
-  // Live: gemeinsamer Chat aller Plattformen + Ereignisse. Nur lesen – geschrieben wird nichts.
+  // Live: gemeinsamer Chat aller Plattformen + Ereignisse. Geschrieben wird nie etwas, moderieren geht über /api/mod.
   const PF = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', facebook: 'Facebook' }, chatL = document.getElementById('chatListe'), erL = document.getElementById('ereignisse'); chatL.dataset.unten = '1';
   const schild = p => el('span', 'pf ' + (PF[p] ? p : ''), PF[p] || p), uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   let filter = ''; const fb = document.getElementById('chatFilter');
   for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL, document.getElementById('gastNeu'), document.getElementById('gastDabei')]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
   const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
   function chatDazu(m, neu) {
-    if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } return; }
+    if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } if (modM && modM.id === m.entfernen) karteZu(); return; }
     leerWeg(chatL); const unten = chatL.scrollHeight - chatL.scrollTop - chatL.clientHeight < 80, z = el('div', 'zeile'); z.dataset.id = m.id; z.dataset.pf = m.plattform; z.hidden = !!filter && filter !== m.plattform;
-    z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); while (chatL.children.length > 200) chatL.firstChild.remove();
+    z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); if (m.aus) z.classList.add('weg'); if (window.MM_START) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.onclick = () => modWahl(m, z); z.onkeydown = e => { if (e.key === 'Enter') modWahl(m, z); }; } while (chatL.children.length > 200) chatL.firstChild.remove();
     if (unten) chatL.scrollTop = chatL.scrollHeight; if (neu && az.dataset.tab !== 'live') zahl.textContent = ++ungelesen > 99 ? '99+' : ungelesen;
   }
   function ereignisseZeigen(liste) {
-    erL.replaceChildren(); for (const e of liste || []) { const z = el('div', 'zeile er'); z.dataset.pf = e.plattform; z.hidden = !!filter && filter !== e.plattform; z.append(el('span', 'ico', e.icon), schild(e.plattform), el('b', '', e.name), el('span', 'txt', e.text + (e.test ? ' (Test)' : '')), el('time', '', uhr(e.at))); erL.append(z); }
+    erL.replaceChildren(); for (const e of liste || []) { const z = el('div', 'zeile er'); z.dataset.pf = e.plattform; z.hidden = !!filter && filter !== e.plattform; z.append(el('span', 'ico', e.icon), schild(e.plattform), el('b', '', e.name), el('span', 'txt', e.text + (e.test ? ' (Test)' : '')), el('time', '', uhr(e.at)));
+      if (e.raid && modStand.twitch) { const b = el('button', 'so', '📣 Shoutout'); b.onclick = () => modTun({ art: 'shoutout', nr: e.id }, b); z.append(b); } erL.append(z); } letzteListe = liste || [];
     leer(erL, 'Noch nichts passiert. Follows, Geschenke, Bits, Raids und Like-Stufen erscheinen hier.');
   }
+  // Moderation: Nachricht antippen → Karte mit Knöpfen. Der Server prüft PIN und Anmeldung, hier wird nur angezeigt.
+  let modStand = { pinDa: false, frei: false }, modM = null, modZ = null, modDanach = null, letzteListe = []; const mF = document.getElementById('modFeld'), mK = document.getElementById('modKarte'), mB = document.getElementById('modKnopf');
+  const modPost = async (pfad, d) => { const r = await fetch('/api/mod' + pfad, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(d) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.fehler || 'Das hat nicht geklappt'), { status: r.status }); return j; };
+  async function modLaden(regeln) { try { modStand = await (await fetch('/api/mod' + (regeln ? '?regeln=1' : ''), { cache: 'no-store' })).json(); } catch (e) { modStand = { pinDa: false, frei: false }; } modZeigen(); if (modM) karteZeigen(); ereignisseZeigen(letzteListe); }
+  const knopf = (text, art, tun) => { const b = el('button', 'mb ' + (art || ''), text); b.type = 'button'; b.onclick = () => tun(b); return b; };
+  // Zweimal tippen bei allem, was weh tut
+  const sicher = (text, frage, tun) => { let t = 0; const b = knopf(text, 'rot', () => { if (Date.now() - t < 4000) return tun(b); t = Date.now(); b.textContent = frage; b.classList.add('frage'); setTimeout(() => { b.textContent = text; b.classList.remove('frage'); }, 4000); }); return b; };
+  async function modTun(d, b) {
+    if (!modStand.frei) { modDanach = () => modTun(d); mF.hidden = false; mB.setAttribute('aria-expanded', 'true'); modZeigen(); const i = mF.querySelector('input'); if (i) i.focus(); setStatus(modStand.pinDa ? 'Bitte erst die PIN eingeben' : 'Bitte erst im Studio unter „Moderation“ einrichten', 'err'); return; }
+    if (b) b.disabled = true; setStatus('läuft …');
+    try { const r = await modPost('/aktion', d); setStatus('✓ ' + r.text, 'ok'); if (d.nachricht) karteZu(); }
+    catch (e) { setStatus(e.message, 'err'); if (mK.hidden === false) { const f = mK.querySelector('.modfehler'); if (f) f.textContent = e.message; } if (e.status === 401) modLaden(); } finally { if (b) b.disabled = false; }
+  }
+  function karteZu() { mK.hidden = true; mK.replaceChildren(); if (modZ) modZ.classList.remove('gewaehlt'); modM = modZ = null; }
+  function modWahl(m, z) { if (modM && modM.id === m.id) return karteZu(); karteZu(); modM = m; modZ = z; z.classList.add('gewaehlt'); karteZeigen(); }
+  function karteZeigen() {
+    const m = modM, k = el('div', 'modkopf'), r = el('div', 'modreihe'), n = { nachricht: m.id }, da = modStand[m.plattform] === true; k.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), knopf('✕', 'zu', karteZu)); k.lastChild.setAttribute('aria-label', 'Schließen');
+    if (da) r.append(knopf('🗑️ Löschen', '', b => modTun({ art: 'loeschen', ...n }, b)), ...[[60, '1 min'], [600, '10 min'], [3600, '1 Std.']].map(([s, t]) => knopf('⏱️ ' + t, '', b => modTun({ art: 'auszeit', sekunden: s, ...n }, b))), sicher('🚫 Bannen', 'Wirklich bannen?', b => modTun({ art: 'bann', ...n }, b)));
+    if (!m.aus) r.append(knopf('🙈 Im Stream ausblenden', '', b => modTun({ art: 'ausblenden', ...n }, b)));
+    const h = el('p', 'modhinweis'); if (m.plattform === 'tiktok') { h.append('Stummschalten und Blockieren geht bei TikTok nur in TikTok selbst. '); const w = String(m.login || '').replace(/^@/, ''); if (/^[\w.]{2,30}$/.test(w)) { const a = el('a', '', 'Profil @' + w + ' öffnen'); a.href = 'https://www.tiktok.com/@' + w; a.target = '_blank'; a.rel = 'noopener noreferrer'; h.append(a); } }
+    else if (!da) h.append(PF[m.plattform] ? (PF[m.plattform] + (m.plattform === 'twitch' || m.plattform === 'youtube' ? ' ist noch nicht verbunden: Studio → Moderation' : ' kann hier nicht moderiert werden')) : '');
+    mK.replaceChildren(k, r, h, el('p', 'modfehler')); mK.hidden = false;
+  }
+  function modZeigen() {
+    if (mF.hidden) return; const pi = mF.querySelector('.modpin input'); if (pi && pi.value && !modStand.frei && modStand.pinDa) return; const t = [];   // PIN-Eingabe nicht wegwischen
+    if (!modStand.pinDa) t.push(el('p', 'modhinweis', 'Noch nicht eingerichtet. Öffne das Studio → Moderation: PIN festlegen, dann Twitch und YouTube verbinden.'));
+    else if (!modStand.frei) { const f = el('form', 'modpin'), i = el('input'); i.type = 'password'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.placeholder = 'Mod-PIN'; i.setAttribute('aria-label', 'Mod-PIN'); const b = el('button', 'mb', 'Entsperren'); f.append(i, b);
+      f.onsubmit = async e => { e.preventDefault(); b.disabled = true; try { await modPost('/pin', { pin: i.value }); setStatus('Moderation entsperrt', 'ok'); const d = modDanach; modDanach = null; await modLaden(true); if (d) d(); } catch (x) { setStatus(x.message, 'err'); i.value = ''; b.disabled = false; i.focus(); } }; t.push(f); }
+    else {
+      const g = modStand.regeln, r = el('div', 'modreihe'); if (modStand.twitch) { r.append(schild('twitch'));
+        for (const [id, l] of [['langsam', '🐢 Langsam'], ['follower', '➕ Nur Follower'], ['emotes', '😀 Nur Emotes'], ['schild', '🛡️ Schutzschild']]) { const an = !!(g && g[id]), b = knopf(l, (an ? 'an ' : '') + (id === 'schild' ? 'schild' : ''), x => modTun({ art: 'regel', regel: id, an: !an }, x)); b.setAttribute('aria-pressed', an); b.disabled = !g; r.append(b); }
+        r.append(sicher('🧹 Chat leeren', 'Wirklich leeren?', b => modTun({ art: 'leeren' }, b))); t.push(r); if (!g) t.push(el('p', 'modhinweis', 'Twitch antwortet gerade nicht. Moderation schließen und wieder öffnen versucht es erneut.')); }
+      for (const p of ['twitch', 'youtube']) if (!modStand[p]) t.push(el('p', 'modhinweis', PF[p] + ' ist noch nicht verbunden: Studio → Moderation'));
+      const l = el('div', 'modlog'); for (const x of (modStand.log || []).slice(0, 12)) { const z = el('div', 'zeile'); z.append(schild(x.plattform), el('b', '', x.name), el('span', 'txt', x.was)); if (x.undo) z.append(knopf('Aufheben', 'klein', b => modTun({ art: 'aufheben', nr: x.nr }, b))); l.append(z); }
+      for (const x of modStand.aus || []) { const z = el('div', 'zeile'); z.append(schild(x.plattform), el('b', '', x.name), el('span', 'txt', 'im Stream ausgeblendet'), knopf('Wieder zeigen', 'klein', b => modTun({ art: 'einblenden', nr: x.nr }, b))); l.append(z); }
+      t.push(l.children.length ? l : el('p', 'modhinweis', 'Tippe im Chat auf eine Nachricht, um sie zu löschen oder die Person zu sperren.'));
+    }
+    mF.replaceChildren(...t);
+  }
+  mB.onclick = () => { mF.hidden = !mF.hidden; mB.setAttribute('aria-expanded', String(!mF.hidden)); if (!mF.hidden) { modZeigen(); modLaden(true); } };
+  if (window.MM_START) modLaden(); else mB.style.display = 'none';
+  if (window.Overlay && Overlay.on) Overlay.on('mod', () => modLaden());
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }

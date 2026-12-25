@@ -46,7 +46,12 @@ export function gaesteAnsicht(st, { jetzt = Date.now(), pause = 6 * 3600e3, dabe
 }
 /** Eine IRC-Zeile von Twitch → {art, namen, kanal} | {art:'ping', text} | null */
 export function ircZeile(z) {
-  let m;
+  let m, tags = {};
+  if (z[0] === '@') { const i = z.indexOf(' '); for (const t of z.slice(1, i).split(';')) { const j = t.indexOf('='); if (j > 0) tags[t.slice(0, j)] = t.slice(j + 1).replace(/\\s/g, ' '); } z = z.slice(i + 1); }
+  // Chat mit Kennungen (nur für die Moderation: Nachricht löschen, Person sperren) + von Mods Entferntes
+  if ((m = /^:([a-z0-9_]+)![^ ]+ PRIVMSG #([a-z0-9_]+) :(.*)$/.exec(z))) return { art: 'chat', namen: [], chat: { id: tags.id || '', nutzer: tags['user-id'] || '', login: m[1], name: tags['display-name'] || m[1], text: m[3].replace(/^\x01ACTION |\x01$/g, '') } };
+  if (/^:tmi\.twitch\.tv CLEARMSG #/.test(z)) return { art: 'geloescht', namen: [], weg: { id: tags['target-msg-id'] || '' } };
+  if ((m = /^:tmi\.twitch\.tv CLEARCHAT #[a-z0-9_]+(?: :([a-z0-9_]+))?$/.exec(z))) return { art: 'geloescht', namen: [], weg: { login: m[1] || '', alle: !m[1] } };
   if ((m = /^PING ?(.*)$/.exec(z))) return { art: 'ping', text: m[1] };
   if ((m = /^:([a-z0-9_]+)![^ ]+ (JOIN|PART) #([a-z0-9_]+)$/.exec(z))) return { art: m[2] === 'JOIN' ? 'rein' : 'raus', namen: [m[1]], kanal: m[3] };
   if ((m = /^:[^ ]+ 353 [^ ]+ = #([a-z0-9_]+) :(.*)$/.exec(z))) return { art: 'rein', namen: m[2].trim().split(' ').filter(Boolean), kanal: m[1] };
@@ -55,7 +60,7 @@ export function ircZeile(z) {
   return null;
 }
 /** Twitch-Chat anonym mitlesen: meldet nur an (ohne Konto) und tritt dem Kanal bei, schreibt nie etwas in den Chat. */
-export function twitchLeser({ url = 'wss://irc-ws.chat.twitch.tv:443', melden, status }) {
+export function twitchLeser({ url = 'wss://irc-ws.chat.twitch.tv:443', melden, status, chat, geloescht }) {
   let ws = null, kanaele = [], timer = null, versuch = 0, wach = null;
   const zu = () => { clearTimeout(timer); clearInterval(wach); if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; try { ws.close(); } catch {} ws = null; } };
   function auf() {
@@ -63,10 +68,11 @@ export function twitchLeser({ url = 'wss://irc-ws.chat.twitch.tv:443', melden, s
     const ich = 'justinfan' + (10000 + Math.floor(Math.random() * 80000)); let zuletzt = Date.now(); status('verbinde');
     const wieder = () => { zu(); status('getrennt'); timer = setTimeout(auf, Math.min(60000, 3000 * 2 ** versuch++)); };
     try { ws = new WebSocket(url); } catch { return wieder(); }
-    ws.onopen = () => { ws.send('CAP REQ :twitch.tv/membership'); ws.send('NICK ' + ich); ws.send('JOIN ' + kanaele.map(k => '#' + k).join(',')); };
+    ws.onopen = () => { ws.send('CAP REQ :twitch.tv/membership twitch.tv/tags twitch.tv/commands'); ws.send('NICK ' + ich); ws.send('JOIN ' + kanaele.map(k => '#' + k).join(',')); };
     ws.onmessage = m => { zuletzt = Date.now();
       for (const zeile of String(m.data).split('\r\n')) { const e = ircZeile(zeile); if (!e) continue;
         if (e.art === 'ping') ws.send('PONG ' + e.text); else if (e.art === 'neu') return wieder(); else if (e.art === 'bereit') { versuch = 0; status('verbunden'); }
+        else if (e.art === 'chat') { if (chat && e.chat.id) chat(e.chat); } else if (e.art === 'geloescht') { if (geloescht) geloescht(e.weg); }
         else { const n = e.namen.filter(x => x !== ich); if (n.length) melden(e.art, n); } } };
     ws.onerror = () => {}; ws.onclose = wieder;
     wach = setInterval(() => { if (Date.now() - zuletzt > 7 * 60000) wieder(); }, 60000);   // Twitch schickt etwa alle 5 min ein PING

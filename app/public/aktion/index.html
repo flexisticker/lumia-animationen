@@ -106,6 +106,15 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 #silvester .btn.active { background: #123d2a; border-color: #2ee08a; } #silvester .btn.active::after { content: "● an"; font-size: 12px; color: #7dffb8; }
 .zuschauer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 7px 16px; border-bottom: 1px solid var(--line); background: #130d20; } .zuschauer:empty { display: none; }
 .zuschauer span { display: inline-flex; align-items: center; gap: 7px; } .zuschauer small { font-size: 14px; color: var(--muted); } .zuschauer b { font-size: 20px; font-variant-numeric: tabular-nums; } .zuschauer .gesamt b { font-size: 24px; } .zuschauer .leise { font-size: 14px; color: var(--muted); }
+/* Moderation */
+#chatListe .zeile { cursor: pointer; touch-action: manipulation; } #chatListe .zeile.gewaehlt { background: #33235c; box-shadow: 0 0 0 8px #33235c; border-radius: 4px; } #chatListe .zeile.weg { opacity: .5; }
+.chatspalte .kopf { flex-wrap: wrap; } #modKnopf { min-height: 40px; }
+.modkarte, .modfeld { flex: none; background: #241a40; border: 1px solid #5a4690; border-radius: 14px; padding: 10px 12px; } .modkarte { margin-top: 8px; } .modfeld { margin-bottom: 8px; max-height: 46%; overflow-y: auto; } .modkarte[hidden], .modfeld[hidden] { display: none; }
+.modkopf { display: flex; align-items: center; gap: 8px; font-size: 18px; margin-bottom: 8px; } .modkopf b { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .modkopf .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6ddfa; }
+.modreihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .mb, .so { font: inherit; font-weight: 700; font-size: 16px; min-height: 48px; padding: 8px 14px; border-radius: 12px; border: 1px solid #5a4690; background: #33235c; color: #fff; cursor: pointer; touch-action: manipulation; } .mb:disabled, .so:disabled { opacity: .5; }
+.mb.rot { background: #6d1526; border-color: #c23a52; } .mb.frage { background: #ffb020; border-color: #ffb020; color: #1a1020; } .mb.an { background: #12503a; border-color: #2ee08a; } .mb.an::after { content: ' ● an'; color: #7dffb8; font-size: 13px; } .mb.zu { min-height: 44px; min-width: 48px; background: none; } .mb.klein, .so { min-height: 40px; font-size: 15px; padding: 6px 12px; flex: none; }
+.modhinweis, .modfehler { margin: 8px 0 0; font-size: 15px; color: #cfc2ee; } .modhinweis:empty, .modfehler:empty { display: none; } .modhinweis a { color: #9fd0ff; font-weight: 700; } .modfehler { color: #ffb3ba; font-weight: 700; } .modfeld > :first-child { margin-top: 0; }
+.modpin { display: flex; gap: 8px; } .modpin input { font: inherit; font-size: 20px; flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid #5a4690; background: #140e24; color: #fff; padding: 6px 14px; } .modlog { margin-top: 8px; } .modlog .zeile { align-items: center; font-size: 16px !important; padding: 4px 0; }
 </style></head>
 <body><main class="az" id="az" data-tab="looks">
   <header>
@@ -118,7 +127,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   <div class="inhalt">
     <section class="tab" data-t="live">
       <div class="live">
-        <div class="spalte"><div class="kopf"><h2>Chat</h2><div class="filter" id="chatFilter"></div></div><div class="liste" id="chatListe"></div></div>
+        <div class="spalte chatspalte"><div class="kopf"><h2>Chat</h2><div class="filter" id="chatFilter"></div><button id="modKnopf" class="quick aus" aria-expanded="false">🛡️ Moderation</button></div><div class="modfeld" id="modFeld" hidden></div><div class="liste" id="chatListe"></div><div class="modkarte" id="modKarte" hidden></div></div>
         <div class="spalte gaeste" id="gaeste"><div class="kopf"><h2>Reingekommen <i class="anz" id="anzNeu"></i></h2><button id="alleGegruesst" class="quick aus">Alle abhaken</button></div><p class="gast-info" id="gastInfo"></p><div class="liste" id="gastNeu"></div>
           <div class="kopf"><h2>Dabei <i class="anz" id="anzDabei"></i></h2></div><div class="liste" id="gastDabei"></div></div>
         <div class="spalte"><div class="kopf"><h2>Was ist passiert</h2><button id="modFenster" class="quick aus" style="display:none">⧉ Eigenes Fenster</button></div><div class="aufgaben" id="aufgaben"></div><div class="liste" id="ereignisse"></div></div>
@@ -203,6 +212,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
       es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
+      es.addEventListener('mod', () => emit('mod'));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
       es.addEventListener('letzte', e => emit('letzte', { liste: JSON.parse(e.data) }));
       es.addEventListener('fensterstand', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { monitor: d.monitor }); });
@@ -503,22 +513,65 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   obs(window.MM_OBS); lum(window.MM_LUMIA); qu(window.MM_QUELLEN);
   { const sp = (window.MM_SPIELE || []).find(x => x.id === window.MM_SPIEL); jetztZeigen(sp && sp.name); }
 
-  // Live: gemeinsamer Chat aller Plattformen + Ereignisse. Nur lesen – geschrieben wird nichts.
+  // Live: gemeinsamer Chat aller Plattformen + Ereignisse. Geschrieben wird nie etwas, moderieren geht über /api/mod.
   const PF = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', facebook: 'Facebook' }, chatL = document.getElementById('chatListe'), erL = document.getElementById('ereignisse'); chatL.dataset.unten = '1';
   const schild = p => el('span', 'pf ' + (PF[p] ? p : ''), PF[p] || p), uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   let filter = ''; const fb = document.getElementById('chatFilter');
   for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL, document.getElementById('gastNeu'), document.getElementById('gastDabei')]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
   const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
   function chatDazu(m, neu) {
-    if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } return; }
+    if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } if (modM && modM.id === m.entfernen) karteZu(); return; }
     leerWeg(chatL); const unten = chatL.scrollHeight - chatL.scrollTop - chatL.clientHeight < 80, z = el('div', 'zeile'); z.dataset.id = m.id; z.dataset.pf = m.plattform; z.hidden = !!filter && filter !== m.plattform;
-    z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); while (chatL.children.length > 200) chatL.firstChild.remove();
+    z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); if (m.aus) z.classList.add('weg'); if (window.MM_START) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.onclick = () => modWahl(m, z); z.onkeydown = e => { if (e.key === 'Enter') modWahl(m, z); }; } while (chatL.children.length > 200) chatL.firstChild.remove();
     if (unten) chatL.scrollTop = chatL.scrollHeight; if (neu && az.dataset.tab !== 'live') zahl.textContent = ++ungelesen > 99 ? '99+' : ungelesen;
   }
   function ereignisseZeigen(liste) {
-    erL.replaceChildren(); for (const e of liste || []) { const z = el('div', 'zeile er'); z.dataset.pf = e.plattform; z.hidden = !!filter && filter !== e.plattform; z.append(el('span', 'ico', e.icon), schild(e.plattform), el('b', '', e.name), el('span', 'txt', e.text + (e.test ? ' (Test)' : '')), el('time', '', uhr(e.at))); erL.append(z); }
+    erL.replaceChildren(); for (const e of liste || []) { const z = el('div', 'zeile er'); z.dataset.pf = e.plattform; z.hidden = !!filter && filter !== e.plattform; z.append(el('span', 'ico', e.icon), schild(e.plattform), el('b', '', e.name), el('span', 'txt', e.text + (e.test ? ' (Test)' : '')), el('time', '', uhr(e.at)));
+      if (e.raid && modStand.twitch) { const b = el('button', 'so', '📣 Shoutout'); b.onclick = () => modTun({ art: 'shoutout', nr: e.id }, b); z.append(b); } erL.append(z); } letzteListe = liste || [];
     leer(erL, 'Noch nichts passiert. Follows, Geschenke, Bits, Raids und Like-Stufen erscheinen hier.');
   }
+  // Moderation: Nachricht antippen → Karte mit Knöpfen. Der Server prüft PIN und Anmeldung, hier wird nur angezeigt.
+  let modStand = { pinDa: false, frei: false }, modM = null, modZ = null, modDanach = null, letzteListe = []; const mF = document.getElementById('modFeld'), mK = document.getElementById('modKarte'), mB = document.getElementById('modKnopf');
+  const modPost = async (pfad, d) => { const r = await fetch('/api/mod' + pfad, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(d) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.fehler || 'Das hat nicht geklappt'), { status: r.status }); return j; };
+  async function modLaden(regeln) { try { modStand = await (await fetch('/api/mod' + (regeln ? '?regeln=1' : ''), { cache: 'no-store' })).json(); } catch (e) { modStand = { pinDa: false, frei: false }; } modZeigen(); if (modM) karteZeigen(); ereignisseZeigen(letzteListe); }
+  const knopf = (text, art, tun) => { const b = el('button', 'mb ' + (art || ''), text); b.type = 'button'; b.onclick = () => tun(b); return b; };
+  // Zweimal tippen bei allem, was weh tut
+  const sicher = (text, frage, tun) => { let t = 0; const b = knopf(text, 'rot', () => { if (Date.now() - t < 4000) return tun(b); t = Date.now(); b.textContent = frage; b.classList.add('frage'); setTimeout(() => { b.textContent = text; b.classList.remove('frage'); }, 4000); }); return b; };
+  async function modTun(d, b) {
+    if (!modStand.frei) { modDanach = () => modTun(d); mF.hidden = false; mB.setAttribute('aria-expanded', 'true'); modZeigen(); const i = mF.querySelector('input'); if (i) i.focus(); setStatus(modStand.pinDa ? 'Bitte erst die PIN eingeben' : 'Bitte erst im Studio unter „Moderation“ einrichten', 'err'); return; }
+    if (b) b.disabled = true; setStatus('läuft …');
+    try { const r = await modPost('/aktion', d); setStatus('✓ ' + r.text, 'ok'); if (d.nachricht) karteZu(); }
+    catch (e) { setStatus(e.message, 'err'); if (mK.hidden === false) { const f = mK.querySelector('.modfehler'); if (f) f.textContent = e.message; } if (e.status === 401) modLaden(); } finally { if (b) b.disabled = false; }
+  }
+  function karteZu() { mK.hidden = true; mK.replaceChildren(); if (modZ) modZ.classList.remove('gewaehlt'); modM = modZ = null; }
+  function modWahl(m, z) { if (modM && modM.id === m.id) return karteZu(); karteZu(); modM = m; modZ = z; z.classList.add('gewaehlt'); karteZeigen(); }
+  function karteZeigen() {
+    const m = modM, k = el('div', 'modkopf'), r = el('div', 'modreihe'), n = { nachricht: m.id }, da = modStand[m.plattform] === true; k.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), knopf('✕', 'zu', karteZu)); k.lastChild.setAttribute('aria-label', 'Schließen');
+    if (da) r.append(knopf('🗑️ Löschen', '', b => modTun({ art: 'loeschen', ...n }, b)), ...[[60, '1 min'], [600, '10 min'], [3600, '1 Std.']].map(([s, t]) => knopf('⏱️ ' + t, '', b => modTun({ art: 'auszeit', sekunden: s, ...n }, b))), sicher('🚫 Bannen', 'Wirklich bannen?', b => modTun({ art: 'bann', ...n }, b)));
+    if (!m.aus) r.append(knopf('🙈 Im Stream ausblenden', '', b => modTun({ art: 'ausblenden', ...n }, b)));
+    const h = el('p', 'modhinweis'); if (m.plattform === 'tiktok') { h.append('Stummschalten und Blockieren geht bei TikTok nur in TikTok selbst. '); const w = String(m.login || '').replace(/^@/, ''); if (/^[\w.]{2,30}$/.test(w)) { const a = el('a', '', 'Profil @' + w + ' öffnen'); a.href = 'https://www.tiktok.com/@' + w; a.target = '_blank'; a.rel = 'noopener noreferrer'; h.append(a); } }
+    else if (!da) h.append(PF[m.plattform] ? (PF[m.plattform] + (m.plattform === 'twitch' || m.plattform === 'youtube' ? ' ist noch nicht verbunden: Studio → Moderation' : ' kann hier nicht moderiert werden')) : '');
+    mK.replaceChildren(k, r, h, el('p', 'modfehler')); mK.hidden = false;
+  }
+  function modZeigen() {
+    if (mF.hidden) return; const pi = mF.querySelector('.modpin input'); if (pi && pi.value && !modStand.frei && modStand.pinDa) return; const t = [];   // PIN-Eingabe nicht wegwischen
+    if (!modStand.pinDa) t.push(el('p', 'modhinweis', 'Noch nicht eingerichtet. Öffne das Studio → Moderation: PIN festlegen, dann Twitch und YouTube verbinden.'));
+    else if (!modStand.frei) { const f = el('form', 'modpin'), i = el('input'); i.type = 'password'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.placeholder = 'Mod-PIN'; i.setAttribute('aria-label', 'Mod-PIN'); const b = el('button', 'mb', 'Entsperren'); f.append(i, b);
+      f.onsubmit = async e => { e.preventDefault(); b.disabled = true; try { await modPost('/pin', { pin: i.value }); setStatus('Moderation entsperrt', 'ok'); const d = modDanach; modDanach = null; await modLaden(true); if (d) d(); } catch (x) { setStatus(x.message, 'err'); i.value = ''; b.disabled = false; i.focus(); } }; t.push(f); }
+    else {
+      const g = modStand.regeln, r = el('div', 'modreihe'); if (modStand.twitch) { r.append(schild('twitch'));
+        for (const [id, l] of [['langsam', '🐢 Langsam'], ['follower', '➕ Nur Follower'], ['emotes', '😀 Nur Emotes'], ['schild', '🛡️ Schutzschild']]) { const an = !!(g && g[id]), b = knopf(l, (an ? 'an ' : '') + (id === 'schild' ? 'schild' : ''), x => modTun({ art: 'regel', regel: id, an: !an }, x)); b.setAttribute('aria-pressed', an); b.disabled = !g; r.append(b); }
+        r.append(sicher('🧹 Chat leeren', 'Wirklich leeren?', b => modTun({ art: 'leeren' }, b))); t.push(r); if (!g) t.push(el('p', 'modhinweis', 'Twitch antwortet gerade nicht. Moderation schließen und wieder öffnen versucht es erneut.')); }
+      for (const p of ['twitch', 'youtube']) if (!modStand[p]) t.push(el('p', 'modhinweis', PF[p] + ' ist noch nicht verbunden: Studio → Moderation'));
+      const l = el('div', 'modlog'); for (const x of (modStand.log || []).slice(0, 12)) { const z = el('div', 'zeile'); z.append(schild(x.plattform), el('b', '', x.name), el('span', 'txt', x.was)); if (x.undo) z.append(knopf('Aufheben', 'klein', b => modTun({ art: 'aufheben', nr: x.nr }, b))); l.append(z); }
+      for (const x of modStand.aus || []) { const z = el('div', 'zeile'); z.append(schild(x.plattform), el('b', '', x.name), el('span', 'txt', 'im Stream ausgeblendet'), knopf('Wieder zeigen', 'klein', b => modTun({ art: 'einblenden', nr: x.nr }, b))); l.append(z); }
+      t.push(l.children.length ? l : el('p', 'modhinweis', 'Tippe im Chat auf eine Nachricht, um sie zu löschen oder die Person zu sperren.'));
+    }
+    mF.replaceChildren(...t);
+  }
+  mB.onclick = () => { mF.hidden = !mF.hidden; mB.setAttribute('aria-expanded', String(!mF.hidden)); if (!mF.hidden) { modZeigen(); modLaden(true); } };
+  if (window.MM_START) modLaden(); else mB.style.display = 'none';
+  if (window.Overlay && Overlay.on) Overlay.on('mod', () => modLaden());
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }

@@ -87,7 +87,7 @@
   "gaesteTwitch": {
     "order": 15,
     "type": "input",
-    "label": "Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma) – der Chat wird ohne Anmeldung nur mitgelesen",
+    "label": "Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma, leer = der unter „Moderation“ verbundene Kanal) – der Chat wird ohne Anmeldung nur mitgelesen",
     "value": ""
   },
   "gaesteDabeiMin": {

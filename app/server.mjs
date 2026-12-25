@@ -4,6 +4,7 @@
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
+import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
@@ -332,11 +333,65 @@ function chatIn(e, quelle) {
   if (!text || !name) return;
   const m = { id: String(x.id || x.messageId || d.id || crypto.randomBytes(6).toString('hex')).slice(0, 80), plattform: PLATTFORMEN.includes(plattform) ? plattform : (plattform || 'chat'),
     name, text, avatar: /^https?:\/\//.test(x.avatar || '') ? String(x.avatar).slice(0, 400) : '', farbe: /^#[0-9a-f]{3,8}$/i.test(x.userColor || '') ? x.userColor : '', quelle, at: Date.now() };
+  if (x.username) m.login = String(x.username).slice(0, 60); if (modAusgeblendet(m.plattform, m.login, m.name)) m.aus = true;
   chatLog.push(m); if (chatLog.length > 200) chatLog.shift();
-  broadcast('chat', m, ['vorne', 'studio', 'aktion']);
+  broadcast('chat', m, m.aus ? ['studio', 'aktion'] : ['vorne', 'studio', 'aktion']); if (m.aus) return;
   if (quelle !== 'test') pfMerken(m.plattform);
   gastMelden({ plattform: m.plattform, login: x.username || name, name, test: quelle === 'test' }, 'chat');
   chatExtras(m);
+}
+// ---------- Moderation: Twitch + YouTube über deren eigene Schnittstelle (mod.mjs), für alle Kanäle „im Stream ausblenden“ ----------
+saved.modAus ||= []; saved.modLog ||= [];
+const modName = t => String(t || '').normalize('NFKC').trim().toLowerCase().replace(/^@/, '');
+const modAusgeblendet = (pf, ...namen) => !!pf && saved.modAus.some(x => x.plattform === pf && namen.some(n => n && x.wer.includes(modName(n))));
+const modSpeichern = () => writeJson(SECRET_FILE, secret);
+const modPin = pinSchutz(secret, modSpeichern);
+const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => { modMelden(); twitchPruefen(); }, protokoll: t => remember({ art: 'info', quelle: 'moderation', text: '⚠️ ' + t }),
+  basen: process.env.NODE_ENV !== 'production' && process.env.MOD_TEST_BASIS ? { twAuth: process.env.MOD_TEST_BASIS + '/twauth', twApi: process.env.MOD_TEST_BASIS + '/twapi', gAuth: process.env.MOD_TEST_BASIS + '/gauth', ytApi: process.env.MOD_TEST_BASIS + '/ytapi' } : {} });
+setTimeout(() => mod.pflegen(), 5000); setInterval(() => mod.pflegen(), 3600e3);
+// Ohne geöffnete Sitzung nur, was die Knöpfe zum Anzeigen brauchen
+const modInfo = frei => ({ pinDa: modPin.da(), frei, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
+const modMelden = () => broadcast('mod', {}, ['studio', 'aktion']);   // nur „es hat sich etwas geändert“, die Seite holt sich den Stand mit ihrer Sitzung
+function chatEntfernen(passt) { for (let i = chatLog.length - 1; i >= 0; i--) if (passt(chatLog[i])) broadcast('chat', { entfernen: chatLog.splice(i, 1)[0].id }, ['vorne', 'studio', 'aktion']); }
+const selbePerson = m => c => c.plattform === m.plattform && (m.login && c.login ? modName(c.login) === modName(m.login) : modName(c.name) === modName(m.name));
+function modProtokoll(m, was, undo) { saved.modLog.unshift({ nr: crypto.randomBytes(6).toString('hex'), at: Date.now(), plattform: m.plattform, name: m.name, was, undo: !!undo, ...(undo ? { id: undo.id } : {}) }); saved.modLog.length = Math.min(saved.modLog.length, 50); saveSettings(); modMelden(); }
+const modLaeuft = new Set();
+async function modAktion(b) {
+  const art = String(b.art || ''), key = art + '|' + (b.nachricht || b.nr || b.regel || ''); if (modLaeuft.has(key)) throw new ModFehler('Läuft schon'); modLaeuft.add(key);
+  try {
+    if (['loeschen', 'auszeit', 'bann', 'ausblenden'].includes(art)) {
+      const m = chatLog.find(c => c.id === b.nachricht); if (!m) throw new ModFehler('Diese Nachricht ist nicht mehr da');
+      if (m.quelle === 'test' && art !== 'ausblenden') { if (art === 'loeschen') chatEntfernen(c => c === m); throw new ModFehler('Das ist nur eine Test-Nachricht, bei der Plattform gibt es sie nicht'); }
+      if (art === 'ausblenden') { if (!modAusgeblendet(m.plattform, m.login, m.name)) { saved.modAus.unshift({ nr: crypto.randomBytes(6).toString('hex'), plattform: m.plattform, name: m.name, wer: [...new Set([modName(m.login), modName(m.name)].filter(Boolean))] }); saved.modAus.length = Math.min(saved.modAus.length, 500); }
+        chatEntfernen(selbePerson(m)); modProtokoll(m, 'im Stream ausgeblendet'); return m.name + ' ist im Stream ausgeblendet'; }
+      if (art === 'loeschen') { await mod.loeschen(m); chatEntfernen(c => c === m); modProtokoll(m, 'Nachricht gelöscht'); return 'Nachricht gelöscht'; }
+      const sek = art === 'bann' ? 0 : Number(b.sekunden); if (art === 'auszeit' && !DAUERN.includes(sek)) throw new ModFehler('Unbekannte Dauer');
+      const undo = await mod.sperren(m, sek); chatEntfernen(selbePerson(m)); const was = sek ? 'Auszeit ' + (sek === 3600 ? '1 Stunde' : sek / 60 + ' min') : 'gebannt'; modProtokoll(m, was, undo); return m.name + ': ' + was;
+    }
+    if (art === 'aufheben') { const z = saved.modLog.find(x => x.nr === b.nr && x.undo); if (!z) throw new ModFehler('Das lässt sich nicht mehr aufheben'); await mod.aufheben(z); z.undo = false; z.was += ' (aufgehoben)'; saveSettings(); modMelden(); return z.name + ' darf wieder schreiben'; }
+    if (art === 'einblenden') { const i = saved.modAus.findIndex(x => x.nr === b.nr); if (i < 0) throw new ModFehler('Steht nicht mehr in der Liste'); const [z] = saved.modAus.splice(i, 1); saveSettings(); modMelden(); return z.name + ' ist wieder zu sehen'; }
+    if (art === 'regel') { await mod.regel(String(b.regel), b.an === true); modMelden(); return ({ langsam: 'Langsamer Chat', follower: 'Nur Follower', emotes: 'Nur Emotes', schild: 'Schutzschild' })[b.regel] + (b.an === true ? ' an' : ' aus'); }
+    if (art === 'leeren') { await mod.leeren(); chatEntfernen(c => c.plattform === 'twitch'); modProtokoll({ plattform: 'twitch', name: 'Ganzer Chat' }, 'geleert'); return 'Twitch-Chat geleert'; }
+    if (art === 'shoutout') { const e = letzte.find(x => x.id === b.nr && x.raid); if (!e) throw new ModFehler('Dieser Raid ist nicht mehr da'); if (e.test) throw new ModFehler('Das war nur ein Test-Raid'); await mod.shoutout(e.raid); return 'Shoutout für ' + e.name; }
+    throw new ModFehler('Unbekannte Aktion');
+  } finally { modLaeuft.delete(key); }
+}
+async function modApi(p, req, res) {
+  const frei = modPin.frei(req), b = req.method === 'POST' ? JSON.parse((await body(req, 20000)).toString() || '{}') : {}, cookie = c => res.setHeader('set-cookie', c);
+  try {
+    if (p === '/api/mod' && req.method === 'GET') { if (frei && new URL(req.url, 'http://x').searchParams.get('regeln') === '1') await mod.regelnLaden().catch(() => {}); return json(res, 200, modInfo(frei)); }
+    if (req.method !== 'POST') return json(res, 404, { fehler: 'Unbekannt' });
+    if (p === '/api/mod/pin') { cookie(await modPin.pruefen(b.pin)); return json(res, 200, { ok: true }); }
+    if (p === '/api/mod/pin-setzen') { if (modPin.da() && !frei) return json(res, 401, { fehler: 'Bitte erst die bisherige PIN eingeben' }); cookie(await modPin.setzen(b.pin)); modMelden(); return json(res, 200, { ok: true }); }
+    // PIN vergessen: löscht PIN und beide Anmeldungen. Danach kommt niemand an Twitch/YouTube, bis neu angemeldet wird.
+    if (p === '/api/mod/zuruecksetzen') { mod.twitch.trennen(); mod.youtube.trennen(); delete secret.mod; modSpeichern(); modPin.alleAus(); modMelden(); return json(res, 200, { ok: true }); }
+    if (!frei) return json(res, 401, { fehler: 'PIN fehlt' });
+    const k = b.dienst === 'twitch' ? mod.twitch : b.dienst === 'youtube' ? mod.youtube : null;
+    if (p === '/api/mod/verbinden' && k) { await k.verbinden(b.clientId, b.clientSecret); return json(res, 200, { ok: true }); }
+    if (p === '/api/mod/trennen' && k) { k.trennen(); return json(res, 200, { ok: true }); }
+    if (p === '/api/mod/aktion') return json(res, 200, { ok: true, text: await modAktion(b) });
+    return json(res, 404, { fehler: 'Unbekannt' });
+  } catch (e) { if (!(e instanceof ModFehler)) { console.error('Moderation:', e.message); return json(res, 500, { fehler: 'Das hat nicht geklappt' }); } return json(res, 400, { fehler: e.message }); }
 }
 // Wand-Monitor im Hintergrund: die letzten Unterstützer (Follows, Geschenke, Subs, Bits, Raids …)
 // bleibt den ganzen Stream erhalten (auch über Neustart/Update), neuer Stream = nach mehr als `monPauseStd` (6) Stunden ohne Ereignis
@@ -370,7 +425,7 @@ function monitorEintrag(a, source) {
   else return;
   if (!name && !al.startsWith('twitch-hypetrain') && al !== 'mm-community' && al !== 'mm-zuschauer') return;
   if (letzte.length && Date.now() - letzte[0].at > streamPause()) letzte.length = 0; // neuer Stream → neue Liste
-  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: al === 'mm-zuschauer' ? (ZU_KANAELE.includes(s.kanal) ? s.kanal : 'alle') : tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' || al === 'mm-zuschauer' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
+  letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: al === 'mm-zuschauer' ? (ZU_KANAELE.includes(s.kanal) ? s.kanal : 'alle') : tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' || al === 'mm-zuschauer' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', ...(al === 'twitch-raid' ? { raid: String(s.username || name).slice(0, 40) } : {}), gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
   broadcast('letzte', letzte, ['hinten', 'aktion']);
@@ -633,13 +688,16 @@ for (const g of Object.values(gaeste.jetzt)) g.fest = false;   // nach einem Neu
 let gaesteTimer = null, gaesteDatei = null, gaesteTwitch = 'aus', gaesteAktivitaet = 0, eintrittProbe = false;
 const gaesteAn = () => settingsFor('aktion').gaesteAn !== false;
 const gaesteInfo = () => { const v = settingsFor('aktion'); if (!gaesteAn()) return { an: false };
-  return { an: true, ...gaesteAnsicht(gaeste, { pause: streamPause(), dabeiMin: Math.max(2, Math.min(180, Number(v.gaesteDabeiMin) || 15)) }), twitch: twitchKanaele(v.gaesteTwitch).length ? gaesteTwitch : 'fehlt' }; };
+  return { an: true, ...gaesteAnsicht(gaeste, { pause: streamPause(), dabeiMin: Math.max(2, Math.min(180, Number(v.gaesteDabeiMin) || 15)) }), twitch: twKanaele().length ? gaesteTwitch : 'fehlt' }; };
+// Kanalname aus den Einstellungen, sonst der in der Moderation angemeldete Kanal
+const twKanaele = () => { const l = twitchKanaele(settingsFor('aktion').gaesteTwitch), k = mod.twitch.daten(); return l.length ? l : k.status === 'verbunden' ? twitchKanaele(k.name) : []; };
 const gaesteSpeichern = () => { gaesteDatei ||= setTimeout(() => { gaesteDatei = null; aufraeumen(gaeste, Math.max(1, Number(settingsFor('aktion').gaesteTage) || 180)); writeJson(GAESTE_FILE, gaeste); }, 5000); };
 const gaesteSenden = () => { gaesteTimer ||= setTimeout(() => { gaesteTimer = null; broadcast('gaeste', gaesteInfo(), ['aktion']); }, 700); };   // höchstens gut 1× je Sekunde
 function gastMelden(e, art) {
-  if (!gaesteAn()) return; const v = settingsFor('aktion');
+  const v = settingsFor('aktion');
   if (!e.test && !e.fest) { const kalt = Date.now() - gaesteAktivitaet > GAESTE_WACH; gaesteAktivitaet = Date.now(); if (kalt) twitchPruefen(); }
-  if (gast(gaeste, e, art, { pause: streamPause(), nie: new Set([...listeAus(v.gaesteNie), ...twitchKanaele(v.gaesteTwitch)]) })) { gaesteSpeichern(); gaesteSenden(); }
+  if (!gaesteAn()) return;
+  if (gast(gaeste, e, art, { pause: streamPause(), nie: new Set([...listeAus(v.gaesteNie), ...twKanaele()]) })) { gaesteSpeichern(); gaesteSenden(); }
 }
 const EINTRITT = /-(entrance|join|joined|viewerjoin|memberjoin)$/i;
 function gastAlarm(a, source) {
@@ -671,12 +729,14 @@ setInterval(zuschauerHolen, Number(process.env.NODE_ENV !== 'production' && proc
 const GAESTE_WACH = 3600e3;   // Twitch nur mitlesen, solange gestreamt wird: OBS sendet oder in der letzten Stunde war etwas los
 const twitchLesen = twitchLeser({ url: process.env.NODE_ENV !== 'production' && process.env.TWITCH_IRC || undefined,
   status: x => { if (x === 'verbinde') for (const g of Object.values(gaeste.jetzt)) if (g.plattform === 'twitch') g.fest = false; if (x !== gaesteTwitch) { gaesteTwitch = x; gaesteSenden(); } },
-  melden: (art, namen) => { for (const n of namen) gastMelden({ plattform: 'twitch', login: n, name: n, fest: true }, art); } });
-function twitchPruefen() { twitchLesen.setzen(gaesteAn() && (obsAusgabe.stream || Date.now() - gaesteAktivitaet < GAESTE_WACH) ? twitchKanaele(settingsFor('aktion').gaesteTwitch) : []); }
+  melden: (art, namen) => { for (const n of namen) gastMelden({ plattform: 'twitch', login: n, name: n, fest: true }, art); },
+  chat: mod.chatMerken, geloescht: w => chatEntfernen(c => c.plattform === 'twitch' && (w.alle || (w.login ? modName(c.login || c.name) === w.login : c.id === w.id || mod.twitchId(c) === w.id))) });
+function twitchPruefen() { const modAn = mod.twitch.daten().status === 'verbunden'; twitchLesen.setzen((gaesteAn() || modAn) && (obsAusgabe.stream || Date.now() - gaesteAktivitaet < GAESTE_WACH) ? twKanaele() : []); }
 setInterval(() => { twitchPruefen(); if ([...clients].some(c => c.role === 'aktion')) gaesteSenden(); }, 20000);
 
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
+  if (source !== 'test' && alert.extraSettings && modAusgeblendet((/^(tiktok|twitch|youtube|kick)-/.exec(alert.alert) || [])[1] || (alert.alert === 'mm-like-stufe' ? 'tiktok' : ''), alert.extraSettings.username, alert.extraSettings.displayname)) return;   // ausgeblendete Person: kein Name im Bild, keine Ansage
   if (EINTRITT.test(alert.alert)) {   // Zuschauer kommt rein: nur für die Liste, löst keine Animation aus
     if (!eintrittProbe && source !== 'test') { eintrittProbe = true; remember({ art: 'info', quelle: 'zuschauer', text: alert.alert + ' kommt an, Felder: ' + Object.keys(alert.extraSettings || {}).join(', ').slice(0, 200) }); }
     if (source !== 'test') pfMerken(plattformVon(alert.alert)); return gastAlarm(alert, source);
@@ -2020,6 +2080,7 @@ const server = http.createServer(async (req, res) => {
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
+    if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
