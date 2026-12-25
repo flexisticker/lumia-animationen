@@ -162,9 +162,10 @@ const FORMAT = /-quer\b|format=quer/.test(location.pathname + location.search) ?
 function videoUrl(a) {
   const m = D.medienAdresse || '';
   // Mitgelieferte Animationen gibt es zusätzlich fertig freigestellt (WebM mit Alphakanal) → Browser spielt sie direkt ab, ohne Rechenarbeit je Bild
-  const alpha = f => (D.alphaVideos !== false && /\.mp4$/i.test(f) ? f.replace(/\.mp4$/i, '.webm') : f);
-  if (FORMAT === 'quer') { if (D['vq_' + a.id]) return D['vq_' + a.id]; if (!D['v_' + a.id] && a.quer) return m + alpha(a.quer); }
-  return D['v_' + a.id] || (a.datei && m + alpha(a.datei)) || '';
+  // ?v=<Größe> aus dem Bau: neue Fassung = neue Adresse, sonst zeigt OBS bis zu einen Tag lang die alte aus dem Zwischenspeicher
+  const alpha = (f, v) => (D.alphaVideos !== false && /\.mp4$/i.test(f) ? f.replace(/\.mp4$/i, '.webm') + (v ? '?v=' + v : '') : f);
+  if (FORMAT === 'quer') { if (D['vq_' + a.id]) return D['vq_' + a.id]; if (!D['v_' + a.id] && a.quer) return m + alpha(a.quer, a.vq); }
+  return D['v_' + a.id] || (a.datei && m + alpha(a.datei, a.vh)) || '';
 }
 // Vorladen: alle Animationen dieses Formats einmal in den Speicher holen → beim Abspielen kein Nachladen übers Netz
 // (im Live ist das Netz durch den Stream-Upload belegt, dann blieb das Video beim Puffern stehen)
@@ -224,7 +225,7 @@ function next() {
   if (src && window.MM_START && item.anim.id) try { fetch('/api/hue/anim', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ id: item.anim.id, basis: item.basis || '', gruppe: item.anim.gruppe, alert: item.alert || '', muenzen: (item.roh && item.roh.muenzen) || 0 }) }).catch(() => {}); } catch (e) {}
   if (src) {
     // WebM mit Alphakanal: Video direkt zeigen; sonst (eigene MP4) Schwarz per WebGL herausrechnen
-    item.direkt = /\.webm$/i.test(videoUrl(item.anim));
+    item.direkt = /\.webm(\?|$)/i.test(videoUrl(item.anim));
     video.classList.toggle('direkt', item.direkt);
     if (item.direkt && gl) gl.clear(gl.COLOR_BUFFER_BIT);
     video.onloadedmetadata = () => { const va = video.videoWidth / video.videoHeight, ca = innerWidth / innerHeight; video.style.objectFit = (va > 1) === (ca > 1) ? 'cover' : 'contain'; };

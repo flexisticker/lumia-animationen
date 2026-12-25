@@ -343,7 +343,9 @@ for (const a of items) {
   if (a.gruppe === 'stufe') add('ab_' + a.id, { type: 'number', label: `${a.label}: ab … Münzen`, value: a.ab, ...vis('stufe') });
 }
 const data = Object.fromEntries(Object.entries(cfg).map(([k, f]) => [k, f.value ?? '']));
-const mmList = items.map(({ id, gruppe, match, ab, datei, quer, label }) => ({ id, gruppe, match, ab, datei, quer, label, ...(ICON[id] ? { ico: ICON[id] } : {}) }));
+// Größe der fertigen WebM als Kennung an der Adresse (siehe videoUrl im Overlay)
+const webmV = f => { try { return fs.statSync(R + 'medien/animationen/' + f.replace(/\.mp4$/i, '.webm')).size; } catch { return undefined; } };
+const mmList = items.map(({ id, gruppe, match, ab, datei, quer, label }) => ({ id, gruppe, match, ab, datei, quer, label, vh: datei && webmV(datei), vq: quer && webmV(quer), ...(ICON[id] ? { ico: ICON[id] } : {}) }));
 
 const out = R + 'lumia/';
 fs.mkdirSync(out + 'animationen', { recursive: true });
