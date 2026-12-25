@@ -10,6 +10,11 @@
   "youtubeAn": true,
   "mitmachenAn": true,
   "spieleAn": true,
+  "gaesteAn": true,
+  "gaesteTwitch": "",
+  "gaesteDabeiMin": 15,
+  "gaesteNie": "michamodus\n3dbymicha",
+  "gaesteTage": 180,
   "testKnoepfe": false,
   "nameFeld": true
 }

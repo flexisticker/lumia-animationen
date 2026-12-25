@@ -3,6 +3,7 @@
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
+import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
 import http from 'node:http';
@@ -328,6 +329,7 @@ function chatIn(e, quelle) {
   chatLog.push(m); if (chatLog.length > 200) chatLog.shift();
   broadcast('chat', m, ['vorne', 'studio', 'aktion']);
   if (quelle !== 'test') pfMerken(m.plattform);
+  gastMelden({ plattform: m.plattform, login: x.username || name, name, test: quelle === 'test' }, 'chat');
   chatExtras(m);
 }
 // Wand-Monitor im Hintergrund: die letzten Unterstützer (Follows, Geschenke, Subs, Bits, Raids …)
@@ -611,8 +613,40 @@ function likesPruefen(a, source) {
   if (c && v.communityAn !== false) setTimeout(() => fireAlert({ alert: 'mm-community', extraSettings: { username: '', stufe: c } }, source), 0);
 }
 
+// ---------- Zuschauerliste (Mod-Ansicht): wer kommt rein, wer ist noch da ----------
+// Eigene Datei /data/gaeste.json, wird nirgendwohin geschickt. TikTok: Lumia-Ereignis „Entrance“ + jede Aktion; Twitch: Chat-Mitgliedschaft direkt (anonym, nur lesen); YouTube: nur wer etwas tut.
+const GAESTE_FILE = path.join(DATA, 'gaeste.json');
+const gaeste = { ...leererGaesteStand(), ...(() => { try { return JSON.parse(fs.readFileSync(GAESTE_FILE, 'utf8')) || {}; } catch { return {}; } })() };
+for (const g of Object.values(gaeste.jetzt)) g.fest = false;   // nach einem Neustart meldet Twitch die Anwesenden neu
+let gaesteTimer = null, gaesteDatei = null, gaesteTwitch = 'aus', gaesteAktivitaet = 0, eintrittProbe = false;
+const gaesteAn = () => settingsFor('aktion').gaesteAn !== false;
+const gaesteInfo = () => { const v = settingsFor('aktion'); if (!gaesteAn()) return { an: false };
+  return { an: true, ...gaesteAnsicht(gaeste, { pause: streamPause(), dabeiMin: Math.max(2, Math.min(180, Number(v.gaesteDabeiMin) || 15)) }), twitch: twitchKanaele(v.gaesteTwitch).length ? gaesteTwitch : 'fehlt' }; };
+const gaesteSpeichern = () => { gaesteDatei ||= setTimeout(() => { gaesteDatei = null; aufraeumen(gaeste, Math.max(1, Number(settingsFor('aktion').gaesteTage) || 180)); writeJson(GAESTE_FILE, gaeste); }, 5000); };
+const gaesteSenden = () => { gaesteTimer ||= setTimeout(() => { gaesteTimer = null; broadcast('gaeste', gaesteInfo(), ['aktion']); }, 700); };   // höchstens gut 1× je Sekunde
+function gastMelden(e, art) {
+  if (!gaesteAn()) return; const v = settingsFor('aktion');
+  if (!e.test && !e.fest) { const kalt = Date.now() - gaesteAktivitaet > GAESTE_WACH; gaesteAktivitaet = Date.now(); if (kalt) twitchPruefen(); }
+  if (gast(gaeste, e, art, { pause: streamPause(), nie: new Set([...listeAus(v.gaesteNie), ...twitchKanaele(v.gaesteTwitch)]) })) { gaesteSpeichern(); gaesteSenden(); }
+}
+const EINTRITT = /-(entrance|join|joined|viewerjoin|memberjoin)$/i;
+function gastAlarm(a, source) {
+  const s = a.extraSettings || {}, al = a.alert, pf = (/^(tiktok|twitch|youtube|kick|facebook)-/.exec(al) || [])[1], name = s.displayname || s.displayName || s.username; if (!pf || !name || /-session/.test(al)) return;
+  gastMelden({ plattform: pf, login: s.username || name, name, menge: a.likes ? a.likes.neu : 1, test: source === 'test' }, EINTRITT.test(al) ? 'rein' : al === 'tiktok-like' ? 'likes' : ytArt(al) === 'abo' ? 'sonst' : /gift|bits|subscri|superchat|sticker|member|jewel|sponsor/i.test(al) ? 'geschenk' : 'sonst');
+}
+const GAESTE_WACH = 3600e3;   // Twitch nur mitlesen, solange gestreamt wird: OBS sendet oder in der letzten Stunde war etwas los
+const twitchLesen = twitchLeser({ url: process.env.NODE_ENV !== 'production' && process.env.TWITCH_IRC || undefined,
+  status: x => { if (x === 'verbinde') for (const g of Object.values(gaeste.jetzt)) if (g.plattform === 'twitch') g.fest = false; if (x !== gaesteTwitch) { gaesteTwitch = x; gaesteSenden(); } },
+  melden: (art, namen) => { for (const n of namen) gastMelden({ plattform: 'twitch', login: n, name: n, fest: true }, art); } });
+function twitchPruefen() { twitchLesen.setzen(gaesteAn() && (obsAusgabe.stream || Date.now() - gaesteAktivitaet < GAESTE_WACH) ? twitchKanaele(settingsFor('aktion').gaesteTwitch) : []); }
+setInterval(() => { twitchPruefen(); if ([...clients].some(c => c.role === 'aktion')) gaesteSenden(); }, 20000);
+
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
+  if (EINTRITT.test(alert.alert)) {   // Zuschauer kommt rein: nur für die Liste, löst keine Animation aus
+    if (!eintrittProbe && source !== 'test') { eintrittProbe = true; remember({ art: 'info', quelle: 'zuschauer', text: alert.alert + ' kommt an, Felder: ' + Object.keys(alert.extraSettings || {}).join(', ').slice(0, 200) }); }
+    if (source !== 'test') pfMerken(plattformVon(alert.alert)); return gastAlarm(alert, source);
+  }
   alert.nr = variantenNr(alert);
   likesPruefen(alert, source);
   broadcast('alert', alert, ['vorne']);
@@ -621,6 +655,7 @@ function fireAlert(alert, source) {
   geschenkGesehen(alert, source);
   zielZaehlen(alert, source);
   topEintrag(alert, source);
+  gastAlarm(alert, source);
   effektVonGeschenk(alert);
   mitmachenAlarm(alert, source);
   if (alert.alert === 'tiktok-like') hueLike();
@@ -2008,6 +2043,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (a.id === 'rad') { const f = radDrehen({ name: a.name, grund: 'von Hand' }); return json(res, 200, { ok: !f, label: f || 'Glücksrad dreht' + (a.name ? ' für ' + String(a.name).slice(0, 40) : '') }); }
       if (a.id === 'rad:erledigt') { saved.rad.liste = saved.rad.liste.filter(x => (a.nr ? x.id !== a.nr : false)); saveSettings(); radMelden(); return json(res, 200, { ok: true, label: 'Erledigt' }); }
+      if (a.id === 'gast:gegruesst' || a.id === 'gast:alle') {   // Mod-Ansicht: abhaken (an: false = zurücknehmen)
+        const g = a.id === 'gast:gegruesst' && Object.hasOwn(gaeste.jetzt, String(a.nr)) ? gaeste.jetzt[a.nr] : null;
+        if (a.id === 'gast:alle') for (const x of Object.values(gaeste.jetzt)) x.gegruesst = true; else if (g) g.gegruesst = a.an !== false;
+        gaesteSpeichern(); gaesteSenden(); return json(res, 200, { ok: a.id === 'gast:alle' || !!g, label: a.id === 'gast:alle' ? 'Alle abgehakt' : g ? g.name + (g.gegruesst ? ' gegrüßt' : ' wieder in der Liste') : 'Nicht mehr in der Liste' });
+      }
       if (a.id === 'tafel') { const pf = ['tiktok', 'twitch', 'youtube'].includes(a.plattform) ? a.plattform : ''; return json(res, 200, { ok: true, label: tafelZeigen(pf, true) ? 'Infotafel wird gezeigt' : 'Für diese Plattform steht nichts auf der Tafel' }); }
 if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(k, { name: String(a.name || '').slice(0, 40), grund: 'von Hand' }) : 'Unbekannte Aktion'; return json(res, 200, { ok: !f, label: f || String(a.label || 'Ausgelöst').slice(0, 60) }); }
       if (a.id === 'favorit') {   // Lieblings-Looks oben am Tablet
@@ -2205,7 +2245,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
-    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo() });
+    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo(), gaeste: gaesteInfo() });
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {

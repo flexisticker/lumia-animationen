@@ -264,7 +264,7 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   const PF = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', facebook: 'Facebook' }, chatL = document.getElementById('chatListe'), erL = document.getElementById('ereignisse'); chatL.dataset.unten = '1';
   const schild = p => el('span', 'pf ' + (PF[p] ? p : ''), PF[p] || p), uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   let filter = ''; const fb = document.getElementById('chatFilter');
-  for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
+  for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL, document.getElementById('gastNeu'), document.getElementById('gastDabei')]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
   const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
   function chatDazu(m, neu) {
     if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } return; }
@@ -279,6 +279,28 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }
+  // Zuschauerliste: wer kommt rein (abhaken = gegrüßt), wer ist noch dabei
+  const gN = document.getElementById('gastNeu'), gD = document.getElementById('gastDabei'); let gStand = null, gHalt = 0, gWarte = null;
+  for (const l of [gN, gD]) for (const t of ['pointerdown', 'pointermove', 'scroll']) l.addEventListener(t, () => { gHalt = Date.now() + 1500; }, { passive: true });   // unter dem Finger nichts verschieben
+  const vorMin = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? 'seit ' + m + ' min' : 'seit ' + Math.floor(m / 60) + ' Std. ' + (m % 60) + ' min'; };
+  function gastZeile(g, neu) {
+    const z = el('div', 'zeile gast'), w = el('div', 'wer'), k = el('small'), b = el('button', neu || !g.gegruesst ? '' : 'zurueck', '✓'); z.dataset.pf = g.plattform; z.hidden = !!filter && filter !== g.plattform;
+    k.append(g.besuche > 1 ? el('span', 'stamm', '⭐ ' + g.besuche + '× da') : el('span', '', 'zum ersten Mal'), ' · ' + [vorMin(g.rein), g.chat && g.chat + (g.chat === 1 ? ' Nachricht' : ' Nachrichten'), g.likes && g.likes.toLocaleString('de-DE') + ' Likes', g.geschenke && '🎁 ' + g.geschenke, g.test && 'Test'].filter(Boolean).join(' · '));
+    b.setAttribute('aria-label', g.gegruesst ? g.name + ' doch nicht gegrüßt' : g.name + ' gegrüßt'); b.title = g.gegruesst ? 'Gegrüßt – antippen nimmt es zurück' : 'Gegrüßt';
+    b.onclick = () => { if (neu) z.remove(); gHalt = 0; send({ id: 'gast:gegruesst', nr: g.id, an: !g.gegruesst, label: g.name + ' gegrüßt' }, b); }; w.append(el('b', '', g.name), k); z.append(schild(g.plattform), w, b); return z;
+  }
+  function gaesteZeigen(d) {
+    if (!d) return; gStand = d; clearTimeout(gWarte); const ruhe = gHalt - Date.now(); if (ruhe > 0) { gWarte = setTimeout(() => gaesteZeigen(gStand), ruhe + 20); return; }
+    az.classList.toggle('ohne-gaeste', d.an === false); if (d.an === false) return;
+    const fuell = (l, liste, neu, t) => { const y = l.scrollTop; l.replaceChildren(...liste.map(g => gastZeile(g, neu))); leer(l, t); l.scrollTop = y; };
+    fuell(gN, d.neu, true, 'Niemand zu grüßen. Neue Zuschauer erscheinen hier.'); fuell(gD, d.dabei, false, 'Noch niemand da.'); gHalt = 0;
+    document.getElementById('anzNeu').textContent = d.anzahlNeu || ''; document.getElementById('anzDabei').textContent = d.anzahlDabei || '';
+    document.getElementById('gastInfo').textContent = [d.twitch === 'fehlt' && 'Twitch: Kanalname fehlt noch (Studio → Tablet-Steuerung)', d.twitch === 'getrennt' && 'Twitch gerade nicht erreichbar, neuer Versuch läuft', d.andrang && 'Viel los: Stammgäste und Aktive stehen oben'].filter(Boolean).join(' · ');
+  }
+  document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
+  if (D.gaesteAn === false) az.classList.add('ohne-gaeste'); gaesteZeigen({ neu: [], dabei: [], an: D.gaesteAn !== false });
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => gaesteZeigen(d.gaeste)).catch(() => {});
+  if (window.Overlay && Overlay.on) Overlay.on('gaeste', gaesteZeigen);
   // Mitmachen: Glücksrad, Infotafel, Lichtfarbe von Hand (mit dem Namen aus „Ansagen“, falls eingetragen)
   if (D.mitmachenAn === false) document.getElementById('mitBox').style.display = 'none';
   else {

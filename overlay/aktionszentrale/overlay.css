@@ -73,13 +73,14 @@ h2 { font-size: 15px; letter-spacing: 0; text-transform: none; margin: 20px 0 10
 .tabs .ico, .nf .ico { font-size: 21px; } .tabs button.active { color: #fff; background: #33235c; } .zahl { font-style: normal; font-size: 13px; background: var(--c1); color: #fff; border-radius: 99px; padding: 1px 7px; } .zahl:empty { display: none; }
 .nf { background: #2a1f45; color: #fff; border: 1px solid var(--line); min-height: 56px; } .nf.szene-weiter { background: #12503a; border-color: #2f8f68; } .nf.stopp { background: #a3152a; border-color: #ff5b70; font-size: 19px; } .nf:active, .nf.hit { transform: scale(.97); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
-[data-tab=live] .inhalt { overflow: hidden; } [data-tab=live] .tab[data-t=live] { height: 100%; } .live { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; height: 100%; } .spalte { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+[data-tab=live] .inhalt { overflow: hidden; } [data-tab=live] .tab[data-t=live] { height: 100%; } .live { display: grid; grid-template-columns: 5fr 4fr 4fr; gap: 16px; height: 100%; } .spalte { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .spalte h2 { margin: 0; } .spalte .kopf { min-height: 44px; margin-bottom: 8px; } .liste { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border-radius: 14px; padding: 6px 12px; -webkit-overflow-scrolling: touch; }
 .zeile { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; font-size: 18px; line-height: 1.25; border-bottom: 1px solid #2b2145; } .zeile[hidden] { display: none; } .zeile b { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; color: #e6ddfa; font-weight: 600; } .zeile time { flex: none; font-size: 13px; color: var(--muted); } .leer { color: var(--muted); font-size: 17px; padding: 14px 4px; margin: 0; }
 .pf { flex: none; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #4a3d68; color: #fff; } .pf.tiktok { background: #0b0b0f; } .pf.twitch { background: #7b3ff2; } .pf.youtube { background: #c4001a; }
 .filter { display: flex; gap: 6px; } .filter button { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 13px; min-height: 40px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); } .filter button.active { background: #33235c; color: #fff; }
-@media (max-width: 900px) { .live { grid-template-columns: 1fr; grid-template-rows: 3fr 2fr; } .status { max-width: 26vw; } }
+@media (max-width: 1000px) { .live { grid-template-columns: 1fr 1fr; grid-template-rows: 2fr 3fr; } .live .spalte:first-child { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .status { max-width: 26vw; } }
 @media (max-width: 640px) { .az header { flex-wrap: wrap; gap: 6px 12px; } .status { max-width: 60vw; } .jetzt { flex-basis: 100%; order: 3; } .tabs, .notfall { padding-inline: 8px; gap: 5px; } .tabs button, .nf { flex-direction: column; gap: 0; font-size: 12px !important; } }
 @media (prefers-reduced-motion: reduce) { .btn, .nf { transition: none; } }
 .kopf { margin: 18px 0 4px; } .kopf h2 { margin: 0; } .spalte .kopf { margin-top: 0; } .katTitel:first-child { margin-top: 0; }
@@ -87,6 +88,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .btn.bild .ico { display: none; } .btn.bild > span:last-child { position: relative; z-index: 1; } .btn.bild.active > span:last-child::before { content: '● läuft'; display: block; font-size: 13px; color: #7dffb0; }
 .btn.bild.active { box-shadow: 0 0 0 4px var(--c3) inset; }
 @media (max-width: 640px) { .vol-row { flex-wrap: wrap; gap: 10px; padding: 12px; } .vol-row input { min-width: 0; } .quick { font-size: 15px; padding: 8px 14px; } }
+/* Zuschauerliste */
+.ohne-gaeste .gaeste { display: none; } .ohne-gaeste .live { grid-template-columns: 3fr 2fr; } .gaeste .kopf + .liste, .gast-info + .liste { flex: 3; } .gaeste #gastDabei { flex: 2; } .gaeste .liste + .kopf { margin-top: 10px; }
+.anz { font-style: normal; color: var(--muted); font-weight: 700; } .gast-info { margin: 0 0 8px; font-size: 14px; color: #ffd48a; } .gast-info:empty { display: none; }
+.gast { align-items: center; min-height: 48px; padding: 4px 0; } .gast .wer { flex: 1; min-width: 0; line-height: 1.2; } .gast b { display: block; max-width: none; } .gast small { display: block; font-size: 14px; color: var(--muted); } .gast .stamm { color: #ffd48a; font-weight: 700; }
+.gast button { font: inherit; font-weight: 800; font-size: 20px; flex: none; width: 52px; height: 44px; border: 0; border-radius: 9px; background: #2f8f68; color: #fff; cursor: pointer; touch-action: manipulation; } .gast button.zurueck { background: none; border: 1px solid var(--line); color: #7dffb0; }
+@media (max-width: 640px) { [data-tab=live] .inhalt { overflow-y: auto; } [data-tab=live] .tab[data-t=live], .live { height: auto; } .live { display: block; } .live .spalte { margin-bottom: 18px; } .live .liste { flex: none !important; max-height: 46vh; } }
 /* Zwei Bildschirme */
 [data-ansicht=mod] .tabs, [data-ansicht=mod] .notfall, [data-ansicht=steuerung] .tabs button[data-t=live] { display: none; } [data-ansicht=steuerung] .tabs { grid-template-columns: repeat(5, 1fr); }
 [data-ansicht=mod] .zeile { font-size: 20px; }

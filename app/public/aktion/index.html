@@ -75,13 +75,14 @@ h2 { font-size: 15px; letter-spacing: 0; text-transform: none; margin: 20px 0 10
 .tabs .ico, .nf .ico { font-size: 21px; } .tabs button.active { color: #fff; background: #33235c; } .zahl { font-style: normal; font-size: 13px; background: var(--c1); color: #fff; border-radius: 99px; padding: 1px 7px; } .zahl:empty { display: none; }
 .nf { background: #2a1f45; color: #fff; border: 1px solid var(--line); min-height: 56px; } .nf.szene-weiter { background: #12503a; border-color: #2f8f68; } .nf.stopp { background: #a3152a; border-color: #ff5b70; font-size: 19px; } .nf:active, .nf.hit { transform: scale(.97); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
-[data-tab=live] .inhalt { overflow: hidden; } [data-tab=live] .tab[data-t=live] { height: 100%; } .live { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; height: 100%; } .spalte { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+[data-tab=live] .inhalt { overflow: hidden; } [data-tab=live] .tab[data-t=live] { height: 100%; } .live { display: grid; grid-template-columns: 5fr 4fr 4fr; gap: 16px; height: 100%; } .spalte { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .spalte h2 { margin: 0; } .spalte .kopf { min-height: 44px; margin-bottom: 8px; } .liste { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border-radius: 14px; padding: 6px 12px; -webkit-overflow-scrolling: touch; }
 .zeile { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; font-size: 18px; line-height: 1.25; border-bottom: 1px solid #2b2145; } .zeile[hidden] { display: none; } .zeile b { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; color: #e6ddfa; font-weight: 600; } .zeile time { flex: none; font-size: 13px; color: var(--muted); } .leer { color: var(--muted); font-size: 17px; padding: 14px 4px; margin: 0; }
 .pf { flex: none; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #4a3d68; color: #fff; } .pf.tiktok { background: #0b0b0f; } .pf.twitch { background: #7b3ff2; } .pf.youtube { background: #c4001a; }
 .filter { display: flex; gap: 6px; } .filter button { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 13px; min-height: 40px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); } .filter button.active { background: #33235c; color: #fff; }
-@media (max-width: 900px) { .live { grid-template-columns: 1fr; grid-template-rows: 3fr 2fr; } .status { max-width: 26vw; } }
+@media (max-width: 1000px) { .live { grid-template-columns: 1fr 1fr; grid-template-rows: 2fr 3fr; } .live .spalte:first-child { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .status { max-width: 26vw; } }
 @media (max-width: 640px) { .az header { flex-wrap: wrap; gap: 6px 12px; } .status { max-width: 60vw; } .jetzt { flex-basis: 100%; order: 3; } .tabs, .notfall { padding-inline: 8px; gap: 5px; } .tabs button, .nf { flex-direction: column; gap: 0; font-size: 12px !important; } }
 @media (prefers-reduced-motion: reduce) { .btn, .nf { transition: none; } }
 .kopf { margin: 18px 0 4px; } .kopf h2 { margin: 0; } .spalte .kopf { margin-top: 0; } .katTitel:first-child { margin-top: 0; }
@@ -89,6 +90,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .btn.bild .ico { display: none; } .btn.bild > span:last-child { position: relative; z-index: 1; } .btn.bild.active > span:last-child::before { content: '● läuft'; display: block; font-size: 13px; color: #7dffb0; }
 .btn.bild.active { box-shadow: 0 0 0 4px var(--c3) inset; }
 @media (max-width: 640px) { .vol-row { flex-wrap: wrap; gap: 10px; padding: 12px; } .vol-row input { min-width: 0; } .quick { font-size: 15px; padding: 8px 14px; } }
+/* Zuschauerliste */
+.ohne-gaeste .gaeste { display: none; } .ohne-gaeste .live { grid-template-columns: 3fr 2fr; } .gaeste .kopf + .liste, .gast-info + .liste { flex: 3; } .gaeste #gastDabei { flex: 2; } .gaeste .liste + .kopf { margin-top: 10px; }
+.anz { font-style: normal; color: var(--muted); font-weight: 700; } .gast-info { margin: 0 0 8px; font-size: 14px; color: #ffd48a; } .gast-info:empty { display: none; }
+.gast { align-items: center; min-height: 48px; padding: 4px 0; } .gast .wer { flex: 1; min-width: 0; line-height: 1.2; } .gast b { display: block; max-width: none; } .gast small { display: block; font-size: 14px; color: var(--muted); } .gast .stamm { color: #ffd48a; font-weight: 700; }
+.gast button { font: inherit; font-weight: 800; font-size: 20px; flex: none; width: 52px; height: 44px; border: 0; border-radius: 9px; background: #2f8f68; color: #fff; cursor: pointer; touch-action: manipulation; } .gast button.zurueck { background: none; border: 1px solid var(--line); color: #7dffb0; }
+@media (max-width: 640px) { [data-tab=live] .inhalt { overflow-y: auto; } [data-tab=live] .tab[data-t=live], .live { height: auto; } .live { display: block; } .live .spalte { margin-bottom: 18px; } .live .liste { flex: none !important; max-height: 46vh; } }
 /* Zwei Bildschirme */
 [data-ansicht=mod] .tabs, [data-ansicht=mod] .notfall, [data-ansicht=steuerung] .tabs button[data-t=live] { display: none; } [data-ansicht=steuerung] .tabs { grid-template-columns: repeat(5, 1fr); }
 [data-ansicht=mod] .zeile { font-size: 20px; }
@@ -108,6 +115,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
     <section class="tab" data-t="live">
       <div class="live">
         <div class="spalte"><div class="kopf"><h2>Chat</h2><div class="filter" id="chatFilter"></div></div><div class="liste" id="chatListe"></div></div>
+        <div class="spalte gaeste" id="gaeste"><div class="kopf"><h2>Reingekommen <i class="anz" id="anzNeu"></i></h2><button id="alleGegruesst" class="quick aus">Alle abhaken</button></div><p class="gast-info" id="gastInfo"></p><div class="liste" id="gastNeu"></div>
+          <div class="kopf"><h2>Dabei <i class="anz" id="anzDabei"></i></h2></div><div class="liste" id="gastDabei"></div></div>
         <div class="spalte"><div class="kopf"><h2>Was ist passiert</h2><button id="modFenster" class="quick aus" style="display:none">⧉ Eigenes Fenster</button></div><div class="aufgaben" id="aufgaben"></div><div class="liste" id="ereignisse"></div></div>
       </div>
     </section>
@@ -188,6 +197,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
       es.addEventListener('letzte', e => emit('letzte', { liste: JSON.parse(e.data) }));
       es.addEventListener('fensterstand', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { monitor: d.monitor }); });
       es.addEventListener('fenster', e => { window.MM_FENSTER = JSON.parse(e.data); emit('fenster', window.MM_FENSTER); });
@@ -478,7 +488,7 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   const PF = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', facebook: 'Facebook' }, chatL = document.getElementById('chatListe'), erL = document.getElementById('ereignisse'); chatL.dataset.unten = '1';
   const schild = p => el('span', 'pf ' + (PF[p] ? p : ''), PF[p] || p), uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   let filter = ''; const fb = document.getElementById('chatFilter');
-  for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
+  for (const [id, l] of [['', 'Alle'], ['tiktok', 'TikTok'], ['twitch', 'Twitch'], ['youtube', 'YouTube']]) { const b = el('button', id ? '' : 'active', l); b.onclick = () => { filter = id; fb.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); for (const l of [chatL, erL, document.getElementById('gastNeu'), document.getElementById('gastDabei')]) for (const z of l.children) if (z.dataset.pf) z.hidden = !!id && z.dataset.pf !== id; }; fb.append(b); }
   const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
   function chatDazu(m, neu) {
     if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } return; }
@@ -493,6 +503,28 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
   if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }
+  // Zuschauerliste: wer kommt rein (abhaken = gegrüßt), wer ist noch dabei
+  const gN = document.getElementById('gastNeu'), gD = document.getElementById('gastDabei'); let gStand = null, gHalt = 0, gWarte = null;
+  for (const l of [gN, gD]) for (const t of ['pointerdown', 'pointermove', 'scroll']) l.addEventListener(t, () => { gHalt = Date.now() + 1500; }, { passive: true });   // unter dem Finger nichts verschieben
+  const vorMin = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? 'seit ' + m + ' min' : 'seit ' + Math.floor(m / 60) + ' Std. ' + (m % 60) + ' min'; };
+  function gastZeile(g, neu) {
+    const z = el('div', 'zeile gast'), w = el('div', 'wer'), k = el('small'), b = el('button', neu || !g.gegruesst ? '' : 'zurueck', '✓'); z.dataset.pf = g.plattform; z.hidden = !!filter && filter !== g.plattform;
+    k.append(g.besuche > 1 ? el('span', 'stamm', '⭐ ' + g.besuche + '× da') : el('span', '', 'zum ersten Mal'), ' · ' + [vorMin(g.rein), g.chat && g.chat + (g.chat === 1 ? ' Nachricht' : ' Nachrichten'), g.likes && g.likes.toLocaleString('de-DE') + ' Likes', g.geschenke && '🎁 ' + g.geschenke, g.test && 'Test'].filter(Boolean).join(' · '));
+    b.setAttribute('aria-label', g.gegruesst ? g.name + ' doch nicht gegrüßt' : g.name + ' gegrüßt'); b.title = g.gegruesst ? 'Gegrüßt – antippen nimmt es zurück' : 'Gegrüßt';
+    b.onclick = () => { if (neu) z.remove(); gHalt = 0; send({ id: 'gast:gegruesst', nr: g.id, an: !g.gegruesst, label: g.name + ' gegrüßt' }, b); }; w.append(el('b', '', g.name), k); z.append(schild(g.plattform), w, b); return z;
+  }
+  function gaesteZeigen(d) {
+    if (!d) return; gStand = d; clearTimeout(gWarte); const ruhe = gHalt - Date.now(); if (ruhe > 0) { gWarte = setTimeout(() => gaesteZeigen(gStand), ruhe + 20); return; }
+    az.classList.toggle('ohne-gaeste', d.an === false); if (d.an === false) return;
+    const fuell = (l, liste, neu, t) => { const y = l.scrollTop; l.replaceChildren(...liste.map(g => gastZeile(g, neu))); leer(l, t); l.scrollTop = y; };
+    fuell(gN, d.neu, true, 'Niemand zu grüßen. Neue Zuschauer erscheinen hier.'); fuell(gD, d.dabei, false, 'Noch niemand da.'); gHalt = 0;
+    document.getElementById('anzNeu').textContent = d.anzahlNeu || ''; document.getElementById('anzDabei').textContent = d.anzahlDabei || '';
+    document.getElementById('gastInfo').textContent = [d.twitch === 'fehlt' && 'Twitch: Kanalname fehlt noch (Studio → Tablet-Steuerung)', d.twitch === 'getrennt' && 'Twitch gerade nicht erreichbar, neuer Versuch läuft', d.andrang && 'Viel los: Stammgäste und Aktive stehen oben'].filter(Boolean).join(' · ');
+  }
+  document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
+  if (D.gaesteAn === false) az.classList.add('ohne-gaeste'); gaesteZeigen({ neu: [], dabei: [], an: D.gaesteAn !== false });
+  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => gaesteZeigen(d.gaeste)).catch(() => {});
+  if (window.Overlay && Overlay.on) Overlay.on('gaeste', gaesteZeigen);
   // Mitmachen: Glücksrad, Infotafel, Lichtfarbe von Hand (mit dem Namen aus „Ansagen“, falls eingetragen)
   if (D.mitmachenAn === false) document.getElementById('mitBox').style.display = 'none';
   else {

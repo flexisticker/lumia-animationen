@@ -356,6 +356,11 @@ aadd('weihnachtAn', { type: 'checkbox', label: 'Bereich „Weihnachten“ (Anima
 aadd('youtubeAn', { type: 'checkbox', label: 'Bereich „YouTube-Sounds“ zeigen', value: true });
 aadd('mitmachenAn', { type: 'checkbox', label: 'Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen', value: true });
 aadd('spieleAn', { type: 'checkbox', label: 'Spiele-Leiste „Was läuft gerade?“ zeigen', value: true });
+aadd('gaesteAn', { type: 'checkbox', label: 'Zuschauerliste (wer kommt rein, wer ist dabei) im Reiter „Live“ und in der Mod-Ansicht', value: true });
+aadd('gaesteTwitch', { type: 'input', label: 'Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma) – der Chat wird ohne Anmeldung nur mitgelesen', value: '' });
+aadd('gaesteDabeiMin', { type: 'number', label: 'TikTok/YouTube: gilt noch als dabei, wenn in den letzten … Minuten aktiv', value: 15 });
+aadd('gaesteNie', { type: 'textarea', rows: 3, label: 'Nie in der Zuschauerliste zeigen (eigene Konten, Bots; bekannte Bots fehlen schon)', value: 'michamodus\n3dbymicha' });
+aadd('gaesteTage', { type: 'number', label: 'Besucher nach … Tagen ohne Besuch vergessen', value: 180 });
 aadd('testKnoepfe', { type: 'checkbox', label: 'Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)', value: false });
 aadd('nameFeld', { type: 'checkbox', label: 'Feld für Namen (z. B. Gewinner) zeigen', value: true });
 fs.writeFileSync(out + 'aktionszentrale/1-html.html', read('overlay/aktionszentrale/overlay.html'));
