@@ -28,3 +28,7 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 `sicherungstest.cjs`: Sicherung laden, auf leerer Installation einspielen, zurückholen, kaputte Dateien, Passwörter, Absturz. Startet alles selbst.
 
 `discordtest.cjs`: Discord-Einblendung (Adresse, QR-Code, Einladung, Schalter, Abstand, zwei Namen). Startet alles selbst.
+
+`lagetest.cjs`: Fensterlage je OBS-Szene (OBS-Nachbau). Startet alles selbst.
+
+`stingertest.cjs`: Szenen-Übergänge (Liste, private nur im Docker, bei 1000 ms deckend, Vorschau, Speichern, Handy). Startet alles selbst, braucht ffmpeg.

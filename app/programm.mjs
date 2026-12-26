@@ -31,7 +31,7 @@ export const programm = {
   installieren() {
     if (live()) return { ok: false, fehler: 'Gerade läuft ein Stream (oder es kamen eben noch Ereignisse). Das Update wird beim nächsten Programmstart eingesetzt.' };
     if (P.updates.status.phase !== 'bereit') return { ok: false, fehler: 'Es liegt kein fertig geladenes Update bereit.' };
-    P.einstellung.jetzt = true; P.sichern(); setTimeout(() => process.exit(NEUSTART), 400); return { ok: true, label: 'Update wird eingesetzt – Micha’s Live Studio ist gleich wieder da.' };
+    P.einstellung.jetzt = true; P.sichern(); setTimeout(() => process.exit(NEUSTART), 400); return { ok: true, label: 'Update wird eingesetzt – Micha’s Saugut Live ist gleich wieder da.' };
   },
   async abmelden() {
     if (live()) return { ok: false, fehler: 'Gerade läuft ein Stream.' };

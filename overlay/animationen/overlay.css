@@ -322,3 +322,4 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
 .glas-text { position: absolute; left: 50%; top: 101%; translate: -50% 0; white-space: nowrap; font-weight: 800; font-size: 1.7vh; color: #fff; text-shadow: 0 .15em .4em #000, 0 0 .5em rgba(0,0,0,.8); }
 .glas.wackelt { animation: glasWackeln .16s linear 9; }
 @keyframes glasWackeln { 0%, 100% { rotate: 0deg; } 25% { rotate: -2.4deg; } 75% { rotate: 2.4deg; } }
+.lage.tempo, .lage.tempo > * { transition-duration: var(--auf) !important; }   /* eingestelltes Tempo aus der Bildschirm-Ansicht */

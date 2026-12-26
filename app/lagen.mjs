@@ -4,7 +4,8 @@ const zahl = (v, von, bis, stellen = 2) => { const n = typeof v === 'number' ? v
 // Auftritt je Einblendung: wie sie erscheint, und bei Dauer-Einblendungen ein Takt (alle … Sekunden für … Sekunden; 0 = dauernd)
 export const ARTEN = ['blenden', 'links', 'rechts', 'oben', 'unten'], TAKT = ['logo', 'banner', 'chat', 'sp', 'ziel', 'glas', 'discord'];
 export function auftrittPruefen(id, a) {
-  if (!TEILE.includes(id) || id === 'silv' || !a || typeof a !== 'object' || !ARTEN.includes(a.art)) return null; const o = { art: a.art, alle: 0, sek: 0 };
+  if (FENSTER.includes(id)) { const d = a && typeof a === 'object' ? zahl(a.dauer, .2, 5, 1) : null; return a && typeof a === 'object' && (d !== null || a.dauer === undefined) ? { art: 'blenden', alle: 0, sek: 0, ...(d ? { dauer: d } : {}) } : null; }   // Fenster und Wand-Monitor: nur das Tempo
+  if (!TEILE.includes(id) || id === 'silv' || !a || typeof a !== 'object' || !ARTEN.includes(a.art)) return null; const o = { art: a.art, alle: 0, sek: 0 }, dauer = a.dauer === undefined ? undefined : zahl(a.dauer, .2, 5, 1); if (dauer === null) return null; if (dauer) o.dauer = dauer;   // Sekunden fürs Ein- und Ausblenden, ohne Angabe wie eingebaut
   if (a.alle && TAKT.includes(id)) { const alle = zahl(a.alle, 10, 300, 0), sek = zahl(a.sek, 3, 298, 0); if (alle === null || sek === null) return null; o.alle = alle; o.sek = Math.min(sek, alle - 2); }
   return o;
 }

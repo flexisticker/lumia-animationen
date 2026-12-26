@@ -23,7 +23,7 @@ const slogans = String(D.slogans || '').split('\n').map(s => s.trim()).filter(Bo
 // Logo statt Schriftzug: animiert, Slogans wechseln darunter
 const logoEl = document.getElementById('logo');
 let mitLogo = false;
-let title = D.bannerText || 'Micha’s Live Studio';
+let title = D.bannerText || 'Micha’s Saugut Live';
 const bannerTopStd = num(D.bannerAbstand, 3) + 'vh';
 // Logo ein/aus (Tablet-Knopf „Logo ein/aus“): aus = wieder der Schriftzug
 function setLogo(an) {
@@ -31,7 +31,7 @@ function setLogo(an) {
   if (jetzt === mitLogo && setLogo.done) return; setLogo.done = true; mitLogo = jetzt;
   logoEl.className = 'logo'; banner.classList.remove('unterlogo', 'off');
   if (!on('bannerAn')) banner.classList.add('off');
-  title = D.bannerText || 'Micha’s Live Studio';
+  title = D.bannerText || 'Micha’s Saugut Live';
   if (mitLogo) {
     const url = String(D.logoBild).replace(/["\\]/g, '');
     logoEl.classList.add('show', 'anim-' + (D.logoAnimation || 'alles'));
@@ -696,7 +696,7 @@ function showScene(id) {
   if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
-  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Micha’s Live Studio').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
+  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Micha’s Saugut Live').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
   document.getElementById('sceneTitle').textContent = title;
   const subEl = document.getElementById('sceneSub'); subEl.textContent = sub || '';
   if (!secs) { const d = document.createElement('span'); d.className = 'dots'; d.innerHTML = '<span>.</span><span>.</span><span>.</span>'; subEl.append(d); }
@@ -1262,17 +1262,20 @@ lageAlle(); if (window.Overlay) Overlay.on('lage', lageAlle);
 // ---------- Auftritt je Einblendung: einblenden oder einfahren, Dauer-Einblendungen auf Wunsch nur im Takt ----------
 const AUF_WEG = { links: '-105vw 0', rechts: '105vw 0', oben: '0 -105vh', unten: '0 105vh' }, AUF_T = {}, AUF_AN = {}, IN_ANSICHT = /[?&]ansicht=1/.test(location.search);
 const aufVon = id => ((window.MM_AUFTRITT || {})[FORMAT] || {})[id] || { art: 'blenden', alle: 0 };
+const aufMs = id => { const a = aufVon(id), d = Number(a.dauer) || 0; return d ? Math.round(Math.min(d, a.alle ? Math.max(.2, a.sek / 2) : 5) * 1000) : 0; };   // eingestelltes Tempo, 0 = wie eingebaut
+function aufTempo(id) { const h = LAGEN[id].huelle, ms = id === 'silv' ? 0 : aufMs(id); h.classList.toggle('tempo', !!ms); if (ms) h.style.setProperty('--auf', ms + 'ms'); else h.style.removeProperty('--auf'); }
 function einfahren(id, an, art, bleibt) {
-  const h = LAGEN[id].huelle, weg = AUF_WEG[art]; if (AUF_AN[id]) { AUF_AN[id].cancel(); AUF_AN[id] = null; } if (!weg) return;
-  const a = AUF_AN[id] = h.animate(an ? [{ translate: weg }, { translate: '0 0' }] : [{ translate: '0 0' }, { translate: weg }], { duration: 750, easing: an ? 'cubic-bezier(.16,.9,.3,1)' : 'cubic-bezier(.6,0,.9,.4)', fill: bleibt ? 'forwards' : 'none' });
+  const h = LAGEN[id].huelle, weg = AUF_WEG[art]; if (AUF_AN[id]) { AUF_AN[id].cancel(); AUF_AN[id] = null; } const ms = aufMs(id);
+  if (!weg) { if (an && ms && ['name', 'logo', 'banner'].includes(id)) h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms }); return; }
+  const a = AUF_AN[id] = h.animate(an ? [{ translate: weg }, { translate: '0 0' }] : [{ translate: '0 0' }, { translate: weg }], { duration: ms || 750, easing: an ? 'cubic-bezier(.16,.9,.3,1)' : 'cubic-bezier(.6,0,.9,.4)', fill: bleibt ? 'forwards' : 'none' });
   if (!bleibt) a.onfinish = () => { if (AUF_AN[id] === a) AUF_AN[id] = null; };
 }
 function aufTakt(id) {   // sek zu sehen, Rest der Zeit weg
   const a = aufVon(id), h = LAGEN[id].huelle; clearTimeout(AUF_T[id]); const war = h.classList.contains('zeitweg'); h.classList.remove('zeitweg'); if (war) einfahren(id, true, a.art); if (!a.alle) return;
-  AUF_T[id] = setTimeout(() => { einfahren(id, false, a.art, true); if (a.art === 'blenden') h.classList.add('zeitweg'); else setTimeout(() => { if (AUF_AN[id] && AUF_AN[id].playState !== 'idle') h.classList.add('zeitweg'); }, 760); AUF_T[id] = setTimeout(() => { h.classList.add('zeitweg'); aufTakt(id); }, Math.max(2, a.alle - a.sek) * 1000); }, a.sek * 1000);
+  AUF_T[id] = setTimeout(() => { einfahren(id, false, a.art, true); if (a.art === 'blenden') h.classList.add('zeitweg'); else setTimeout(() => { if (AUF_AN[id] && AUF_AN[id].playState !== 'idle') h.classList.add('zeitweg'); }, (aufMs(id) || 750) + 10); AUF_T[id] = setTimeout(() => { h.classList.add('zeitweg'); aufTakt(id); }, Math.max(2, a.alle - a.sek) * 1000); }, a.sek * 1000);
 }
 function aufWecken(id) { if (!IN_ANSICHT && aufVon(id).alle && LAGEN[id].huelle.classList.contains('zeitweg')) aufTakt(id); }   // Neues (Zettel, Geschenk, Ziel geschafft) wartet nicht auf den Takt
-function aufAlle() { for (const id of Object.keys(LAGEN)) { const n = JSON.stringify(aufVon(id)); if (LAGEN[id].aufStand === n) continue; LAGEN[id].aufStand = n; aufTakt(id); } }
+function aufAlle() { for (const id of Object.keys(LAGEN)) { const n = JSON.stringify(aufVon(id)); if (LAGEN[id].aufStand === n) continue; LAGEN[id].aufStand = n; aufTempo(id); aufTakt(id); } }
 if (!IN_ANSICHT) {
   aufAlle(); if (window.Overlay) Overlay.on('auftritt', aufAlle);
   for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', discord: '#discord', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
@@ -1305,7 +1308,7 @@ if (/[?&]ansicht=1/.test(location.search)) {
   window.MM_ANSICHT = {
     format: FORMAT, liste: () => Object.entries(LAGEN).map(([id, t]) => ({ id, name: t.name, ico: t.ico, kasten: t.kasten || '', selten: !!t.selten, da: da(id) })),
     zeige(id, an) { LAGEN[id].huelle.style.visibility = an ? '' : 'hidden'; LAGEN[id].huelle.style.display = an ? '' : 'none'; if (id === 'szene') scene.classList.toggle('dim', false); },
-    probe(id, art) { const h = LAGEN[id].huelle; if (art === 'blenden') h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 }); else einfahren(id, true, art); },
+    probe(id, art, dauer) { const h = LAGEN[id].huelle; ((window.MM_AUFTRITT ||= {})[FORMAT] ||= {})[id] = { ...aufVon(id), art, dauer }; if (art === 'blenden') h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dauer ? dauer * 1000 : 600 }); else einfahren(id, true, art); },
     setze(id, l) { ((window.MM_LAGEN ||= {})[FORMAT] ||= {}); if (l) window.MM_LAGEN[FORMAT][id] = l; else delete window.MM_LAGEN[FORMAT][id]; lageAnwenden(id); },
     mass(id) {   // Rechteck ohne Drehung, in % des Bildes, dazu Drehpunkt und aktuelle Lage
       const t = LAGEN[id], l = lageVon(id), [ax, ay] = t.anker(), st = t.huelle.style, alt = st.transform; if (l) st.transform = lageForm(l, ax, ay, 0);

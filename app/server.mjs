@@ -35,6 +35,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const STAND = (() => { const h = crypto.createHash('sha1'); const lauf = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const q = path.join(d, f.name); if (f.isDirectory()) lauf(q); else h.update(f.name).update(fs.readFileSync(q)); } };
   try { lauf(PUBLIC); } catch {} return h.digest('hex').slice(0, 12); })();
 const MEDIA = process.env.MEDIA_DIR || path.join(ROOT, 'medien');
+const STINGER = [['micha', 'Dein Übergang', true], ['farbwelle', 'Farbwelle'], ['wolken', 'Wolken-Puff']];
 const DATA = process.env.DATA_DIR || '/data';
 const UPLOADS = path.join(DATA, 'uploads');
 const PORT = Number(process.env.PORT || 8080);
@@ -1186,11 +1187,11 @@ async function quellVorkommen(name, szenen) {
   for (const sz of szenen) {
     const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
     for (const it of r.data.sceneItems || []) {
-      if (it.sourceName === name) treffer.push({ ref: { ...sz.ref, sceneItemId: it.sceneItemId }, leinwand: sz.leinwand });
+      if (it.sourceName === name) treffer.push({ szene: sz.name, ref: { ...sz.ref, sceneItemId: it.sceneItemId }, leinwand: sz.leinwand });
       if (it.isGroup) {
         const gref = it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName, ...(sz.ref.canvasUuid ? { canvasUuid: sz.ref.canvasUuid } : {}) };
         const g = await obsRequest('GetGroupSceneItemList', gref);
-        if (g.ok) for (const gi of g.data.sceneItems || []) if (gi.sourceName === name) treffer.push({ ref: { ...gref, sceneItemId: gi.sceneItemId }, leinwand: sz.leinwand });
+        if (g.ok) for (const gi of g.data.sceneItems || []) if (gi.sourceName === name) treffer.push({ szene: sz.name, ref: { ...gref, sceneItemId: gi.sceneItemId }, leinwand: sz.leinwand });
       }
     }
   }
@@ -1217,7 +1218,8 @@ async function obsLageSync() {
       for (const name of namen) for (const v of vork[name]) {
         if ((gewaehlt[v.leinwand.id] ||= name) !== name) continue;
         const BW = v.leinwand.haupt ? hauptW : (v.leinwand.w || 1080), BH = v.leinwand.haupt ? hauptH : (v.leinwand.h || 1920), quer = BW > BH;
-        const g = k => (quer && h['f' + n + 'QuerEigen'] !== false && QK.includes(k) && h['f' + n + 'Q' + k] !== undefined && h['f' + n + 'Q' + k] !== '') ? h['f' + n + 'Q' + k] : h['f' + n + k];
+        const eigen = szenenLage(v.leinwand.haupt ? v.szene : obs.aktuell, quer ? 'quer' : 'hoch')['f' + n];
+        const g = k => eigen ? eigen[{ X: 'x', Y: 'y', Breite: 'b', Hoehe: 'h', Format: 'format' }[k]] : (quer && h['f' + n + 'QuerEigen'] !== false && QK.includes(k) && h['f' + n + 'Q' + k] !== undefined && h['f' + n + 'Q' + k] !== '') ? h['f' + n + 'Q' + k] : h['f' + n + k];
         const W = BW * num(g('Breite'), 80) / 100, fmt = { '16:9': 16 / 9, '4:3': 4 / 3, '9:16': 9 / 16, '1:1': 1 }[g('Format')];
         const H = fmt ? W / fmt : BH * num(g('Hoehe'), 30) / 100;
         plan.push({ ref: v.ref, x: Math.round(BW * num(g('X'), 50) / 100 - W / 2), y: Math.round(BH * num(g('Y'), 40) / 100 - H / 2), w: Math.round(W), h: Math.round(H) });
@@ -1350,7 +1352,16 @@ function setModus(modus, spielId, quelle, fromObs) {
 const obs = { status: 'aus', fehler: '', szenen: [], aktuell: '', quellen: [] };
 let ows = null, oretry = null, lastSetScene = '', lastSetAt = 0, reqId = 0;
 const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream });
-const obsStatus = () => { broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
+// Eigene Lage der Fenster 1–3 je OBS-Szene (Bildschirm-Ansicht → „Gilt für“); ohne Eintrag gilt die allgemeine Lage. Es zählt die laufende Szene der Hauptleinwand.
+if (!Array.isArray(saved.szenenLagen)) saved.szenenLagen = [];
+const szenenLage = (szene, fmt) => ((szene && saved.szenenLagen.find(x => x.szene === szene)) || {})[fmt] || {};
+const flageInfo = () => ({ hoch: szenenLage(obs.aktuell, 'hoch'), quer: szenenLage(obs.aktuell, 'quer') });
+let flageStand = '';
+function flageMelden() {
+  const s = JSON.stringify(flageInfo()); if (s === flageStand) return; flageStand = s;
+  broadcast('fensterlage', flageInfo(), ['hinten']); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 100);
+}
+const obsStatus = () => { flageMelden(); broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
 function obsSend(op, d) { if (ows && ows.readyState === 1) ows.send(JSON.stringify({ op, d })); }
 const obsWartet = new Map();
 // Anfrage an OBS; Promise mit der Antwort (oder Fehlertext nach 2 s)
@@ -1847,7 +1858,7 @@ async function atlasEinrichten(s, R, log, fps) {
 // optional die NDI-Quellen in allen Szenen durch die neuen Quellen ersetzen (NDI wird nur ausgeblendet, nicht gelöscht).
 async function pcEmpfang(umstellen) {
   const R = saved.render, log = [];
-  if (obs.status !== 'verbunden') return { ok: false, fehler: 'Micha’s Live Studio ist nicht mit dem OBS am PC verbunden (OBS & Fenster-Quellen)' };
+  if (obs.status !== 'verbunden') return { ok: false, fehler: 'Micha’s Saugut Live ist nicht mit dem OBS am PC verbunden (OBS & Fenster-Quellen)' };
   const ik = await obsRequest('GetInputKindList', {}), fk = await obsRequest('GetSourceFilterKindList', {});
   const kinds = (ik.data && ik.data.inputKinds) || [], fkinds = (fk.data && fk.data.sourceFilterKinds) || [];
   const fehlt = []; if (!kinds.includes('source-clone')) fehlt.push('„Source Clone“'); if (!fkinds.includes('shader_filter')) fehlt.push('„Shaderfilter“ (obs-shaderfilter)');
@@ -2385,7 +2396,7 @@ async function sichAntwort(res, f) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Micha’s Live Studio über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
+  if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Micha’s Saugut Live über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
   let url, p;
   try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); } catch { return json(res, 400, { fehler: 'Ungültige Adresse' }); }
   try {
@@ -2403,7 +2414,7 @@ const server = http.createServer(async (req, res) => {
       if (!gleich(pinCookie(req), PIN_TOKEN)) {
         if (p.startsWith('/api/')) return json(res, 401, { fehler: 'PIN fehlt' });
         res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:20px system-ui;background:#16121f;color:#fff;padding:40px"><form method="get" action="${htmlEsc(url.pathname)}"><p>PIN für Micha’s Live Studio:</p><input name="pin" type="password" autofocus style="font-size:22px"> <button>OK</button></form></body>`);
+        return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:20px system-ui;background:#16121f;color:#fff;padding:40px"><form method="get" action="${htmlEsc(url.pathname)}"><p>PIN für Micha’s Saugut Live:</p><input name="pin" type="password" autofocus style="font-size:22px"> <button>OK</button></form></body>`);
       }
     }
     if (p === '/api/events') {
@@ -2414,14 +2425,14 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fensterlage: flageInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      fensterRegeln: fensterRegeln(), lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       datenDauerhaft, programm: programm.info(),
@@ -2452,7 +2463,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auftritt' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || ''), a = auftrittPruefen(id, b.auftritt);
       if (!fmt || !a) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
-      if (a.art === 'blenden' && !a.alle) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
+      if (a.art === 'blenden' && !a.alle && !a.dauer) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
     }
     if (p === '/api/lage' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
@@ -2460,6 +2471,14 @@ const server = http.createServer(async (req, res) => {
       if (id === 'alle') { if (b.lage !== null) return json(res, 400, { ok: false, fehler: 'Nur Zurücksetzen möglich' }); saved.lagen[fmt] = {}; }
       else {
         const l = b.lage === null ? null : lagePruefen(id, b.lage); if (b.lage !== null && !l) return json(res, 400, { ok: false, fehler: 'Ungültige Lage' });
+        if (b.szene !== undefined) {   // Fenster nur für eine bestimmte OBS-Szene
+          const szene = typeof b.szene === 'string' ? b.szene.slice(0, 200) : ''; if (!szene || !/^f[123]$/.test(id)) return json(res, 400, { ok: false, fehler: 'Nur die drei Fenster haben je Szene eine eigene Lage' });
+          let e = saved.szenenLagen.find(x => x.szene === szene);
+          if (l) { if (!e) { if (saved.szenenLagen.length >= 60) return json(res, 400, { ok: false, fehler: 'Höchstens 60 Szenen mit eigener Lage' }); saved.szenenLagen.push(e = { szene, hoch: {}, quer: {} }); } e[fmt][id] = { ...l, format: l.format || 'frei' }; }
+          else if (e) { delete e[fmt][id]; if (!Object.keys(e.hoch).length && !Object.keys(e.quer).length) saved.szenenLagen = saved.szenenLagen.filter(x => x !== e); }
+          saveSettings(); flageMelden(); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300);
+          return json(res, 200, { ok: true, lagen: saved.lagen, hinten: settingsFor('hinten'), szenenLagen: saved.szenenLagen });
+        }
         if (TEILE.includes(id)) { if (l) saved.lagen[fmt][id] = l; else delete saved.lagen[fmt][id]; }
         else {   // Kamera-Fenster und Wand-Monitor: normale Hintergrund-Einstellungen, damit OBS die Quelle darunter mitführt
           const quer = fmt === 'quer', n = quer ? id + 'Q' : id, h = settingsFor('hinten'), std = defaultsFor(saved.profil, 'hinten'), setze = (k, w) => { if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; };
@@ -2552,6 +2571,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/startklar' && req.method === 'POST') return json(res, 200, await startklarPruefen());
     if (p === '/api/startklar' && req.method === 'GET') return json(res, 200, startklarStand || {});
+    if (p === '/api/stinger' && req.method === 'GET') {   // Szenen-Übergänge zum Herunterladen; „privat“ liegt nur im Docker-Image, nicht in der Windows-Fassung
+      const da = d => { try { return fs.readdirSync(path.join(MEDIA, d)).filter(f => /^[a-z0-9-]+\.webm$/.test(f)); } catch { return []; } };
+      return json(res, 200, { liste: STINGER.map(([id, name, privat]) => { const d = 'stinger' + (privat ? '/privat' : ''), f = da(d), u = k => (f.includes(`${id}-${k}.webm`) ? `/${d}/${id}-${k}.webm` : ''); return { id, name, privat: !!privat, hoch: u('hoch'), quer: u('quer') }; }).filter(x => x.hoch || x.quer) });
+    }
     if (p === '/api/clip' && req.method === 'GET') return json(res, 200, clipInfo());
     if (p === '/api/clip' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}');
       if (typeof b.auto === 'boolean') { saved.obs.clipAuto = b.auto; saveSettings(); clipMelden(); if (b.auto && obsAusgabe.stream) await clipPuffer(true); return json(res, 200, { ok: true, ...clipInfo() }); }
@@ -2582,7 +2605,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/render/empfang' && req.method === 'POST' && istStreamlabs()) return json(res, 200, { ok: false, fehler: 'Mit Streamlabs nicht möglich – Streamlabs kann die nötigen OBS-Plugins (Shaderfilter, Source Clone) nicht laden. Die Live-Studio-Quellen laufen dort direkt als Browserquellen am PC.' });
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
-      const r = b.pruefen ? (obs.status === 'verbunden' ? await (async () => { const e = await empfangPruefen(); e.log.push(...await empfangSzenen()); return e; })() : { ok: false, fehler: 'Micha’s Live Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await (b.richtung === 'browser' ? pcQuellenTauschen('zurueck', 'browser') : pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi')) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen === 'einsetzen' ? 'einsetzen' : b.umstellen ? 'srt' : '');
+      const r = b.pruefen ? (obs.status === 'verbunden' ? await (async () => { const e = await empfangPruefen(); e.log.push(...await empfangSzenen()); return e; })() : { ok: false, fehler: 'Micha’s Saugut Live ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await (b.richtung === 'browser' ? pcQuellenTauschen('zurueck', 'browser') : pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi')) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen === 'einsetzen' ? 'einsetzen' : b.umstellen ? 'srt' : '');
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? (b.pruefen ? 'Empfang am PC geprüft' : 'Empfang am PC eingerichtet') : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/einrichten' && req.method === 'POST') { const r = await renderEinrichten('http://' + (req.headers.host || '')); if (r.ok) { saved.render.aktiv = saved.render.modus === 'srt'; saveSettings(); } remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Render-Server eingerichtet' : 'Render-Server: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/neuladen' && req.method === 'POST') return json(res, 200, await renderNeuLaden());

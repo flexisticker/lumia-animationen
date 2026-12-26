@@ -2,12 +2,12 @@
 ; (einzige Ausnahme: die Firewall-Freigabe fürs Tablet, dafür fragt Windows einmal nach). Programm: {localappdata}\Programs\Live-Studio, Daten: {localappdata}\Live-Studio.
 [Setup]
 AppId={{5D0E3C1B-6C0B-4C2E-9F7B-2A41D0B7E8C4}
-AppName=Micha’s Live Studio
+AppName=Micha’s Saugut Live
 AppVersion={#AppVersion}
-AppVerName=Micha’s Live Studio {#AppVersion}
+AppVerName=Micha’s Saugut Live {#AppVersion}
 AppPublisher=Flexisticker
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=Micha’s Live Studio Setup
+VersionInfoDescription=Micha’s Saugut Live Setup
 DefaultDirName={localappdata}\Programs\Live-Studio
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -15,7 +15,7 @@ OutputDir={#Ausgabe}
 OutputBaseFilename=Live-Studio-Setup-{#AppVersion}
 SetupIconFile=live-studio.ico
 UninstallDisplayIcon={app}\Live-Studio.exe
-UninstallDisplayName=Micha’s Live Studio
+UninstallDisplayName=Micha’s Saugut Live
 WizardImageFile=setup-bild.bmp
 WizardSmallImageFile=setup-klein.bmp
 Compression=lzma2/max
@@ -44,17 +44,19 @@ Source: "{#Paket}\versionen\{#Build}\Live-Studio.exe"; DestDir: "{app}"; Flags: 
 [InstallDelete]
 Type: files; Name: "{autoprograms}\Live-Studio.lnk"
 Type: files; Name: "{autodesktop}\Live-Studio.lnk"
+Type: files; Name: "{autoprograms}\Micha’s Live Studio.lnk"
+Type: files; Name: "{autodesktop}\Micha’s Live Studio.lnk"
 
 [Icons]
-Name: "{autoprograms}\Micha’s Live Studio"; Filename: "{app}\Live-Studio.exe"
-Name: "{autodesktop}\Micha’s Live Studio"; Filename: "{app}\Live-Studio.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Micha’s Saugut Live"; Filename: "{app}\Live-Studio.exe"
+Name: "{autodesktop}\Micha’s Saugut Live"; Filename: "{app}\Live-Studio.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Live-Studio"; ValueData: """{app}\Live-Studio.exe"" --autostart"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Live-Studio"" dir=in action=allow protocol=TCP localport=8120 profile=private"; Verb: runas; Flags: shellexec waituntilterminated runhidden skipifsilent; Tasks: firewall; Check: RegelFehlt
-Filename: "{app}\Live-Studio.exe"; Description: "Micha’s Live Studio jetzt starten und einrichten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Live-Studio.exe"; Description: "Micha’s Saugut Live jetzt starten und einrichten"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\Live-Studio.exe"; Parameters: "--beenden"; Flags: runhidden; RunOnceId: "Beenden"

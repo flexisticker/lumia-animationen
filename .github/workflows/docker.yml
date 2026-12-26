@@ -92,7 +92,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GHCR_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
-          mkdir ablage && mv aus/*.exe ablage/ && mv aus/paket/oci/programm ablage/programm && mv medien ablage/medien && cd ablage
+          mkdir ablage && mv aus/*.exe ablage/ && mv aus/paket/oci/programm ablage/programm && rm -rf medien/stinger/privat && mv medien ablage/medien && cd ablage
           if find . -type f | grep -vE '^\./[A-Za-z0-9_./-]+$'; then echo "Dateinamen mit unerlaubten Zeichen"; exit 1; fi
           mapfile -t dateien < <(find . -type f -printf '%P:application/octet-stream\n' | LC_ALL=C sort)
           version="2.0.${{ github.run_number }}"

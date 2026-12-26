@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de" data-rolle="aktion"><head><link rel="icon" href="/icon-klein.png"><link rel="manifest" href="/aktion/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#120c1f"><link rel="apple-touch-icon" href="/icon.png?v=2"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Micha’s Live Studio – Steuerung</title><style>/* MichaModus – Aktionszentrale (auf dem Tablet im Browser öffnen) */
+<title>Micha’s Saugut Live – Steuerung</title><style>/* MichaModus – Aktionszentrale (auf dem Tablet im Browser öffnen) */
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap');
 :root { --bg: #120c1f; --card: #1e1631; --line: #3a2d5c; --text: #fff; --muted: #b9a8e6; --c1: #ff3d7f; --c2: #7c4dff; --c3: #ffd54f; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Baloo 2', system-ui, sans-serif;
@@ -224,7 +224,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       const musikMsg = m => { if (!m) return; window.MM_MUSIK = m; emit('overlaycontent', { content: 'musik:' + JSON.stringify(m) }); };
       es.addEventListener('hallo', e => { const d = JSON.parse(e.data);
         // Neuer Programmstand (Update) → Seite neu laden, sobald nichts läuft (sonst lief alter Code weiter, bis man in OBS neu lädt)
-        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'flage:' + JSON.stringify(d.fensterlage || {}) }); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).discord; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'discord', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
@@ -240,6 +240,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('mod', () => emit('mod'));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
       es.addEventListener('letzte', e => emit('letzte', { liste: JSON.parse(e.data) }));
+      es.addEventListener('fensterlage', e => emit('overlaycontent', { content: 'flage:' + e.data }));
       es.addEventListener('fensterstand', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { monitor: d.monitor }); });
       es.addEventListener('fenster', e => { window.MM_FENSTER = JSON.parse(e.data); emit('fenster', window.MM_FENSTER); });
       es.addEventListener('alert', e => emit('alert', JSON.parse(e.data)));
@@ -269,7 +270,7 @@ MM_START(function () {
 const D = (window.Overlay && Overlay.data) || window.TEST_DATA || {};
 const statusEl = document.getElementById('status');
 if (document.documentElement.dataset.rolle === 'aktion') document.getElementById('admin').style.display = '';
-document.getElementById('titel').textContent = D.titel || 'Micha’s Live Studio · Steuerung';
+document.getElementById('titel').textContent = D.titel || 'Micha’s Saugut Live · Steuerung';
 const nameIn = document.getElementById('name');
 if (D.nameFeld === false) document.getElementById('nameRow').style.display = 'none';
 document.getElementById('nameClear').onclick = () => { nameIn.value = ''; };

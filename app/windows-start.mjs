@@ -48,7 +48,7 @@ async function behandeln(req, res) {
   }
   if (p === '/einrichtung/stand') return json(res, 200, standJson());
   if (BILDER[p]) { res.writeHead(200, { 'content-type': BILDER[p][1], 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(HIER, 'einrichtung', BILDER[p][0]))); }
-  if (p.startsWith('/api/') || p.startsWith('/quelle/')) return json(res, 503, { fehler: 'Micha’s Live Studio ist noch nicht eingerichtet.' });
+  if (p.startsWith('/api/') || p.startsWith('/quelle/')) return json(res, 503, { fehler: 'Micha’s Saugut Live ist noch nicht eingerichtet.' });
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
   res.end(fs.readFileSync(path.join(HIER, 'einrichtung', 'index.html')));
 }

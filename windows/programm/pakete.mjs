@@ -26,5 +26,6 @@ const teile = {
 const pakete = {}, ziel = path.join(aus, 'versionen', String(build));
 for (const n of ['node', 'stimme', 'app']) { if (n === 'app') infoSchreiben(pakete); const e = teile[n], p = packen(e); if (n !== 'app') pakete[n] = 'sha256:' + crypto.createHash('sha256').update(p).digest('hex'); fs.writeFileSync(path.join(aus, `oci/programm/${n}.pak`), p); auspacken(p, ziel); console.log(`${n}.pak ${(p.length / 1048576).toFixed(1)} MB, ${e.length} Dateien`); }
 const medien = path.resolve(A.medien === true || !A.medien ? path.join(wurzel, 'medien') : A.medien);
-for (const [p, f] of baum(medien, 'medien')) { if (!/^[A-Za-z0-9_./-]+$/.test(p) || /\/\./.test(p)) throw new Error('Dateiname nur aus Buchstaben, Ziffern, _ . -: ' + p); const z = path.join(aus, 'oci', p); fs.mkdirSync(path.dirname(z), { recursive: true }); try { fs.linkSync(f, z); } catch { fs.copyFileSync(f, z); } }
+for (const [p, f] of baum(medien, 'medien')) { if (p.startsWith('medien/stinger/privat/')) continue;   // Übergänge mit Michaels Logos nur in seinem Docker
+  if (!/^[A-Za-z0-9_./-]+$/.test(p) || /\/\./.test(p)) throw new Error('Dateiname nur aus Buchstaben, Ziffern, _ . -: ' + p); const z = path.join(aus, 'oci', p); fs.mkdirSync(path.dirname(z), { recursive: true }); try { fs.linkSync(f, z); } catch { fs.copyFileSync(f, z); } }
 console.log('Fertig: Fassung', A.version, 'Build', build);

@@ -6,7 +6,7 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Overview>Micha’s Live Studio – Verwaltung (/studio), Tablet-Steuerung (/aktion) und Browserquellen (/quelle/vorne, /quelle/hinten) für TikTok-Lives mit Lumia Stream.</Overview>
+  <Overview>Micha’s Saugut Live – Verwaltung (/studio), Tablet-Steuerung (/aktion) und Browserquellen (/quelle/vorne, /quelle/hinten) für TikTok-Lives mit Lumia Stream.</Overview>
   <Category>Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/studio</WebUI>
   <Icon>http://192.168.1.10:8120/michas-live-studio-icon.png</Icon>

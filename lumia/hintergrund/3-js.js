@@ -64,10 +64,13 @@ function cover(v) {
 const ease = x => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 // Fenster 1 und 2
+let szenenLagen = {};   // eigene Lage je OBS-Szene, vom Server für die laufende Szene
+const LAGE_WERT = { X: 'x', Y: 'y', Breite: 'b', Hoehe: 'h', Format: 'format' };
 const WIN = [1, 2, 3].map(n => {
   // Querformat-Quelle (…-quer): eigene Lage/Größe/Format/Wann, wenn „eigene Lage“ an ist (Hochkant und Quer getrennt einstellbar)
   const QK = ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format'];
-  const g = k => (QUER && D['f' + n + 'QuerEigen'] !== false && QK.includes(k) && D['f' + n + 'Q' + k] !== undefined && D['f' + n + 'Q' + k] !== '') ? D['f' + n + 'Q' + k] : D['f' + n + k];
+  const eigen = () => (szenenLagen[QUER ? 'quer' : 'hoch'] || {})['f' + n];
+  const g = k => LAGE_WERT[k] && eigen() ? eigen()[LAGE_WERT[k]] : (QUER && D['f' + n + 'QuerEigen'] !== false && QK.includes(k) && D['f' + n + 'Q' + k] !== undefined && D['f' + n + 'Q' + k] !== '') ? D['f' + n + 'Q' + k] : D['f' + n + k];
   const frame = document.getElementById('frame' + n), tag = document.getElementById('tag' + n);
   frame.style.setProperty('--f1', g('Farbe1') || '#00e5ff'); frame.style.setProperty('--f2', g('Farbe2') || '#7c4dff'); frame.style.setProperty('--f3', g('Farbe3') || '#ff3d7f');
   frame.style.setProperty('--r', num(g('Rund'), 24) + 'px');
@@ -127,12 +130,13 @@ function spielen(v, an) {
   if (an && v.paused) v.play().catch(() => {});
   else if (!an && !v.paused) v.pause();
 }
+const tempo = id => { const a = ((window.MM_AUFTRITT || {})[QUER ? 'quer' : 'hoch'] || {})[id]; return a && Number(a.dauer) > 0 ? Math.min(5, a.dauer) * 1000 : 0; };   // aus der Bildschirm-Ansicht
 function draw(now) {
   requestAnimationFrame(draw);
   const dt = Math.min(100, now - last); last = now;
   const target = mode === 'zocken' ? 1 : 0;
   if (t !== target) t = target > t ? Math.min(1, t + dt / DUR) : Math.max(0, t - dt / DUR);
-  for (const w of WIN) { const tw = want(w) ? 1 : 0; if (w.t !== tw) w.t = tw > w.t ? Math.min(1, w.t + dt / DUR) : Math.max(0, w.t - dt / DUR); }
+  for (const w of WIN) { const tw = want(w) ? 1 : 0, du = tempo('f' + w.n) || DUR; if (w.t !== tw) w.t = tw > w.t ? Math.min(1, w.t + dt / du) : Math.max(0, w.t - dt / du); }
   const stand = t + '|' + WIN.map(w => w.t).join('|') + '|' + (vZ.videoWidth ? 1 : 0) + '|' + monitorAn;
   if (stand === letzterStand) return;   // nichts geändert → nichts tun (Videos laufen von selbst)
   letzterStand = stand;
@@ -181,7 +185,7 @@ function draw(now) {
     monListe.style.maxHeight = (H * (1 - FREI) - parseFloat(monEl.style.fontSize) * 3.2).toFixed(0) + 'px';
     monEl.style.setProperty('--monDeck', num(D.monDeckkraft, 92) / 100);
   }
-  monEl.classList.toggle('show', monZeigen && monitorAn === 'liste');
+  monEl.style.transitionDuration = tempo('mon') ? tempo('mon') + 'ms' : ''; monEl.classList.toggle('show', monZeigen && monitorAn === 'liste');
   if (monLoch) loch += monLoch;
   // Löcher (Spielfenster, Kameras, Monitor) voll durchsichtig ausschneiden – als Maske, damit sich überlappende Fenster
   // vereinigen (mit clip-path „evenodd“ wurde die Überlappung zweier Fenster wieder zugedeckt)
@@ -267,6 +271,7 @@ setTimeout(atmoWahl, 300);
 if (window.Overlay) Overlay.on('overlaycontent', d => {
   const c = String(d.content || '');
   if (c.startsWith('modus:')) setMode(c.slice(6));
+  if (c.startsWith('flage:')) { try { szenenLagen = JSON.parse(c.slice(6)) || {}; } catch (e) {} letzterStand = ''; }
   if (c.startsWith('fenster:')) { try { zwang = { 1: null, 2: null, 3: null, ...JSON.parse(c.slice(8)) }; } catch (e) {} letzterStand = ''; }
   if (c.startsWith('{')) { try { const a = JSON.parse(c); if (a.id === 'monitor') { monitorAn = a.art || false; letzterStand = ''; } if (a.id === 'ruhe') { ruheAn = a.an !== false; letzterStand = ''; } if (a.id === 'fenster') { zwang[[2, 3].includes(Number(a.nr)) ? Number(a.nr) : 1] = !!a.an; letzterStand = ''; } } catch (e) {} }
   if (c.startsWith('spiel:')) { try { setSpiel(JSON.parse(c.slice(6))); } catch (e) {} }
