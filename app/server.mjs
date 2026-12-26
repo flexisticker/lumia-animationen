@@ -17,9 +17,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
+import { fileURLToPath } from 'node:url';
+import { programm } from './programm.mjs';
+import { streamerbot, tikfinity } from './quellen.mjs';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 // Programmstand (Prüfsumme der Oberflächen-Dateien): ändert er sich nach einem Update, laden sich alle Quellen/Seiten selbst neu
 const STAND = (() => { const h = crypto.createHash('sha1'); const lauf = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const q = path.join(d, f.name); if (f.isDirectory()) lauf(q); else h.update(f.name).update(fs.readFileSync(q)); } };
@@ -68,7 +71,7 @@ const SECRET_FILE = path.join(DATA, 'geheim.json');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJson = (f, v) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(v, null, 2)); fs.renameSync(t, f); };
 // Prüfen, ob /data wirklich ein Ordner vom Server ist (Unraid-Pfad) – sonst gehen Einstellungen bei jedem Update verloren
-const datenDauerhaft = (() => {
+const datenDauerhaft = process.env.LS_FEST === '1' || (() => {
   if (process.env.NODE_ENV !== 'production') return true;
   try {
     const mi = fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').map(l => l.split(' '));
@@ -81,6 +84,15 @@ const datenDauerhaft = (() => {
 })();
 if (!datenDauerhaft) console.warn('ACHTUNG: ' + DATA + ' ist nicht als Ordner eingebunden – Einstellungen gehen beim Update verloren!');
 let saved = readJson(SETTINGS_FILE, {});
+// Windows-Fassung bei anderen Streamern: ein eigener Kanal mit neutralen Texten statt MichaModus/3dbymicha (Name kommt von der Einrichtungsseite)
+if (typeof saved.eigenerKanal === 'string' && saved.eigenerKanal) {
+  const n = saved.eigenerKanal.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (PRESETS[n]) { saved.profil ||= n; delete saved.eigenerKanal; }   // Michaels eigene Kanäle: beide Profile wie im Container
+  else {
+    PRESETS.michamodus = { name: saved.eigenerKanal, vorne: {}, hinten: {}, aktion: {} }; delete PRESETS['3dbymicha'];
+    for (const k of Object.keys(DEFAULTS)) for (const [f, v] of Object.entries(DEFAULTS[k])) if (typeof v === 'string' && v.includes('MichaModus')) DEFAULTS[k][f] = v.replaceAll('MichaModus', () => saved.eigenerKanal);
+  }
+}
 saved.profile ||= {};
 // Übernahme aus der Einzel-Kanal-Version (vor 22.11.2026 abends): alte Werte gehören zum Kanal aus KANAL
 if (saved.vorne || saved.hinten || saved.aktion) {
@@ -91,6 +103,11 @@ if (saved.vorne || saved.hinten || saved.aktion) {
 for (const p of Object.keys(PRESETS)) { saved.profile[p] ||= {}; for (const k of BEREICHE) saved.profile[p][k] ||= {}; }
 saved.profil = PRESETS[saved.profil] ? saved.profil : (PRESETS[String(process.env.KANAL || '').toLowerCase()] ? String(process.env.KANAL).toLowerCase() : 'michamodus');
 saved.lumia ||= { host: '', port: 39231, an: false };
+// Woher kommen Alarme und Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.
+const WAHL = { tiktok: ['lumia', 'tikfinity'], twitch: ['lumia', 'streamerbot'], youtube: ['lumia', 'streamerbot'] };
+saved.alarmquellen = { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia', ...(saved.alarmquellen || {}) };
+saved.streamerbot = { host: '127.0.0.1', port: 8080, ...(saved.streamerbot || {}) };
+saved.tikfinity = { host: '127.0.0.1', port: 21213, ...(saved.tikfinity || {}) };
 saved.modus ||= 'party';
 saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) };   // Bildschirm-Ansicht
 saved.spiele ||= [{ id: 'standard', name: 'Allgemein', video: '', videoQuer: '', szene: '' }];
@@ -728,8 +745,12 @@ function gastAlarm(a, source) {
 let zuStand = null, zuZeit = 0, zuFehler = '', zuLaeuft = false, zuLetzt = '';
 const zuschauerAn = () => settingsFor('aktion').zuschauerAn === true;
 const zuschauerInfo = () => { if (!zuschauerAn()) return { an: false };
-  if (lumia.status !== 'verbunden') return { an: true, gesamt: null, kanaele: [], hinweis: 'Lumia ist nicht verbunden' };
+  if (lumia.status !== 'verbunden' && !zuExtern().length) return { an: true, gesamt: null, kanaele: [], hinweis: saved.lumia.an || !andereQuellen() ? 'Lumia ist nicht verbunden' : 'Noch keine Zahl' };
   const frisch = zuStand && Date.now() - zuZeit < 60000; return { an: true, ...(frisch ? zuStand : { gesamt: null, kanaele: [] }), hinweis: frisch ? '' : zuFehler }; };
+// Zahlen von TikFinity/Streamer.bot (kommen von selbst) mit denen von Lumia zusammenlegen
+const zuFremd = {}, andereQuellen = () => Object.values(saved.alarmquellen).some(x => x !== 'lumia');
+const zuExtern = () => Object.entries(zuFremd).filter(([k, x]) => saved.alarmquellen[k] !== 'lumia' && Date.now() - x.zeit < 90000).map(([plattform, x]) => ({ plattform, zahl: x.zahl }));
+const zuMischen = l => { const kanaele = [...((l && l.kanaele) || []).filter(k => (saved.alarmquellen[k.plattform] || 'lumia') === 'lumia'), ...zuExtern()], da = kanaele.filter(k => k.zahl !== null); return { gesamt: da.length ? da.reduce((s, k) => s + k.zahl, 0) : null, kanaele }; };
 const zuschauerSenden = () => { const i = zuschauerInfo(), t = JSON.stringify(i); if (t !== zuLetzt) { zuLetzt = t; broadcast('zuschauer', i, ['aktion']); } };
 // Alarm „mehr als 10/25/50/100 Zuschauer“: je Kanal und gesamt, jede Marke einmal je Stream (Stand übersteht Neustarts)
 saved.zuMarken ||= leererMarkenStand();
@@ -739,9 +760,10 @@ function zuschauerMarken() {
   if (v.zuMarkenAn !== false) for (const x of neu) fireAlert({ alert: 'mm-zuschauer', extraSettings: { username: '', kanal: x.kanal, stufe: x.marke } }, 'lumia');
 }
 async function zuschauerHolen() {
-  if (zuLaeuft || !zuschauerAn() || lumia.status !== 'verbunden' || !secret.lumiaToken || ![...clients].some(c => c.role === 'aktion' || c.role === 'deck' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
+  const mitLumia = lumia.status === 'verbunden' && !!secret.lumiaToken && Object.values(saved.alarmquellen).includes('lumia');
+  if (zuLaeuft || !zuschauerAn() || !(mitLumia || zuExtern().length) || ![...clients].some(c => c.role === 'aktion' || c.role === 'deck' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
   zuLaeuft = true;
-  try { zuStand = await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); }
+  try { zuStand = zuMischen(mitLumia ? await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }).catch(e => { if (zuExtern().length) return null; throw e; }) : null); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); }
   catch (e) { if (e.message !== zuFehler) remember({ art: 'info', quelle: 'zuschauer', text: '⚠️ Zuschauerzahl: ' + e.message }); zuFehler = e.message; }
   finally { zuLaeuft = false; } zuschauerSenden();
 }
@@ -949,7 +971,26 @@ setTimeout(silvTakt, 500);
 // ---------- Lumia-Verbindung ----------
 const lumia = { status: 'aus', fehler: '', seit: null, ereignisse: 0 };
 let ws = null, retry = null;
-function lumiaStatus() { broadcast('lumia', lumia, ['studio', 'aktion']); }
+// Gesamtstand aller benutzten Quellen (eine getrennte Quelle macht die Ampel rot)
+function alarmStand() {
+  const q = [...new Set(Object.values(saved.alarmquellen))].map(id => ({ id, name: { lumia: 'Lumia', streamerbot: 'Streamer.bot', tikfinity: 'TikFinity' }[id], ...(id === 'lumia' ? lumia : id === 'streamerbot' ? sb.stand : tf.stand) })).filter(x => x.id !== 'lumia' || saved.lumia.an || !andereQuellen());
+  const schlecht = q.find(x => x.status !== 'verbunden');
+  return { status: schlecht ? schlecht.status : 'verbunden', fehler: q.length > 1 || !q.some(x => x.id === 'lumia') ? q.filter(x => x.fehler).map(x => x.fehler.includes(x.name) ? x.fehler : `${x.name}: ${x.fehler}`).join(' ') : lumia.fehler, seit: q[0] ? q[0].seit || null : null, ereignisse: q.reduce((a, x) => a + (x.ereignisse || 0), 0), namen: q.map(x => x.name).join(' + '), quellen: q };
+}
+function lumiaStatus() { broadcast('lumia', alarmStand(), ['studio', 'aktion']); }
+const quelleFuer = pf => saved.alarmquellen[pf] || 'lumia';
+const plattformAus = e => String((/^(tiktok|twitch|youtube)-/.exec(e.event || e.alert || '') || [])[1] || e.origin || '').toLowerCase();
+// Feldnamen je neuer Ereignisart einmal ins Protokoll: zeigt beim ersten echten Stream, ob die Übersetzung passt (nur Namen, keine Inhalte)
+const felderGesehen = new Set();
+function felderMerken(quelle, art, d) { const k = quelle + art; if (felderGesehen.has(k)) return; felderGesehen.add(k); const l = x => Object.keys(x && typeof x === 'object' ? x : {}); remember({ art: 'info', quelle: 'quellen', text: `${quelle}: ${art} kommt an, Felder: ${l(d).join(', ').slice(0, 220)}${d && d.user ? ' · user: ' + l(d.user).join(', ').slice(0, 120) : ''}` }); }
+const fremdRein = quelle => r => {
+  if (r.zuschauer) { if (quelleFuer(r.zuschauer.plattform) === quelle) zuFremd[r.zuschauer.plattform] = { zahl: r.zuschauer.zahl, zeit: Date.now() }; return; }
+  if (quelleFuer(plattformAus(r.alarm || r.chat)) !== quelle) return;
+  if (r.chat) chatIn(r.chat, quelle); else fireAlert(r.alarm, quelle);
+};
+const fremdAn = q => Object.values(saved.alarmquellen).includes(q);
+const sb = streamerbot({ ziel: () => fremdAn('streamerbot') && saved.streamerbot, plattformen: () => Object.keys(saved.alarmquellen).filter(k => saved.alarmquellen[k] === 'streamerbot'), passwort: () => secret.sbPasswort || '', raus: fremdRein('streamerbot'), felder: felderMerken, melden: () => lumiaStatus() });
+const tf = tikfinity({ ziel: () => fremdAn('tikfinity') && saved.tikfinity, raus: fremdRein('tikfinity'), felder: felderMerken, melden: () => lumiaStatus(), serieMs: Number(process.env.NODE_ENV !== 'production' && process.env.SERIE_MS) || 8000 });
 function lumiaConnect() {
   clearTimeout(retry);
   if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
@@ -963,6 +1004,7 @@ function lumiaConnect() {
   // Achtung: Lumia führt jede gesendete Nachricht als Befehl aus – wir senden NICHTS.
   ws.onmessage = (m) => {
     let e; try { e = JSON.parse(typeof m.data === 'string' ? m.data : m.data.toString()); } catch { return; }
+    if (e && (e.type === 'chat' || e.type === 'alert') && quelleFuer(plattformAus(e)) !== 'lumia') return;   // für diese Plattform ist eine andere Quelle gewählt
     if (e && e.type === 'chat') { lumia.ereignisse++; return chatIn(e, 'lumia'); }
     if (e && e.type === 'alert' && e.event) {
       lumia.ereignisse++;
@@ -1142,6 +1184,26 @@ async function szeneSchalten(sceneName) {
   }
   return r;
 }
+// Fensterknopf wechselt auf Wunsch auch die OBS-Szene (saved.obs.fensterSzenen {1,2,3}); beim Ausschalten geht es zurück.
+// Hat jemand die Szene inzwischen anders gewechselt (OBS von Hand, neuer Hintergrund), bleibt sie beim Ausschalten stehen.
+let fensterSzene = null;   // {szene, zurueck, at}
+async function szeneFuerFenster(nr, an) {
+  const wahl = saved.obs.fensterSzenen || {}, eigene = wahl[nr]; if (!eigene || !saved.obs.an) return '';
+  const nah = !!fensterSzene && (obs.aktuell === fensterSzene.szene || Date.now() - fensterSzene.at < 2500);
+  let ziel = eigene;
+  if (!an) {
+    if (!nah || fensterSzene.nr !== nr) return '';
+    const offen = [2, 3, 1].find(x => x !== nr && wahl[x] && saved.fenster[x] === true && fensterSichtbar(x));   // ein anderes Fenster mit eigener Szene ist noch an
+    ziel = offen ? wahl[offen] : fensterSzene.zurueck; fensterSzene = offen ? { nr: offen, szene: ziel, zurueck: fensterSzene.zurueck, at: Date.now() } : null;
+    if (!ziel) return '';
+  }
+  if (obs.status !== 'verbunden') return appName() + ' nicht verbunden, Szene nicht gewechselt';
+  if (obs.szenen.length && !obs.szenen.includes(ziel)) return appName() + '-Szene „' + ziel + '“ gibt es nicht';
+  if (an) { const zurueck = nah ? fensterSzene.zurueck : obs.aktuell; fensterSzene = { nr, szene: ziel, zurueck: zurueck === ziel ? '' : zurueck, at: Date.now() }; }
+  const r = await szeneSchalten(ziel); if (r.ueberholt) return '';
+  if (r.ok) return 'Szene „' + ziel + '“';
+  if (an) fensterSzene = null; remember({ art: 'fehler', quelle: 'obs', text: 'Szene „' + ziel + '“ nicht geschaltet – ' + r.fehler }); return 'Szene nicht gewechselt: ' + r.fehler;
+}
 // Während OBS getrennt war, wurde der Hintergrund gewechselt → Szene nachholen (nach über 10 Minuten nicht mehr, sonst springt das Bild überraschend)
 function szeneNachholen() {
   const o = szeneOffen; szeneOffen = null; if (!o) return;
@@ -1153,6 +1215,7 @@ function setModus(modus, spielId, quelle, fromObs) {
   const m = modus === 'zocken' ? 'zocken' : 'party';
   const changed = m !== saved.modus || (spielId !== undefined && spielId !== saved.spiel);
   const spielfensterVorher = fensterSichtbar(1);
+  if (changed) fensterSzene = null;   // neuer Hintergrund bestimmt die Szene selbst
   saved.modus = m;
   if (spielId !== undefined) saved.spiel = saved.spiele.some(x => x.id === spielId) ? spielId : '';
   // Geht durch den Wechsel das Spielfenster auf (z. B. Talk → WoW), gilt dieselbe Regel wie beim Spielfenster-Knopf:
@@ -1304,7 +1367,7 @@ function startklarPruefen() {
         const m = await obsRequest('GetInputMute', { inputName: x.inputName }); if (!m.ok) return; n++; if (m.data.inputMuted) stumm.push(x.inputName); })); return { stumm, n }; };
     const [t, stats, el] = await Promise.all([ton(), echt ? obsRequest('GetStats', {}) : null, elevenRest(), hueAn ? hueLampenLaden() : null, echt ? clipNachVerbinden() : null]);
     const v = settingsFor('vorne'), gewaehlt = hue.lampen.filter(x => saved.hue.lampen.includes(x.id)), tw = mod.twitch.daten(), yt = mod.youtube.daten(), F = fensterSicht();
-    startklarStand = startklar({ at: Date.now(), lumia: { an: saved.lumia.an, status: lumia.status, fehler: lumia.fehler, ereignisse: lumia.ereignisse }, obs: { an: !!saved.obs.an, app: appName(), status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream },
+    startklarStand = startklar({ at: Date.now(), lumia: { an: saved.lumia.an || andereQuellen(), ...(({ status, fehler, ereignisse, namen }) => ({ status, fehler, ereignisse, namen }))(alarmStand()) }, obs: { an: !!saved.obs.an, app: appName(), status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream },
       quellen: quellenListe(), stumm: t && t.stumm, tonGeprueft: !!(t && t.n), stimme: { elevenlabs: !!(secret.elevenlabsKey && saved.tts.stimme), lokal: saved.tts.lokal !== false && lokalDa(), ...el },
       licht: { an: hueAn && saved.hue.lampen.length > 0, live: saved.hue.live, fehler: hue.status === 'fehler' ? hue.fehler : '', lampen: saved.hue.lampen.length, weg: gewaehlt.filter(x => !x.erreichbar).map(x => x.name) },
       mod: { twitch: tw.status === 'verbunden', youtube: yt.status === 'verbunden', fehler: [tw, yt].filter(x => x.status === 'abgelaufen').map(x => x.fehler).join(' ') }, clip: { ...clipInfo(), moeglich: clip.moeglich === true },
@@ -1317,7 +1380,7 @@ function startklarPruefen() {
 function deckStand() {
   const m = musikInfo(), z = zielInfo(), zf = x => (x ? { wert: x.wert, ziel: x.ziel, einheit: x.einheit, plattform: x.plattform } : null), zu = zuschauerInfo(), r = mod.regeln() || {};
   return { fenster: fensterSicht(), musik: m.titel !== 'aus', atmo: !!m.atmoAn, spiel: saved.spiel, kanal: PRESETS[saved.profil].name,
-    obs: { verbunden: obs.status === 'verbunden', stream: obsAusgabe.stream }, lumia: lumia.status === 'verbunden', zuschauer: zu.an ? zu.gesamt ?? null : null,
+    obs: { verbunden: obs.status === 'verbunden', stream: obsAusgabe.stream }, lumia: alarmStand().status === 'verbunden', zuschauer: zu.an ? zu.gesamt ?? null : null,
     ziel: { an: z.an, hoch: zf(z.hoch), quer: zf(z.quer) }, clip: { laeuft: clip.laeuft, letzter: (saved.clips[0] || {}).at || 0 }, startklar: startklarStand ? { stand: startklarStand.stand, text: startklarStand.text } : null,
     mod: { an: mod.twitch.daten().status === 'verbunden' && !!secret.deckHash, langsam: !!r.langsam, schild: !!r.schild },
     looks: saved.spiele.map(x => ({ id: x.id, name: x.name, kategorie: x.kategorie || '', bild: (/^\/hintergrund\/([\w/-]+)\.mp4$/.exec(x.video || '') || [])[1] || '' })), favoriten: saved.favoriten || [], musikListe: m.liste.map(({ id, name }) => ({ id, name })), titel: m.titel,
@@ -2259,14 +2322,15 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
       res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), stand: STAND })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
-      if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
+      if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       lagen: saved.lagen, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
-      lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
-      datenDauerhaft,
+      lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
+      alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
+      datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
@@ -2314,6 +2378,20 @@ const server = http.createServer(async (req, res) => {
       if (b.schluesselLoeschen) { delete secret.lumiaToken; writeJson(SECRET_FILE, secret); }
       saveSettings(); lumiaConnect(); return json(res, 200, { ok: true });
     }
+    if (p === '/api/alarmquellen' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 5000)).toString() || '{}'), neu = {};
+      for (const k of Object.keys(WAHL)) neu[k] = WAHL[k].includes((b.wahl || {})[k]) ? b.wahl[k] : saved.alarmquellen[k];
+      const adr = {};
+      for (const k of ['streamerbot', 'tikfinity']) {
+        const host = String((b[k] || {}).host || '').trim() || '127.0.0.1', port = Number((b[k] || {}).port) || { streamerbot: 8080, tikfinity: 21213 }[k];
+        if (!/^[A-Za-z0-9.-]{1,100}$/.test(host) || !hostErlaubt(host) || !Number.isInteger(port) || port < 1 || port > 65535) return json(res, 400, { fehler: 'Bitte eine Adresse im Heimnetz eintragen, z. B. 127.0.0.1 oder 192.168.1.20.' });
+        adr[k] = { host, port };
+      }
+      const pw = typeof b.passwort === 'string' ? b.passwort.trim() : '', anders = adr.streamerbot.host !== saved.streamerbot.host || adr.streamerbot.port !== saved.streamerbot.port;
+      if (pw) secret.sbPasswort = pw.slice(0, 200); else if (anders || b.passwortLoeschen) delete secret.sbPasswort;   // altes Passwort nie an eine neue Adresse
+      writeJson(SECRET_FILE, secret); saved.alarmquellen = neu; Object.assign(saved, adr); saveSettings(); sb.verbinden(); tf.verbinden(); lumiaStatus();
+      return json(res, 200, { ok: true });
+    }
     // Ausweichweg: Lumia (oder anderes) schickt Ereignisse per HTTP
     if (p === '/api/ereignis' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
@@ -2324,6 +2402,16 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/chat' && req.method === 'GET') return json(res, 200, { chat: chatLog });
     if (p === '/api/alarme' && req.method === 'GET') return json(res, 200, alarmLog);
     if (p === '/api/alarme' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}'), e = alarmLog.find(x => x.pid === b.pid); if (e && ['hoch', 'quer'].includes(b.format)) { e.aus[b.format] = kurz(b.was, 80); alarmSpeichern(); } return json(res, 200, { ok: !!e }); }
+    if (p === '/api/programm' && req.method === 'GET') return json(res, 200, programm.info());
+    if (p === '/api/programm' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 5000)).toString() || '{}');
+      if (!programm.an) return json(res, 400, { fehler: 'Nur in der Windows-Fassung. Den Container aktualisiert Unraid.' });
+      if (b.aktion === 'suchen') { await Promise.race([programm.suchen(true), new Promise(r => setTimeout(r, 8000))]); return json(res, 200, { ok: true, ...programm.info() }); }
+      if (b.aktion === 'auto') { programm.auto(b.an); return json(res, 200, { ok: true, ...programm.info() }); }
+      if (b.aktion === 'installieren') { const r = programm.installieren(); return json(res, r.ok ? 200 : 409, r); }
+      if (b.aktion === 'abmelden') { const r = await programm.abmelden(); return json(res, r.ok ? 200 : 409, r); }
+      return json(res, 400, { fehler: 'Unbekannte Aktion' });
+    }
     if (p === '/api/startklar' && req.method === 'POST') return json(res, 200, await startklarPruefen());
     if (p === '/api/startklar' && req.method === 'GET') return json(res, 200, startklarStand || {});
     if (p === '/api/clip' && req.method === 'GET') return json(res, 200, clipInfo());
@@ -2472,6 +2560,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         if (nr === 1 && an) { saved.fenster[2] = false; saved.fenster[3] = false; saved.monitor = false; broadcast('fensterstand', { fenster: fensterStand(), monitor: '' }, ['hinten']); }
         saveSettings(); fensterMelden();
         a.label = ({ 1: 'Spielfenster ', 2: 'Drucker-Kamera ', 3: 'Schreibtisch-Kamera ' })[nr] + (an ? 'an' : 'aus');
+        const sz = await szeneFuerFenster(nr, an); if (sz) a.label += ' · ' + sz;
       }
       // Geschenk-Effekt von Hand (Tablet/Studio): Server startet ihn, damit Licht und alle Quellen gleich laufen
       if (typeof a.id === 'string' && a.id.startsWith('effekt:')) {
@@ -2511,6 +2600,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const b = JSON.parse((await body(req)).toString() || '{}');
       saved.obs.quellen = Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || {})[k] ?? (saved.obs.quellen || {})[k] ?? '').map(x => x.slice(0, 200)).slice(0, 8).join('\n')]));
       if (typeof b.lage === 'boolean') saved.obs.lage = b.lage;
+      if (b.fensterSzenen && typeof b.fensterSzenen === 'object') saved.obs.fensterSzenen = Object.fromEntries([1, 2, 3].map(k => [k, String(b.fensterSzenen[k] ?? (saved.obs.fensterSzenen || {})[k] ?? '').slice(0, 200)]));
       quellenStand = {}; lageStand = ''; saveSettings(); obsQuellenSync(); obsLageSync(); return json(res, 200, { ok: true, quellen: saved.obs.quellen });
     }
     // Streamlabs: Browserquellen von Live-Studio in allen Szenen anlegen und einpassen
@@ -2531,7 +2621,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         leinwandQuer: wxh(b.leinwandQuer ?? saved.obs.leinwandQuer), leinwandHoch: wxh(b.leinwandHoch ?? saved.obs.leinwandHoch),
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
-        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, clipAuto: saved.obs.clipAuto !== false };
+        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, clipAuto: saved.obs.clipAuto !== false, fensterSzenen: saved.obs.fensterSzenen || {} };
       quellenStand = {};
       // Geheimnis je Programm: OBS-Passwort bzw. Streamlabs-API-Token. Neue Adresse ohne neues Geheimnis → altes verwerfen (kein Abfluss an fremde Adresse)
       const gk = app === 'streamlabs' ? 'slToken' : 'obsPasswort';
@@ -2703,8 +2793,11 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
 // Port belegt (z. B. Netzwerktyp „Host“ ohne Variable PORT, 8080 hat schon ein anderer Dienst) → auf 8120 ausweichen, damit die gewohnte Adresse weiter geht
 let portVersuch = PORT;
 server.on('error', e => {
+  if (e.code === 'EADDRINUSE' && process.env.LS_FEST === '1') { console.error(`Port ${PORT} ist belegt`); process.exit(5); }
   if (e.code === 'EADDRINUSE' && portVersuch !== 8120) { console.log(`Port ${portVersuch} ist belegt – weiche auf 8120 aus`); portVersuch = 8120; setTimeout(() => server.listen(8120), 200); return; }
   console.error('Server-Fehler:', e.message); process.exit(1);
 });
 let gestartet = false;
-server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
+server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
+// Windows-Fassung: Lizenz und Updates im Hintergrund. „Live“ = OBS streamt oder in den letzten 20 Minuten kam ein echtes Ereignis (LIVE Studio meldet sich nicht bei uns)
+programm.starten(() => obsAusgabe.stream || Date.now() - gaesteAktivitaet < 20 * 60e3, () => broadcast('programm', programm.info(), ['studio']));

@@ -282,14 +282,14 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
     const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 }; for (const p of [...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand])) { const z = el('div', 'skz ' + p.stand), t = el('div'); t.append(el('b', '', p.name), el('span', '', p.text)); z.append(el('i', '', SK[p.stand]), t); skF.append(z); }
   };
   const skAuf = an => { skF.hidden = !an; skK.setAttribute('aria-expanded', an); };
-  async function skPruefen() { skAuf(true); if (!skF.children.length) skF.append(el('p', 'leer', 'Prüfe Lumia, OBS, Quellen, Stimme und Licht …')); skF.classList.add('laeuft');
+  async function skPruefen() { skAuf(true); if (!skF.children.length) skF.append(el('p', 'leer', 'Prüfe Alarme, OBS, Quellen, Stimme und Licht …')); skF.classList.add('laeuft');
     try { const r = await fetch('/api/startklar', { method: 'POST', headers: { 'x-mm': '1' } }); if (!r.ok) throw 0; skZeigen(await r.json()); } catch (e) { skF.replaceChildren(el('p', 'leer', 'Prüfung nicht möglich – das Live-Studio antwortet nicht.')); skK.className = 'quick sk rot'; } skF.classList.remove('laeuft'); }
   if (window.MM_START) { skK.onclick = () => (skF.hidden ? skPruefen() : skAuf(false)); addEventListener('keydown', e => { if (e.key === 'Escape') skAuf(false); }); Overlay.on('clip', clipZeigen); Overlay.on('startklar', skZeigen); fetch('/api/clip').then(r => r.json()).then(clipZeigen).catch(() => {}); } else skK.hidden = true;
   clipZeigen(null);
 
   const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : 'err'); };
   const obs = o => { o = o || {}; ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };
-  const lum = l => { l = l || {}; ampel('aLumia', l.status === 'verbunden' ? 'ok' : l.status === 'aus' ? 'aus' : 'err', l.status === 'verbunden' ? 'Alarme kommen an (Lumia verbunden)' : 'Keine Alarme: Lumia ' + (l.status === 'aus' ? 'ist aus' : 'nicht verbunden') + (l.fehler ? ' – ' + l.fehler : '')); };
+  const lum = l => { l = l || {}; ampel('aLumia', l.status === 'verbunden' ? 'ok' : l.status === 'aus' ? 'aus' : 'err', l.status === 'verbunden' ? 'Alarme kommen an (verbunden)' : 'Keine Alarme: Verbindung ' + (l.status === 'aus' ? 'ist aus' : 'nicht verbunden') + (l.fehler ? ' – ' + l.fehler : '')); };
   const qu = q => { q = q || []; const v = q.filter(x => x.rolle === 'vorne').length, h = q.filter(x => x.rolle === 'hinten').length; ampel('aQuellen', v && h ? 'ok' : v || h ? 'warn' : 'err', 'Browserquellen: ' + v + '× Animationen, ' + h + '× Hintergrund' + (v && h ? '' : ' – ' + (!v ? 'Animationen fehlen' : 'Hintergrund fehlt') + ' (Quelle in OBS sichtbar?)')); };
   obs(window.MM_OBS); lum(window.MM_LUMIA); qu(window.MM_QUELLEN);
   { const sp = (window.MM_SPIELE || []).find(x => x.id === window.MM_SPIEL); jetztZeigen(sp && sp.name); }

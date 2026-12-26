@@ -2,7 +2,8 @@
 import { Worker } from 'node:worker_threads';
 import fs from 'node:fs';
 import path from 'node:path';
-const HIER = new URL('.', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+const HIER = path.dirname(fileURLToPath(import.meta.url));   // nie .pathname: ergäbe unter Windows „/C:/…“
 const MODELL = process.env.STIMME_MODELL || path.join(HIER, 'stimme', 'modell');
 let arbeiter = null, nr = 0, fehlerBis = 0; const offen = new Map();
 export const lokalDa = () => fs.existsSync(path.join(MODELL, 'tokens.txt')) && fs.existsSync(path.join(HIER, 'stimme', 'node_modules', 'sherpa-onnx'));

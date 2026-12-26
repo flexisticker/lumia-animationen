@@ -5,9 +5,9 @@ export function startklar(d) {
   const p = [], rein = (id, name, stand, text, seite) => p.push({ id, name, stand, text, seite });
   // Alarme
   const L = d.lumia;
-  if (!L.an) rein('lumia', 'Alarme (Lumia)', 'rot', 'Ausgeschaltet – es kommen keine Geschenke, Follower und Abos an.', 'lumia');
-  else if (L.status !== 'verbunden') rein('lumia', 'Alarme (Lumia)', 'rot', (L.fehler || 'Nicht verbunden') + ' Läuft Lumia auf dem PC?', 'lumia');
-  else rein('lumia', 'Alarme (Lumia)', 'ok', L.ereignisse ? 'Verbunden, ' + L.ereignisse + ' Ereignisse seit dem Start' : 'Verbunden, aber noch kein Ereignis seit dem Start', 'lumia');
+  if (!L.an) rein('lumia', 'Alarme', 'rot', 'Ausgeschaltet – es kommen keine Geschenke, Follower und Abos an.', 'lumia');
+  else if (L.status !== 'verbunden') rein('lumia', `Alarme (${L.namen || 'Lumia'})`, 'rot', (L.fehler || 'Nicht verbunden') + ` Läuft ${L.namen || 'Lumia'} auf dem PC?`, 'lumia');
+  else rein('lumia', `Alarme (${L.namen || 'Lumia'})`, 'ok', L.ereignisse ? 'Verbunden, ' + L.ereignisse + ' Ereignisse seit dem Start' : 'Verbunden, aber noch kein Ereignis seit dem Start', 'lumia');
   // OBS
   const O = d.obs;
   if (!O.an) rein('obs', O.app, 'aus', 'Kopplung ist aus – Szenen und Kameras schalten dann nicht mit.', 'obs');

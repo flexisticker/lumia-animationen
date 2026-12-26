@@ -22,6 +22,8 @@ COPY app/startklar.mjs ./startklar.mjs
 COPY app/glas.mjs ./glas.mjs
 COPY app/lagen.mjs ./lagen.mjs
 COPY app/stimme.mjs ./stimme.mjs
+COPY app/programm.mjs ./programm.mjs
+COPY app/quellen.mjs ./quellen.mjs
 COPY --from=stimme /stimme ./stimme
 COPY app/public ./public
 COPY medien ./medien

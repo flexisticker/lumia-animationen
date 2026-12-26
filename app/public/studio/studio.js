@@ -14,14 +14,14 @@ async function load() {
 const NAV = [
   ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['ansicht', '📐', 'Bildschirm-Ansicht'], ['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
-  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
+  ['Verbindungen', [['lumia', '🔌', 'Alarme & Chat (Quellen)'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
   if (!S) return 'aus';
   const q = S.quellenListe || [];
   const m = { verbunden: 'ok', verbinde: 'warn', getrennt: 'err', fehler: 'err' };
-  if (id === 'lumia') return S.lumia.an ? m[S.status.status] || 'warn' : 'aus';
+  if (id === 'lumia') return S.lumia.an || Object.values(S.alarmquellen.wahl).some(x => x !== 'lumia') ? m[S.status.status] || 'warn' : 'aus';
   if (id === 'obs') return S.obs.an ? m[(S.obsStatus || {}).status] || 'warn' : 'aus';
   if (id === 'licht') return S.hue && S.hue.an && S.hue.gekoppelt ? (S.hue.status === 'fehler' ? 'err' : S.hue.lampen.length ? 'ok' : 'warn') : 'aus';
   if (id === 'dienste') return !DIENSTE || !DIENSTE.einstellungen.an ? 'aus' : DIENSTE.status === 'verbunden' ? 'ok' : 'err';
@@ -29,6 +29,9 @@ function ampel(id) {
   if (id === 'quellen') return q.some(x => x.rolle === 'vorne') && q.some(x => x.rolle === 'hinten') ? 'ok' : q.length ? 'warn' : 'err';
   return '';
 }
+// Windows-Fassung: eigene Seite für Updates und Lizenz; was es nur auf dem Unraid-Server gibt, entfällt (dort rechnet alles der PC selbst)
+const NUR_SERVER = ['dienste', 'render'];
+const navFuer = eintraege => S && S.programm && S.programm.an ? eintraege.filter(e => !NUR_SERVER.includes(e[0])) : eintraege;
 function go(id) { page.id = id; location.hash = id; renderNav(); render(); scrollTo(0, 0); }
 function toast(text, art) {
   let t = $('#toast'); if (!t) { t = h('div', { id: 'toast' }); document.body.append(t); }
@@ -38,10 +41,12 @@ const vorschau = src => src ? src + (src.includes('#') ? '' : '#t=1.2') : src;  
 function renderNav() {
   const nav = $('#nav'); nav.innerHTML = '';
   nav.append(h('a', { class: 'steuer', href: '/aktion' }, '🎛️ Steuerung öffnen'));
+  if ((S.profile || []).length > 1) {
   const sel = h('select', { class: 'kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
   for (const p of S.profile || []) { const o = h('option', { value: p.id }, 'Kanal: ' + p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
   nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte (Banner, Slogans, Ansagen, Logo, Modus-Namen). Alles andere – Hintergrund, Musik, Licht – gilt für beide und kommt aus „Was läuft gerade“.')));
-  for (const [gruppe, eintraege] of NAV) {
+  }
+  for (const [gruppe, liste] of [...NAV, ...(S.programm && S.programm.an ? [['Programm', [['programm', '⬆️', 'Programm & Updates']]]] : [])]) { const eintraege = navFuer(liste);
     nav.append(h('div', { class: 'gruppe' }, gruppe));
     for (const [id, ico, label] of eintraege) { const a = ampel(id);
       nav.append(h('button', { class: page.id === id ? 'on' : '', onclick: () => go(id) }, h('span', { class: 'ico' }, ico), h('span', { class: 'txt' }, label), a ? h('i', { class: 'dot ' + a, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[a] }) : null)); }
@@ -49,13 +54,13 @@ function renderNav() {
 }
 function status(st) {
   const map = { verbunden: ['ok', 'verbunden'], verbinde: ['warn', 'verbinde …'], getrennt: ['err', 'getrennt'], fehler: ['err', 'Fehler'], aus: ['', 'aus'] };
-  const [c, t] = map[st.status] || ['', st.status]; return h('span', { class: 'pill ' + c }, 'Lumia: ' + t);
+  const [c, t] = map[st.status] || ['', st.status]; return h('span', { class: 'pill ' + c }, (st.namen || 'Lumia') + ': ' + t);
 }
 function render() {
   const m = $('#main'); m.innerHTML = '';
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
-  ({ start, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
+  ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
     aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
 }
@@ -68,7 +73,7 @@ function start(m) {
       h('div', { class: 'k-text' }, text), h('button', { class: 'b' + (a === 'ok' ? '' : ' p'), onclick: () => go(id) }, a === 'ok' ? 'Öffnen' : 'Einrichten →')); };
   const L = S.status, O = S.obsStatus || {}, H = S.hue || {};
   m.append(h('div', { class: 'kacheln' },
-    kachel('lumia', '🔌', 'Lumia (Alerts)', !S.lumia.an ? 'Aus – ohne Lumia kommen keine TikTok-/Twitch-Ereignisse an.' : L.status === 'verbunden' ? 'Verbunden · ' + (L.ereignisse || 0) + ' Ereignisse seit dem Start' : (L.fehler || 'Nicht verbunden')),
+    kachel('lumia', '🔌', 'Alarme (' + (L.namen || 'Lumia') + ')', ampel('lumia') === 'aus' ? 'Aus – ohne Quelle kommen keine TikTok-/Twitch-Ereignisse an.' : L.status === 'verbunden' ? 'Verbunden · ' + (L.ereignisse || 0) + ' Ereignisse seit dem Start' : (L.fehler || 'Nicht verbunden')),
     kachel('obs', '🎥', S.obs.app === 'streamlabs' ? 'Streamlabs' : 'OBS', !S.obs.an ? 'Aus – Szenenwechsel und Quellen schalten gehen nur mit OBS-Kopplung.' : O.status === 'verbunden' ? 'Verbunden · Szene „' + (O.aktuell || '?') + '“' : (O.fehler || 'Nicht verbunden')),
     kachel('licht', '💡', 'Licht (Hue)', !H.gekoppelt ? 'Noch nicht gekoppelt.' : !H.an ? 'Gekoppelt, aber aus.' : H.status === 'fehler' ? H.fehler : (H.lampen || []).length + ' Lampe(n) · ' + (H.live ? 'folgt dem Stream' : 'pausiert')),
     kachel('sprache', '🗣️', 'Sprachausgabe', !(S.tts && S.tts.schluessel) ? 'Kein ElevenLabs-Schlüssel – Danke-Stimme ist aus.' : S.tts.stimme ? 'Stimme: ' + (S.tts.stimmeName || S.tts.stimme) : 'Schlüssel da, aber keine Stimme gewählt.'),
@@ -260,7 +265,18 @@ function sprachePage(m) {
 // ---------- Lumia ----------
 function lumiaPage(m) {
   const L = S.lumia;
-  m.append(h('h1', {}, 'Lumia-Verbindung'), h('p', { class: 'hint' }, 'Das Studio holt sich die TikTok-Ereignisse direkt aus Lumia Stream auf deinem Stream-PC.'));
+  const Q = S.alarmquellen, wahl = { ...Q.wahl }, NAME = { lumia: 'Lumia Stream', streamerbot: 'Streamer.bot (kostenlos)', tikfinity: 'TikFinity (Desktop-App)' };
+  const auswahl = (pf, liste) => h('select', { 'data-pf': pf, onchange: e => { wahl[pf] = e.target.value; zeigen(); } }, ...liste.map(x => { const p = h('option', { value: x }, NAME[x]); if (wahl[pf] === x) p.selected = true; return p; }));
+  const ein = (art, wert, mehr) => h('input', { type: art, value: wert, ...mehr }), sbH = ein('text', Q.streamerbot.host), sbP = ein('number', Q.streamerbot.port), sbW = ein('password', '', { autocomplete: 'off', placeholder: Q.streamerbot.passwort ? '•••••••• (gespeichert)' : 'nur wenn in Streamer.bot eingeschaltet' }), tfH = ein('text', Q.tikfinity.host), tfP = ein('number', Q.tikfinity.port);
+  const kSb = h('div', { class: 'card' }, h('b', {}, 'Streamer.bot (Twitch und YouTube)'), h('ol', {}, h('li', {}, 'Streamer.bot auf dem Stream-PC installieren und dort Twitch bzw. YouTube anmelden.'), h('li', {}, 'In Streamer.bot unter „Servers/Clients“ → „WebSocket Server“ den Server starten und „Auto Start“ anhaken.'), h('li', {}, 'Läuft Live-Studio auf einem anderen Rechner (z. B. Unraid): dort als Adresse 0.0.0.0 eintragen, ein Passwort setzen und hier die IP des Stream-PCs eintragen.')), field('Adresse', sbH), field('Port', sbP), field('Passwort', sbW));
+  const kTf = h('div', { class: 'card' }, h('b', {}, 'TikFinity (TikTok)'), h('ol', {}, h('li', {}, 'Die TikFinity-Desktop-App auf dem Stream-PC installieren und mit deinem TikTok-Namen verbinden.'), h('li', {}, 'Die App muss während des Streams laufen. Sie gibt Alarme und Chat nur auf demselben PC weiter.')), h('p', { class: 'hint' }, S.programm && S.programm.an ? 'Passt für diese Windows-Fassung ohne weitere Einstellung.' : 'Achtung: Live-Studio läuft hier auf dem Server. TikFinity ist laut Anbieter nur vom selben PC aus erreichbar – das klappt mit der Windows-Fassung von Live-Studio.'), field('Adresse', tfH), field('Port', tfP));
+  const lum = h('div'); const zeigen = () => { const w = Object.values(wahl); kSb.hidden = !w.includes('streamerbot'); kTf.hidden = !w.includes('tikfinity'); lum.hidden = !w.includes('lumia'); };
+  m.append(h('h1', {}, 'Alarme & Chat'), h('p', { class: 'hint' }, 'Woher kommen Geschenke, Follower, Abos und der Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.'),
+    h('div', { class: 'card' }, field('TikTok', auswahl('tiktok', ['lumia', 'tikfinity'])), field('Twitch', auswahl('twitch', ['lumia', 'streamerbot'])), field('YouTube', auswahl('youtube', ['lumia', 'streamerbot'])),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', id: 'quellen-speichern', onclick: async () => {
+        const r = await post('/api/alarmquellen', { wahl, streamerbot: { host: sbH.value, port: sbP.value }, tikfinity: { host: tfH.value, port: tfP.value }, passwort: sbW.value }); const j = await r.json().catch(() => ({})); toast(r.ok ? '✓ Gespeichert' : j.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'err'); if (r.ok) { await reload(); } } }, 'Quellen speichern'), status(S.status)),
+      ...(S.status.quellen || []).filter(x => x.fehler).map(x => h('p', { class: 'hint' }, x.fehler))), kSb, kTf, lum);
+  m = lum; zeigen(); m.append(h('h2', {}, 'Lumia Stream'));
   const host = h('input', { type: 'text', value: L.host || '', placeholder: 'z. B. 192.168.175.20' });
   const port = h('input', { type: 'number', value: L.port || 39231 });
   const key = h('input', { type: 'password', placeholder: L.schluessel ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : 'API-Schlüssel aus Lumia' });
@@ -276,7 +292,7 @@ function lumiaPage(m) {
     h('li', {}, 'Lumia → Einstellungen → API → „Enable Developers API“ anhaken und den Schlüssel (Token) kopieren.'),
     h('li', {}, 'Dort den Zugriff aus dem Netzwerk (LAN-Zugriff) erlauben und Lumia neu starten.'),
     h('li', {}, 'In der Windows-Firewall eingehend Port 39231 (TCP) für Lumia erlauben.'),
-    h('li', {}, 'Hier IP-Adresse des PCs, Port und Schlüssel eintragen, „Verbindung an“ und speichern. Lumia zeigt dann „MichaModus Studio verbunden“.'))));
+    h('li', {}, 'Hier IP-Adresse des PCs, Port und Schlüssel eintragen, „Verbindung an“ und speichern. Lumia zeigt dann „Live-Studio verbunden“.'))));
 }
 // ---------- Moderation: PIN, Twitch, YouTube ----------
 async function modPage(haupt) {
@@ -326,6 +342,26 @@ async function protokollPage(haupt) {
   suche.oninput = tests.onchange = zeichnen; zeichnen();
   m.append(h('h1', {}, 'Alarm-Protokoll'), h('p', { class: 'hint' }, 'Die letzten 200 Ereignisse aus Lumia und was daraus wurde. Fehlt ein Geschenk hier ganz, hat Lumia es nicht geschickt. Likes stehen nicht drin, davon kommen zu viele.'),
     h('div', { class: 'card' }, h('div', { class: 'row' }, suche, h('label', { class: 'row', style: 'gap:6px' }, tests, 'Tests zeigen'), h('button', { class: 'b', onclick: () => render() }, '↻ Aktualisieren'))), h('div', { class: 'card', style: 'overflow-x:auto' }, L ? t : 'Keine Antwort vom Programm.'));
+}
+// ---------- Programm & Updates (nur Windows-Fassung) ----------
+function programmPage(m) {
+  const P = S.programm || {}; if (!P.an) return m.append(h('h1', {}, 'Programm & Updates'), h('p', { class: 'hint' }, 'Diese Seite gibt es nur in der Windows-Fassung.'));
+  const U = P.update, L = P.lizenz, datum = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const text = { ruhe: 'Du hast die neueste Version.', suche: 'Sehe nach …', laden: `Version ${U.version} wird geladen: ${U.prozent} % von ${U.mb} MB`, bereit: `Version ${U.version} ist geladen und wird beim nächsten Programmstart eingesetzt.`,
+    gefunden: `Version ${U.version} ist da.`, pause: `Version ${U.version}: wartet, bis der Stream vorbei ist.`, fehler: U.fehler, uebersprungen: U.fehler }[U.phase] || '';
+  const tun = async (daten, knopf) => { if (knopf) knopf.disabled = true; try { const r = await (await post('/api/programm', daten)).json(); toast(r.fehler || r.label || '✓ Erledigt', r.fehler ? 'err' : ''); if (r.update) { S.programm = r; render(); renderNav(); } } catch { toast('Keine Verbindung zum Programm', 'err'); } if (knopf) knopf.disabled = false; };
+  m.append(h('h1', {}, 'Programm & Updates'),
+    h('div', { class: 'card' }, h('h2', {}, 'Version ' + P.version), h('p', {}, text || 'Noch nicht nachgesehen.'),
+      U.phase === 'laden' ? h('progress', { max: 100, value: U.prozent, style: 'width:100%' }) : '',
+      h('div', { class: 'row' },
+        U.phase === 'bereit' ? h('button', { class: 'b p', onclick: e => tun({ aktion: 'installieren' }, e.target) }, 'Jetzt installieren (Neustart)') : h('button', { class: 'b', onclick: e => tun({ aktion: 'suchen' }, e.target) }, 'Nach Updates sehen')),
+      P.live && U.phase === 'bereit' ? h('p', { class: 'hint' }, 'Gerade wird gestreamt – installieren geht erst danach.') : '',
+      h('label', { class: 'check' }, (() => { const i = h('input', { type: 'checkbox', onchange: e => tun({ aktion: 'auto', an: e.target.checked }) }); i.checked = P.auto; return i; })(), ' Updates automatisch laden und beim Start einsetzen'),
+      h('p', { class: 'hint' }, 'Während eines Streams wird nie geladen oder neu gestartet. Startet eine neue Version nicht, läuft von selbst wieder die vorige. Deine Einstellungen bleiben bei jedem Update erhalten.')),
+    h('div', { class: 'card' }, h('h2', {}, 'Lizenz'), h('p', {}, L.ok ? `Freigeschaltet für ${L.name} (Code ${L.code})` + (L.art === 'vip' ? ' · V.I.P.' : L.bezahltBis ? ' · Abo bezahlt bis ' + datum(L.bezahltBis) : '') : (L.grund || 'Nicht freigeschaltet')),
+      L.ok && L.gueltigBis && L.art === 'vip' ? h('p', { class: 'hint' }, 'Gültig bis ' + datum(L.gueltigBis)) : '',
+      h('button', { class: 'b', onclick: e => { if (confirm('Diesen PC abmelden? Danach läuft Live-Studio hier erst wieder nach Eingabe des Lizenzcodes. Einstellungen bleiben erhalten.')) tun({ aktion: 'abmelden' }, e.target); } }, 'Diesen PC abmelden'),
+      h('p', { class: 'hint' }, 'Zum Umziehen auf einen neuen PC: hier abmelden, dort mit demselben Code freischalten.')));
 }
 async function deckPage(haupt) {
   const m = h('div'); haupt.append(m); let D = {}, C = {}; try { [D, C] = await Promise.all(['/api/mod', '/api/clip'].map(u => fetch(u, { cache: 'no-store' }).then(r => r.json()))); } catch {} if (page.id !== 'deck') return;
@@ -510,6 +546,10 @@ function obsPage(m) {
       h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel, Drucker und Schreibtisch werden in OBS genau in ihr Fenster gesetzt (Breite/Höhe/Mitte aus „Hintergrund & Kameras“). Aus = du stellst die Quellen in OBS selbst ein.')),
     zeile('spiel', '🪟', 'Spielfenster', F[1]), zeile('drucker', '🖨️', 'Drucker-Kamera', F[2]), zeile('schreibtisch', '🖥️', 'Schreibtisch-Kamera', F[3]), zeile('monitor', '📺', 'Drucker im Wand-Monitor', F['monitor-drucker']),
     !verbunden ? h('p', { class: 'hint warntext' }, 'OBS ist gerade nicht verbunden – deshalb gibt es keine Auswahlliste. Du kannst die Namen trotzdem eintippen, geschaltet wird sobald OBS verbunden ist.') : null));
+  const fs = S.obs.fensterSzenen ||= {}, fsFeld = (nr, name) => field(name, sceneSelect(fs[nr] || '', async v => { fs[nr] = v; const r = await post('/api/obs/quellen', { fensterSzenen: { [nr]: v } }); toast(r.ok ? (v ? name + ' wechselt zu „' + v + '“' : name + ' wechselt keine Szene') : 'Das hat nicht geklappt', r.ok ? '' : 'err'); }, '– Szene nicht wechseln –'));
+  m.append(h('h2', {}, 'Szenenwechsel beim Antippen eines Fensters'), h('div', { class: 'card', id: 'fenster-szenen' },
+    h('p', { class: 'hint' }, 'Schaltest du das Fenster am Tablet, im Studio oder am Stream Deck ein, springt ' + (SL ? 'Streamlabs' : 'OBS') + ' in die gewählte Szene. Beim Ausschalten geht es zurück in die Szene von vorher. Hast du die Szene zwischendurch selbst gewechselt, bleibt sie. Wird sofort gespeichert.'),
+    fsFeld(1, 'Spielfenster'), fsFeld(2, 'Drucker-Kamera'), fsFeld(3, 'Schreibtisch-Kamera'), !verbunden ? h('p', { class: 'hint warntext' }, 'Die Szenenliste füllt sich, sobald die Verbindung steht.') : null));
   if (SL) {
     const out = h('div', {});
     m.append(h('h2', {}, 'Streamlabs per Knopfdruck einrichten'), h('div', { class: 'card' },
@@ -843,6 +883,7 @@ es.addEventListener('quellen', e => { if (!S) return; S.quellenListe = JSON.pars
   if ((page.id === 'hinten' || page.id === 'vorne') && !document.activeElement.matches('input,select,textarea')) { const y = scrollY; render(); scrollTo(0, y); } });
 es.addEventListener('obs', e => { if (!S) return; S.obsStatus = JSON.parse(e.data); renderNav(); if (['obs', 'start'].includes(page.id) && !document.activeElement.matches('input,select')) render(); });
 es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'start' || page.id === 'obs') { if (!document.activeElement.matches('input,select,textarea')) render(); } });
+es.addEventListener('programm', e => { if (!S) return; S.programm = JSON.parse(e.data); if (page.id === 'programm') render(); });
 es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); renderNav(); if (page.id === 'start' || (page.id === 'licht' && !document.activeElement.matches('input,select'))) render(); });
 es.addEventListener('dienste', e => { DIENSTE = JSON.parse(e.data); if (!S) return; renderNav(); if (page.id === 'dienste' && !document.activeElement.matches('input,select,textarea')) render(); });
 es.addEventListener('geschenke', e => { if (!S) return; GESCHENKE = JSON.parse(e.data); if (page.id === 'geschenke' && !document.activeElement.matches('input,select')) render(); });

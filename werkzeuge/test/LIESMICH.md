@@ -18,3 +18,6 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 - `decktest.cjs` – Stream-Deck-Plugin (spielt die Stream-Deck-App nach), Clip-Knopf (OBS-Nachbau mit Wiederholungspuffer, `OBS_OHNE_PUFFER=1` = in OBS nicht eingeschaltet), Startklar-Prüfung, Alarm-Protokoll. Startet alles selbst, `BILDER=<Ordner>` legt Bilder aller Ordner ab.
 - `ansichttest.cjs [ansicht|glas]` – Bildschirm-Ansicht (schieben, drehen, Größe, Einrasten, Rückgängig, gilt sofort in der Quelle) und Danke-Glas. `BILDER=<Ordner>` legt Bilder ab.
 - `restreamtest.cjs` – Empfang vom Render-Server mit der Hochkant-Leinwand von Restream Vertical (OBS-Nachbau mit `OBS_CANVAS=1 OBS_RESTREAM=browser|leer`).
+- `windowstest.cjs`: Windows-Fassung (Einrichtung, Lizenz, Update, Sperre) gegen einen Nachbau der Zentrale. Auf echtem Windows: `windows/programm/test.ps1` (GitHub Action).
+- `quellentest.cjs`: Alarme und Chat über Streamer.bot und TikFinity (Nachbauten).
+- `szenentest.cjs`: Fensterknopf wechselt die OBS-Szene und zurück.

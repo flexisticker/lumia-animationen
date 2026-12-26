@@ -1,0 +1,14 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live-Studio einrichten</title><link rel="stylesheet" href="/einrichtung.css"></head>
+<body><main>
+<div class="logos"><img src="/michamodus.png" alt="MichaModus" width="120" height="120"><img src="/3dbymicha.png" alt="3dbymicha" width="117" height="120"></div>
+<h1>Live-Studio</h1>
+<p id="meldung" class="meldung" role="alert" hidden></p>
+<form id="code" hidden><p>Willkommen! Gib den Lizenzcode aus deiner Einladung ein.</p>
+<label>Lizenzcode<input id="key" autocomplete="off" spellcheck="false" maxlength="40" placeholder="LIVE-XXXX-XXXX-XXXX-XXXX" required></label>
+<label id="kanalzeile">Name deines Kanals<input id="kanal" maxlength="40" autocomplete="off" placeholder="So steht er später im Bild"></label>
+<button id="los">Freischalten</button></form>
+<section id="laden" hidden><p>Freigeschaltet<b id="fuer"></b>. Jetzt werden noch die Animationen, Hintergründe und die Musik geladen – das ist nur beim ersten Mal so.</p>
+<progress id="balken" max="100" value="0"></progress><p id="zahl">Starte …</p><p class="klein">Du kannst das Fenster schließen, es lädt weiter. Bricht es ab, geht es beim nächsten Mal an derselben Stelle weiter.</p></section>
+<section id="fehler" hidden><p>Das Laden hat nicht geklappt. In einer Minute wird es von selbst noch einmal versucht.</p><button id="nochmal">Jetzt noch einmal</button></section>
+<section id="fertig" hidden><p>Fertig! Das Studio öffnet sich gleich …</p></section>
+<footer id="version"></footer></main><script src="/einrichtung.js"></script></body></html>
