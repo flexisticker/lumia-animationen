@@ -21,3 +21,4 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 - `windowstest.cjs`: Windows-Fassung (Einrichtung, Lizenz, Update, Sperre) gegen einen Nachbau der Zentrale. Auf echtem Windows: `windows/programm/test.ps1` (GitHub Action).
 - `quellentest.cjs`: Alarme und Chat über Streamer.bot und TikFinity (Nachbauten).
 - `szenentest.cjs`: Fensterknopf wechselt die OBS-Szene und zurück.
+- `einrichtungstest.cjs`: geführte Einrichtung und „In OBS anlegen“.

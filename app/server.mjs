@@ -20,6 +20,8 @@ import dgram from 'node:dgram';
 import { fileURLToPath } from 'node:url';
 import { programm } from './programm.mjs';
 import { streamerbot, tikfinity } from './quellen.mjs';
+import { FORMAT as EINR_FORMAT, szenenJeFormat, quellenAnlegen, plugins as obsPlugins } from './obs-einrichten.mjs';
+import os from 'node:os';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -1359,12 +1361,20 @@ async function elevenRest() {   // Kontingent nur, wenn der Schlüssel das Recht
     const j = await r.json(), rest = Number(j.character_limit) - Number(j.character_count); return Number.isFinite(rest) ? { rest: Math.max(0, rest) } : {};
   } catch { return { fehler: 'ElevenLabs ist gerade nicht erreichbar.' }; }
 }
+saved.einrichtung = { hak: {}, stumm: [], fertig: false, schritt: 0, ...(saved.einrichtung || {}), wahl: { hoch: true, quer: true, ...((saved.einrichtung || {}).wahl || {}) } };
+const obsGroesse = async () => { const r = await obsRequest('GetVideoSettings', {}); return { w: (r.ok && Number(r.data.baseWidth)) || 1920, h: (r.ok && Number(r.data.baseHeight)) || 1080 }; };
+async function einrichtungStand() {
+  const E = saved.einrichtung, da = obs.status === 'verbunden' && !istStreamlabs(), szenen = da ? await obsSzenenAlle() : [], je = szenenJeFormat(szenen, da ? await obsGroesse() : { w: 1920, h: 1080 });
+  // Adressen fürs Tablet: nur die Windows-Fassung kennt ihre echte Heimnetz-Adresse (im Container wäre es die des Docker-Netzes)
+  const netz = process.env.LS_FEST === '1' ? Object.values(os.networkInterfaces()).flat().filter(x => x && x.family === 'IPv4' && !x.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address)).map(x => `http://${x.address}:${PORT}`) : [];
+  return { wahl: E.wahl, hak: E.hak, fertig: E.fertig, schritt: E.schritt, plugins: da ? await obsPlugins(obsRequest, szenen) : null, szenen: { quer: je.quer.map(s => s.name), hoch: je.hoch.map(s => s.name) }, aktuell: obs.aktuell, adressen: netz };
+}
 function startklarPruefen() {
   startklarJob ||= (async () => {
     const da = !!saved.obs.an && obs.status === 'verbunden', echt = da && !istStreamlabs(), hueAn = !!(saved.hue.an && secret.hueUser);
     const ton = async () => { if (!echt) return null; const l = await obsRequest('GetInputList', { inputKind: 'browser_source' }); if (!l.ok) return null; const stumm = []; let n = 0;
       await Promise.all((l.data.inputs || []).slice(0, 60).map(async x => { const e = await obsRequest('GetInputSettings', { inputName: x.inputName }); if (!e.ok || !/\/quelle\/vorne/i.test(String((e.data.inputSettings || {}).url || ''))) return;
-        const m = await obsRequest('GetInputMute', { inputName: x.inputName }); if (!m.ok) return; n++; if (m.data.inputMuted) stumm.push(x.inputName); })); return { stumm, n }; };
+        const m = await obsRequest('GetInputMute', { inputName: x.inputName }); if (!m.ok) return; n++; if (m.data.inputMuted && !((saved.einrichtung || {}).stumm || []).includes(x.inputName)) stumm.push(x.inputName); })); return { stumm, n }; };
     const [t, stats, el] = await Promise.all([ton(), echt ? obsRequest('GetStats', {}) : null, elevenRest(), hueAn ? hueLampenLaden() : null, echt ? clipNachVerbinden() : null]);
     const v = settingsFor('vorne'), gewaehlt = hue.lampen.filter(x => saved.hue.lampen.includes(x.id)), tw = mod.twitch.daten(), yt = mod.youtube.daten(), F = fensterSicht();
     startklarStand = startklar({ at: Date.now(), lumia: { an: saved.lumia.an || andereQuellen(), ...(({ status, fehler, ereignisse, namen }) => ({ status, fehler, ereignisse, namen }))(alarmStand()) }, obs: { an: !!saved.obs.an, app: appName(), status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream },
@@ -2329,7 +2339,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       lagen: saved.lagen, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
-      alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
+      einrichtungFertig: saved.einrichtung.fertig, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
@@ -2411,6 +2421,32 @@ const server = http.createServer(async (req, res) => {
       if (b.aktion === 'installieren') { const r = programm.installieren(); return json(res, r.ok ? 200 : 409, r); }
       if (b.aktion === 'abmelden') { const r = await programm.abmelden(); return json(res, r.ok ? 200 : 409, r); }
       return json(res, 400, { fehler: 'Unbekannte Aktion' });
+    }
+    // ---------- Geführte Einrichtung ----------
+    if (p === '/api/einrichtung' && req.method === 'GET') return json(res, 200, await einrichtungStand());
+    if (p === '/api/einrichtung' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 4000)).toString() || '{}'), E = saved.einrichtung;
+      if (b.wahl && typeof b.wahl === 'object') for (const k of ['hoch', 'quer']) if (typeof b.wahl[k] === 'boolean') E.wahl[k] = b.wahl[k];
+      if (typeof b.hak === 'string' && /^[a-z]{2,20}$/.test(b.hak)) { if (b.an) E.hak[b.hak] = true; else delete E.hak[b.hak]; }
+      if (typeof b.fertig === 'boolean') E.fertig = b.fertig;
+      if (Number.isInteger(b.schritt) && b.schritt >= 0 && b.schritt < 20) E.schritt = b.schritt;
+      saveSettings(); return json(res, 200, { ok: true });
+    }
+    if (p === '/api/einrichtung/quellen' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 4000)).toString() || '{}');
+      if (istStreamlabs()) return json(res, 400, { fehler: 'Für Streamlabs gibt es den Knopf unter „OBS / Streamlabs & Quellen“.' });
+      if (obs.status !== 'verbunden') return json(res, 400, { fehler: 'OBS ist nicht verbunden. Bitte erst den Schritt „OBS verbinden“ abschließen.' });
+      const lokal = h => /^(localhost|127\.\d+\.\d+\.\d+|::1)$/i.test(String(h || '')); let basis = '';
+      if (process.env.LS_FEST === '1' && lokal(saved.obs.host)) basis = 'http://127.0.0.1:' + PORT;
+      else { try { const u = new URL(String(b.basis || '')); if (u.protocol === 'http:' && hostErlaubt(u.host) && (!lokal(u.hostname) || lokal(saved.obs.host))) basis = u.origin; } catch {} }
+      if (!basis) return json(res, 400, { fehler: 'OBS läuft auf einem anderen Rechner. Öffne das Studio bitte über die Heimnetz-Adresse (z. B. http://192.168.1.10:8120) und versuche es noch einmal.' });
+      const gr = await obsGroesse(), je = szenenJeFormat(await obsSzenenAlle(), gr), plan = [], fehlt = [];
+      for (const f of ['quer', 'hoch']) { if (!saved.einrichtung.wahl[f]) continue; const s = je[f].find(x => x.name === (b.szenen || {})[f]); if (s) plan.push({ format: f, szene: s }); else fehlt.push(EINR_FORMAT[f].name); }
+      if (!plan.length) return json(res, 400, { fehler: 'Bitte zuerst eine Szene auswählen.' });
+      const r = await quellenAnlegen(obsRequest, plan, basis, gr); saved.einrichtung.stumm = r.stumm; saveSettings();
+      if (fehlt.length) { r.ok = false; r.log.push('⚠️ Für ' + fehlt.join(' und ') + ' ist keine Szene ausgewählt.'); }
+      remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'obs', text: 'Geführte Einrichtung: ' + r.log.join(' · ').slice(0, 300) });
+      return json(res, 200, r);
     }
     if (p === '/api/startklar' && req.method === 'POST') return json(res, 200, await startklarPruefen());
     if (p === '/api/startklar' && req.method === 'GET') return json(res, 200, startklarStand || {});

@@ -9,10 +9,12 @@ const page = { id: location.hash.slice(1) || 'start', tab: {} };
 
 async function load() {
   [S, SCHEMA] = await Promise.all([fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()), fetch('/schema/schema.json').then(r => r.json())]);
-  LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Live-Studio'; renderNav(); render();
+  LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Live-Studio';
+  if (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
+  renderNav(); render();
 }
 const NAV = [
-  ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
+  ['Live', [['start', '🏠', 'Übersicht'], ['anleitung', '🧭', 'Geführte Einrichtung'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['ansicht', '📐', 'Bildschirm-Ansicht'], ['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
   ['Verbindungen', [['lumia', '🔌', 'Alarme & Chat (Quellen)'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
@@ -62,7 +64,7 @@ function render() {
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
-    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -78,6 +80,7 @@ function start(m) {
     kachel('licht', '💡', 'Licht (Hue)', !H.gekoppelt ? 'Noch nicht gekoppelt.' : !H.an ? 'Gekoppelt, aber aus.' : H.status === 'fehler' ? H.fehler : (H.lampen || []).length + ' Lampe(n) · ' + (H.live ? 'folgt dem Stream' : 'pausiert')),
     kachel('sprache', '🗣️', 'Sprachausgabe', !(S.tts && S.tts.schluessel) ? 'Kein ElevenLabs-Schlüssel – Danke-Stimme ist aus.' : S.tts.stimme ? 'Stimme: ' + (S.tts.stimmeName || S.tts.stimme) : 'Schlüssel da, aber keine Stimme gewählt.'),
     kachel('quellen', '🔗', 'Browserquellen', 'Vorne: ' + zahl('vorne', 'hoch') + ' hoch / ' + zahl('vorne', 'quer') + ' quer · Hinten: ' + zahl('hinten', 'hoch') + ' hoch / ' + zahl('hinten', 'quer') + ' quer · Tablet: ' + zahl('aktion'))));
+  if (!S.einrichtungFertig) m.append(h('div', { class: 'card', id: 'einr-hinweis' }, h('b', {}, '🧭 Neu hier?'), h('p', { class: 'hint' }, 'Die geführte Einrichtung geht mit dir Schritt für Schritt durch: Programme und Plugins, OBS, Alarme und Chat, Browserquellen, Kameras und Tablet.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('anleitung') }, 'Einrichtung starten'), h('button', { class: 'b', onclick: async () => { await post('/api/einrichtung', { fertig: true }); S.einrichtungFertig = true; render(); } }, 'Brauche ich nicht'))));
   startklarKarte(m);
   // Was läuft gerade (ersetzt den alten Modus): Schnellwahl nach Kategorien
   m.append(h('h2', {}, 'Was läuft gerade'));
@@ -293,6 +296,79 @@ function lumiaPage(m) {
     h('li', {}, 'Dort den Zugriff aus dem Netzwerk (LAN-Zugriff) erlauben und Lumia neu starten.'),
     h('li', {}, 'In der Windows-Firewall eingehend Port 39231 (TCP) für Lumia erlauben.'),
     h('li', {}, 'Hier IP-Adresse des PCs, Port und Schlüssel eintragen, „Verbindung an“ und speichern. Lumia zeigt dann „Live-Studio verbunden“.'))));
+}
+// ---------- Geführte Einrichtung ----------
+// Programme mit offizieller Quelle. wann: immer | hoch | bot | tikfinity | lumia | server (nur Render-Server) | deck
+const PROGRAMME = [
+  { id: 'obs', name: 'OBS Studio', art: 'Pflicht', wann: 'immer', wozu: 'Dein Sendeprogramm. Darin liegen Spiel, Kameras und die Bilder von Live-Studio. Version 30 oder neuer, für hochkant und quer zusammen am besten die neueste.', url: 'https://obsproject.com/download' },
+  { id: 'vertikal', name: 'Hochkant-Leinwand für OBS: Aitum Vertical', art: 'Pflicht für TikTok und quer gleichzeitig', wann: 'beide', wozu: 'Gibt OBS ein zweites, hochkantes Bild (1080 × 1920) neben dem normalen. Nur eins der beiden Hochkant-Plugins installieren.', url: 'https://obsproject.com/forum/resources/aitum-vertical.1715/', plugin: 'hochkant' },
+  { id: 'restream', name: 'oder: Restream Vertical', art: 'Alternative', wann: 'beide', wozu: 'Macht dasselbe, passt, wenn du über Restream sendest. Der Download steht im Hilfe-Artikel.', url: 'https://support.restream.io/en/articles/11730141-stream-vertical-and-horizontal-at-the-same-time-from-obs', plugin: 'hochkant' },
+  { id: 'lumia', name: 'Lumia Stream', art: 'Eine Alarm-Quelle ist Pflicht', wann: 'lumia', wozu: 'Holt Geschenke, Follower, Abos und Chat von TikTok, Twitch und YouTube.', url: 'https://lumiastream.com/download' },
+  { id: 'streamerbot', name: 'Streamer.bot', art: 'Eine Alarm-Quelle ist Pflicht', wann: 'streamerbot', wozu: 'Kostenlos. Holt Alarme und Chat von Twitch und YouTube. ZIP entpacken und Streamer.bot.exe starten.', url: 'https://streamer.bot' },
+  { id: 'tikfinity', name: 'TikFinity (Desktop-App)', art: 'Eine Alarm-Quelle ist Pflicht', wann: 'tikfinity', wozu: 'Holt Alarme und Chat von TikTok. Der Anbieter hat freie und bezahlte Fassungen; ob die freie reicht, siehst du dort.', url: 'https://tikfinity.zerody.one/app/' },
+  { id: 'ttstudio', name: 'TikTok LIVE Studio', art: 'Optional', wann: 'hoch', wozu: 'Nur nötig, wenn du für TikTok keinen eigenen Streamschlüssel hast. Es nimmt dann das Hochkant-Bild aus OBS als virtuelle Kamera.', url: 'https://www.tiktok.com/studio/download' },
+  { id: 'deck', name: 'Stream Deck (Elgato)', art: 'Optional', wann: 'immer', wozu: 'Für die Tasten am Stream Deck, ab Version 7.1. Das Plugin von Live-Studio liegt unter „Stream Deck & Clips“.', url: 'https://www.elgato.com/us/en/downloads' },
+  { id: 'clone', name: 'OBS-Plugin Source Clone (Quellenspiegel)', art: 'Nur mit Render-Server (SRT)', wann: 'server', wozu: 'Teilt das Bild vom Render-Server in OBS in die einzelnen Ebenen auf.', url: 'https://obsproject.com/forum/resources/source-clone.1632/', plugin: 'clone' },
+  { id: 'shader', name: 'OBS-Plugin Shaderfilter', art: 'Nur mit Render-Server (SRT)', wann: 'server', wozu: 'Macht das Bild vom Render-Server wieder durchsichtig.', url: 'https://obsproject.com/forum/resources/obs-shaderfilter.1736/', plugin: 'shader' },
+  { id: 'ndi', name: 'OBS-Plugin DistroAV (NDI)', art: 'Nur mit Render-Server (NDI)', wann: 'server', wozu: 'Nur wenn du statt SRT den NDI-Weg nutzt. Braucht zusätzlich die NDI-Laufzeit, der Link dazu steht beim Plugin.', url: 'https://obsproject.com/forum/resources/distroav-network-audio-video-in-obs-studio-using-ndi-technology.528/', plugin: 'ndi' },
+];
+let anlSchritt = null, anlLog = [];   // anlLog: Ergebnis von „In OBS anlegen“ übersteht das Neuzeichnen, wenn sich die Quellen verbinden
+async function anleitungPage(haupt) {
+  const m = h('div', { id: 'anleitung' }); haupt.append(m); let E; try { E = await (await fetch('/api/einrichtung', { cache: 'no-store' })).json(); } catch { E = null; } if (page.id !== 'anleitung' || !m.isConnected) return;
+  if (!E) { m.append(h('p', {}, 'Keine Antwort vom Programm.')); return; }
+  const q = S.quellenListe || [], O = S.obsStatus || {}, obsDa = S.obs.an && O.status === 'verbunden', W = E.wahl, aq = S.alarmquellen.wahl, SL = S.obs.app === 'streamlabs', win = S.programm && S.programm.an;
+  const neu = () => { if (page.id === 'anleitung') render(); }, merke = d => post('/api/einrichtung', d), link = (u, t) => h('a', { class: 'b', href: u, target: '_blank', rel: 'noopener noreferrer' }, t);
+  const formate = ['quer', 'hoch'].filter(f => W[f]), fName = { quer: 'Quer (Twitch, YouTube)', hoch: 'Hochkant (TikTok)' };
+  const benutzt = pf => (pf === 'tiktok' ? W.hoch : W.quer), quellen = new Set(Object.entries(aq).filter(([p]) => benutzt(p)).map(([, x]) => x));
+  const noetig = p => ({ immer: true, hoch: W.hoch, beide: W.hoch && W.quer, server: !win && (S.renderAn || E.hak.server), lumia: quellen.has('lumia'), streamerbot: quellen.has('streamerbot'), tikfinity: quellen.has('tikfinity') })[p.wann];
+  const erkannt = p => (p.plugin && E.plugins ? E.plugins[p.plugin] === true : p.id === 'obs' ? obsDa && !SL : ['lumia', 'streamerbot', 'tikfinity'].includes(p.id) ? (S.status.quellen || []).some(x => x.id === p.id && x.status === 'verbunden') : false);
+  const programme = PROGRAMME.filter(noetig), pflicht = programme.filter(p => /Pflicht/.test(p.art)), quelleDa = f => ['vorne', 'hinten'].every(r => q.some(x => x.rolle === r && x.format === f));
+  const auto = t => h('span', { class: 'pill ok' }, '✓ ' + t), warte = t => h('span', { class: 'pill warn' }, t);
+  const art = Object.values(aq).every(x => x === 'lumia') ? 'lumia' : Object.values(aq).every(x => x !== 'lumia') ? 'frei' : 'gemischt';
+  const alarmWahl = h('select', { id: 'einr-alarm', onchange: async e => { const v = e.target.value; if (v === 'gemischt') return; e.target.blur();
+    await post('/api/alarmquellen', { wahl: v === 'lumia' ? { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia' } : { tiktok: 'tikfinity', twitch: 'streamerbot', youtube: 'streamerbot' }, streamerbot: S.alarmquellen.streamerbot, tikfinity: S.alarmquellen.tikfinity }); await reload(); } },
+    ...[['lumia', 'Lumia Stream (alle Plattformen in einem Programm)'], ['frei', 'Ohne Lumia: Streamer.bot (Twitch, YouTube) + TikFinity (TikTok)'], ...(art === 'gemischt' ? [['gemischt', 'Eigene Mischung (unter „Alarme & Chat“ eingestellt)']] : [])].map(([v, t]) => { const o = h('option', { value: v }, t); o.selected = v === art; return o; }));
+  const schritte = [
+    { name: 'Dein Stream', fertig: formate.length > 0, bau: k => {
+      const box = f => { const c = h('input', { type: 'checkbox', 'data-wahl': f, onchange: async e => { await merke({ wahl: { [f]: e.target.checked } }); neu(); } }); c.checked = W[f]; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, fName[f]); };
+      k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
+    { name: 'Programme & Plugins', fertig: pflicht.every(p => erkannt(p) || E.hak[p.id] || (p.id === 'vertikal' && E.hak.restream)), bau: k => {
+      k.append(h('p', {}, 'Lade nur, was hier steht, und nur über diese Links. OBS vor dem Installieren eines Plugins schließen. Was Live-Studio selbst erkennt, wird grün; den Rest hakst du ab.'));
+      for (const p of programme) { const c = h('input', { type: 'checkbox', 'data-hak': p.id, onchange: async e => { await merke({ hak: p.id, an: e.target.checked }); neu(); } }); c.checked = !!E.hak[p.id];
+        k.append(h('div', { class: 'card', style: 'margin:10px 0' }, h('div', { class: 'row', style: 'gap:10px;align-items:center' }, h('b', {}, p.name), h('span', { class: 'pill' + (/Pflicht/.test(p.art) ? ' warn' : '') }, p.art), erkannt(p) ? auto('erkannt') : h('label', { class: 'row', style: 'gap:6px' }, c, 'installiert')), h('p', { class: 'hint' }, p.wozu), link(p.url, 'Zur offiziellen Seite ↗'))); }
+      if (!win) { const c = h('input', { type: 'checkbox', onchange: async e => { await merke({ hak: 'server', an: e.target.checked }); neu(); } }); c.checked = !!E.hak.server; k.append(h('label', { class: 'row', style: 'gap:8px' }, c, 'Ich nutze den Render-Server (zeigt die Plugins dafür)')); }
+      k.append(h('p', { class: 'hint' }, 'Streamst du mit einem anderen Alarm-Programm als hier angezeigt? Das stellst du im Schritt „Alarme & Chat“ um.')); } },
+    { name: 'OBS verbinden', fertig: obsDa, bau: k => {
+      if (SL) { k.append(h('p', {}, 'Du nutzt Streamlabs. Verbindung und Quellen richtest du auf der OBS-Seite mit einem Knopf ein.'), h('button', { class: 'b p', onclick: () => go('obs') }, 'Zur Streamlabs-Einrichtung')); return; }
+      const host = h('input', { type: 'text', id: 'einr-host', value: S.obs.host || (win ? '127.0.0.1' : ''), placeholder: 'z. B. 192.168.1.20' }), port = h('input', { type: 'number', value: S.obs.port || 4455 }), pw = h('input', { type: 'password', id: 'einr-pw', autocomplete: 'off', placeholder: S.obs.passwort ? '•••••••• (gespeichert)' : 'aus „Verbindungsinfo anzeigen“' });
+      k.append(h('ol', {}, h('li', {}, 'OBS öffnen → Werkzeuge → WebSocket-Server-Einstellungen.'), h('li', {}, '„WebSocket-Server aktivieren“ anhaken, Port 4455 lassen, auf „Übernehmen“.'), h('li', {}, 'Auf „Verbindungsinfo anzeigen“ klicken und das Passwort hier einfügen.')),
+        field(win ? 'Adresse (OBS auf diesem PC: 127.0.0.1)' : 'IP-Adresse des Stream-PCs', host), field('Port', port), field('Passwort', pw), h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', id: 'einr-verbinden', onclick: async () => {
+          await post('/api/obs', { ...S.obs, app: 'obs', host: host.value, port: port.value, an: true, passwort: pw.value }); pw.value = ''; toast('Verbinde mit OBS …'); setTimeout(async () => { await reload(); }, 1500); } }, 'Verbinden'), obsStatusPill(O)), !obsDa && O.fehler ? h('p', { class: 'hint warntext' }, O.fehler) : null); } },
+    { name: 'Alarme & Chat', fertig: S.status.status === 'verbunden', bau: k => {
+      const NAME = { lumia: 'Lumia Stream', streamerbot: 'Streamer.bot', tikfinity: 'TikFinity' };
+      k.append(h('p', {}, 'Geschenke, Follower, Abos und der Chat kommen über:'), h('ul', {}, ...Object.entries(aq).filter(([p]) => benutzt(p)).map(([p, x]) => h('li', {}, ({ tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube' })[p] + ': ' + NAME[x]))),
+        h('p', { class: 'hint' }, 'Auf der nächsten Seite wählst du je Plattform das Programm und siehst, was du dort eintragen musst. Danach hierher zurück.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('lumia') }, 'Alarme & Chat einrichten'), status(S.status)), S.status.fehler ? h('p', { class: 'hint warntext' }, S.status.fehler) : null); } },
+    { name: 'Bilder in OBS einsetzen', fertig: formate.length > 0 && formate.every(quelleDa), bau: k => {
+      const wahl = {}; k.append(h('p', {}, 'Live-Studio liefert je Bildformat zwei Ebenen: den Hintergrund und die Animationen. Wähle die Szene, der Knopf legt beide an.'));
+      if (!obsDa) { k.append(h('p', { class: 'hint warntext' }, 'Dafür muss OBS verbunden sein (voriger Schritt).')); return; }
+      if (SL) { k.append(h('button', { class: 'b p', onclick: () => go('obs') }, 'In Streamlabs einrichten')); return; }
+      for (const f of formate) { const l = E.szenen[f]; if (!l.length) { k.append(h('p', { class: 'hint warntext' }, fName[f] + ': ' + (f === 'hoch' ? 'OBS hat noch kein Hochkant-Bild. Installiere ein Hochkant-Plugin (Schritt 2) und starte OBS neu. Streamst du nur hochkant, stelle OBS unter Einstellungen → Video auf 1080 × 1920.' : 'Die Leinwand in OBS steht auf hochkant. Unter Einstellungen → Video 1920 × 1080 wählen.'))); continue; }
+        wahl[f] = l.includes(E.aktuell) ? E.aktuell : l[0]; const sel = h('select', { 'data-szene': f, onchange: e => (wahl[f] = e.target.value) }, ...l.map(n => { const o = h('option', { value: n }, n); o.selected = n === wahl[f]; return o; })); k.append(field('Szene für ' + fName[f], sel)); }
+      const aus = h('div', { id: 'einr-log', class: 'hint' }, ...anlLog.map(t => h('div', {}, t)));
+      k.append(h('div', { class: 'row', style: 'margin:12px 0' }, h('button', { class: 'b p', id: 'einr-quellen', ...(Object.keys(wahl).length ? {} : { disabled: '' }), onclick: async e => { const b = e.currentTarget; b.disabled = true; aus.textContent = 'Lege die Quellen an …';
+        const r = await post('/api/einrichtung/quellen', { szenen: wahl, basis: location.origin }), j = await r.json().catch(() => ({})); b.disabled = false; anlLog = j.log || [j.fehler || 'Das hat nicht geklappt']; if (!aus.isConnected) neu(); aus.replaceChildren(...anlLog.map(t => h('div', {}, t))); toast(j.ok ? '✓ In OBS angelegt' : 'Bitte die Hinweise lesen', j.ok ? '' : 'warn'); } }, 'In OBS anlegen'), ...formate.map(f => quelleDa(f) ? auto(fName[f] + ' verbunden') : warte(fName[f] + ': noch nicht verbunden'))), aus,
+        h('b', {}, 'Richtige Reihenfolge in OBS (von oben nach unten)'), h('ol', {}, h('li', {}, 'Live-Studio Animationen'), h('li', {}, 'Deine freigestellte Kamera'), h('li', {}, 'Live-Studio Hintergrund'), h('li', {}, 'Spiel, Drucker- und Schreibtisch-Kamera (sie scheinen durch die Fenster im Hintergrund)')),
+        h('p', { class: 'hint' }, 'Der Hintergrund wird ganz unten eingefügt, damit er nichts verdeckt. Ziehe Spiel und Zusatzkameras in OBS danach unter ihn.')); } },
+    { name: 'Spiel & Kameras', optional: true, fertig: Object.values(S.obs.quellen || {}).some(Boolean), bau: k => k.append(h('p', {}, 'Ordne den Fenstern im Hintergrund deine OBS-Quellen zu. Dann gehen sie mit dem Knopf am Tablet auf und zu, auf Wunsch mit Szenenwechsel.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('obs') }, 'Quellen zuordnen'), h('button', { class: 'b', onclick: () => go('ansicht') }, 'Fenster verschieben'))) },
+    { name: 'Tablet', optional: true, fertig: q.some(x => x.rolle === 'aktion'), bau: k => { const adr = win ? E.adressen : [location.origin]; k.append(h('p', {}, 'Öffne auf dem Tablet oder Handy im selben WLAN eine dieser Adressen:'), ...(adr.length ? adr.map(a => h('p', {}, h('code', { style: 'font-size:18px' }, a + '/aktion'))) : [h('p', { class: 'hint warntext' }, 'Dieser PC ist mit keinem Heimnetz verbunden.')]), h('p', { class: 'hint' }, 'Am iPad: Teilen → „Zum Home-Bildschirm“.' + (win ? ' Lädt nichts, fehlt die Firewall-Freigabe: Setup noch einmal starten und „Zugriff vom Tablet“ anhaken.' : '')), q.some(x => x.rolle === 'aktion') ? auto('Steuerung ist verbunden') : warte('noch nicht verbunden')); } },
+    { name: 'Test', fertig: !!E.fertig, bau: k => { k.append(h('p', {}, 'Löse einen Alarm aus und schau in OBS, ob er erscheint und zu hören ist.'), h('div', { class: 'row' }, W.hoch ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'tiktok-gift', extraSettings: { username: 'Test', giftName: 'Rose', giftAmount: 1, coins: 1 } }); toast('Rose geschickt'); } }, '🌹 TikTok-Rose') : null, W.quer ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'twitch-follower', extraSettings: { username: 'Test' } }); toast('Follower geschickt'); } }, '💜 Twitch-Follower') : null)); startklarKarte(k);
+      k.append(h('button', { class: 'b p', id: 'einr-fertig', onclick: async () => { await merke({ fertig: true }); S.einrichtungFertig = true; toast('✓ Einrichtung abgeschlossen'); go('start'); } }, 'Einrichtung abschließen')); } },
+  ];
+  const offen = schritte.findIndex(s => !s.fertig && !s.optional); if (anlSchritt === null) anlSchritt = Math.min(E.schritt || 0, schritte.length - 1);
+  const zu = i => { anlSchritt = i; merke({ schritt: i }); neu(); scrollTo(0, 0); }, i = anlSchritt, s = schritte[i], karte = h('div', { class: 'card', id: 'einr-karte' }, h('h2', { style: 'margin-top:0' }, 'Schritt ' + (i + 1) + ' von ' + schritte.length + ': ' + s.name));
+  s.bau(karte); karte.append(h('div', { class: 'row', style: 'margin-top:20px;justify-content:space-between' }, i ? h('button', { class: 'b', onclick: () => zu(i - 1) }, '← Zurück') : h('span'), i < schritte.length - 1 ? h('button', { class: 'b' + (s.fertig || s.optional ? ' p' : ''), id: 'einr-weiter', onclick: () => zu(i + 1) }, s.fertig ? 'Weiter →' : s.optional ? 'Weiter →' : 'Später machen →') : null));
+  m.append(h('h1', {}, 'Geführte Einrichtung'), h('p', { class: 'hint' }, offen < 0 ? 'Alles erledigt.' : 'Schritt für Schritt zum fertigen Stream. Du kannst jederzeit unterbrechen, der Stand bleibt gespeichert.'),
+    h('div', { class: 'row', style: 'gap:6px;margin:12px 0' }, ...schritte.map((x, n) => h('button', { class: 'b' + (n === i ? ' p' : ''), 'data-schritt': n, 'data-fertig': x.fertig ? '1' : '0', onclick: () => zu(n) }, (x.fertig ? '✓ ' : (n + 1) + '. ') + x.name + (x.optional && !x.fertig ? ' (optional)' : '')))), karte);
 }
 // ---------- Moderation: PIN, Twitch, YouTube ----------
 async function modPage(haupt) {
@@ -876,6 +952,8 @@ async function reload() { S = await fetch('/api/settings', { cache: 'no-store' }
 // Live: Status und Ereignisse
 const es = new EventSource('/api/events?rolle=studio');
 es.addEventListener('hallo', e => { const d = JSON.parse(e.data); if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) location.reload(); window.MM_STAND = d.stand; } });
+// Geführte Einrichtung: Häkchen springen von selbst um, sobald sich etwas verbindet (nicht mitten im Tippen)
+for (const t of ['lumia', 'obs', 'quellen']) es.addEventListener(t, () => setTimeout(() => { if (S && page.id === 'anleitung' && !document.activeElement.matches('input:not([type=checkbox]),select')) render(); }, 50));
 es.addEventListener('lumia', e => { if (!S) return; S.status = JSON.parse(e.data); renderNav(); if (['start', 'lumia'].includes(page.id)) render(); });
 es.addEventListener('mod', () => { if (page.id === 'moderation' && !(document.activeElement && document.activeElement.matches('input') && document.activeElement.value)) render(); });
 es.addEventListener('log', e => { if (!S) return; const l = JSON.parse(e.data); S.log = [l, ...(S.log || [])].slice(0, 50); const box = $('#log'); if (box) box.prepend(logLine(l)); });

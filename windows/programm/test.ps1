@@ -9,7 +9,7 @@ function Hol($u) { Invoke-RestMethod $u -TimeoutSec 5 }
 function Post($u, $d) { Invoke-RestMethod "$A$u" -Method Post -TimeoutSec 60 -ContentType 'application/json; charset=utf-8' -Headers @{ 'x-mm' = '1' } -Body ([Text.Encoding]::UTF8.GetBytes(($d | ConvertTo-Json -Compress))) }
 function Paket($b) { Hol "$Z/pruef/paket?oci=$([uri]::EscapeDataString("$T\b$b\paket\oci"))&build=$b&version=2.0.$b" | Out-Null }
 
-$z = Start-Process node -ArgumentList "`"$PSScriptRoot\zentrale-nachbau.mjs`"", 8241, "`"$T`"" -PassThru -WindowStyle Hidden
+$nachbau = Start-Process node -ArgumentList "`"$PSScriptRoot\zentrale-nachbau.mjs`"", 8241, "`"$T`"" -PassThru -WindowStyle Hidden
 Start-Sleep 2
 # kleine Medien-Auswahl, die echten 1,1 GB prüft der Upload
 $M = "$T\medien"; New-Item -ItemType Directory -Force "$M\sounds", "$M\hintergrund" | Out-Null; Copy-Item "$root\medien\sounds\*" "$M\sounds"; Copy-Item "$root\medien\hintergrund\*.jpg" "$M\hintergrund"
@@ -54,4 +54,4 @@ Start-Sleep 2; Ok (-not (Get-Process node -ErrorAction SilentlyContinue | Where-
 
 $u = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1; Start-Process $u.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait; Start-Sleep 4
 Ok (-not (Test-Path "$app\versionen")) 'Programm entfernt'; Ok ((Test-Path "$dat\daten\einstellungen.json") -and -not (Test-Path "$dat\medien")) 'Einstellungen bleiben, Medien weg'
-Stop-Process $z.Id; Write-Host 'ALLES OK'
+Stop-Process $nachbau.Id; Write-Host 'ALLES OK'
