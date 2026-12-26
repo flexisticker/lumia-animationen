@@ -366,7 +366,7 @@ function atmoFade(el, ziel, ms, fertig) {
   clearInterval(el._fade); const von = el.volume, t0 = performance.now();
   el._fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = Math.max(0, Math.min(1, von + (ziel - von) * k)); if (k >= 1) { clearInterval(el._fade); fertig && fertig(); } }, 50);
 }
-function atmoAusVideo(src) { const t = String(src || '').match(/\/hintergrund\/(?:spiele\/)?([a-z0-9-]+?)(?:-quer)?\.(?:mp4|webm)$/i); return t ? '/atmo/' + t[1].toLowerCase() + '.mp3' : ''; }
+function atmoAusVideo(src) { const t = String(src || '').match(/\/hintergrund\/(?:spiele\/)?([a-z0-9-]+?)(?:-quer)?\.(?:mp4|webm)(?:\?.*)?$/i); return t ? '/atmo/' + t[1].toLowerCase() + '.mp3' : ''; }
 function atmoWahl() {
   let url = '';
   if (atmoEin()) {

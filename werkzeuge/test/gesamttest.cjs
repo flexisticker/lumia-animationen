@@ -26,7 +26,7 @@ let fehlerZahl = 0; const pruefe = (name, ok, info = '') => { if (!ok) fehlerZah
     pruefe('OBS-Szene ' + szene, (await obsSzene()) === szene, await obsSzene() + ' / ' + r.obs);
     if (musik) pruefe('Musik ' + musik, s.musik.titel === musik, s.musik.titel);
     const vsrc = await hi.evaluate(() => document.getElementById('bgZock').getAttribute('src'));
-    pruefe('Hintergrundvideo gewechselt', !!sp.video && vsrc === sp.video, vsrc);
+    pruefe('Hintergrundvideo gewechselt', !!sp.video && String(vsrc).replace(/\?v=\d+$/, '') === sp.video, vsrc);
     const neuWeg = await hi.evaluate(() => { const n = document.getElementById('bgNeu'); return !n || getComputedStyle(n).opacity === '0'; }); pruefe('Überblend-Video wieder weg', neuWeg);
     const chatAn = await vo.$eval('#chat', e => e.classList.contains('show')); pruefe('Chat ' + (chat ? 'sichtbar' : 'aus'), chatAn === chat);
     const aktiv = await ak.$$eval('#spiele .btn.active', x => x.map(e => e.textContent)); pruefe('Tablet markiert den richtigen', aktiv.length === 1 && aktiv[0].includes(sp.name.replace(/^\P{L}+/u, '')), aktiv.join());

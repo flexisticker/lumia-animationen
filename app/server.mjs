@@ -1093,10 +1093,10 @@ function lumiaConnect() {
 }
 
 // ---------- Modus, Spiel, OBS ----------
-const spielInfo = () => { const sp = saved.spiele.find(x => x.id === saved.spiel); return sp ? { id: sp.id, name: sp.name, kategorie: sp.kategorie || '', wandMonitor: hatBildschirm(sp), video: sp.video || '', videoQuer: sp.videoQuer || '', ohneFenster: !!sp.ohneFenster, atmo: sp.atmo || '', jingle: sp.jingle || '', start: sp.start || '', ende: sp.ende || '' } : null; };
+const spielInfo = () => { const sp = saved.spiele.find(x => x.id === saved.spiel); return sp ? { id: sp.id, name: sp.name, kategorie: sp.kategorie || '', wandMonitor: hatBildschirm(sp), video: mitStand(sp.video || ''), videoQuer: mitStand(sp.videoQuer || ''), ohneFenster: !!sp.ohneFenster, atmo: sp.atmo || '', jingle: sp.jingle || '', start: sp.start || '', ende: sp.ende || '' } : null; };
 // Musik: Titel + Lautstärke für alle hinteren Quellen (Lautstärke null = Wert aus den Hintergrund-Einstellungen)
 // Dateigröße an die Adresse hängen: überarbeitete Titel kommen sofort, statt bis zu 1 Tag aus dem Zwischenspeicher der Browserquelle
-const mitStand = f => { if (!/^\/musik\/[\w.-]+$/.test(f)) return f; try { return f + '?v=' + fs.statSync(path.join(MEDIA, f)).size; } catch { return f; } };
+const mitStand = f => { if (!/^\/(musik|hintergrund(\/spiele)?)\/[\w.-]+$/.test(f)) return f; try { return f + '?v=' + fs.statSync(path.join(MEDIA, f)).size; } catch { return f; } };
 const musikInfo = () => {
   const t = saved.musik.titel, x = MUSIK.find(m => m.id === t);
   const vol = saved.musik.lautstaerke ?? settingsFor('hinten').musikLautstaerke ?? 35;
