@@ -1,7 +1,7 @@
 // Lage der Fenster je OBS-Szene: Bildschirm-Ansicht, Hintergrund-Quelle und OBS-Quellen (OBS-Nachbau). Startet alles selbst.
 process.env.KANAELE ??= 'MichaModus,3dbymicha';
 const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const W = path.join(__dirname, '../..'), P = 8401, O = 8402, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
+const W = path.join(__dirname, '../..'), P = 8411, O = 8412, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };
 const bis = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await Promise.resolve(f()).catch(() => false)) return true; await warte(100); } return false; };
 (async () => {
