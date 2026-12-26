@@ -55,7 +55,7 @@ function renderNav() {
   if ((S.profile || []).length > 1) {
   const sel = h('select', { class: 'kanal', 'aria-label': 'Kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
   for (const p of S.profile || []) { const o = h('option', { value: p.id }, p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
-  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte und Logo.')));
+  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte, Logo und Discord.')));
   }
   nav.append(sucheFeld());
   const k = kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null), direkt = MENUE.some(([id]) => id === page.id), an = direkt ? page.id : k ? k.seite : 'start';
@@ -69,6 +69,7 @@ let suchText = '', SUCHE = null;
 function suchListe() {
   if (SUCHE) return SUCHE; const l = [];
   for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
+  l.push({ ico: '💬', name: 'Fragen? Discord öffnen', wo: 'Testen & Hilfe', los: () => { window.open(HILFE_DISCORD, '_blank', 'noopener'); renderNav(); }, t: 'fragen hilfe support problem kontakt discord', rang: 1 });
   for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => go(k.ziel[0], k.ziel[1]), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
   for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
     const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
@@ -89,6 +90,7 @@ async function schalten(id, label) { const r = await post('/api/aktion', { id, l
 function themenSeite(m, seite) {
   const T = THEMEN[seite], F = S.fensterSicht || {};
   m.append(h('h1', {}, T.titel), h('p', { class: 'hint' }, T.text));
+  if (seite === 'hilfe') m.append(h('div', { class: 'card info', id: 'hilfe-discord' }, h('span', { style: 'flex:1' }, h('b', {}, '💬 Du hast eine Frage?'), h('br'), 'Auf unserem Discord bekommst du Hilfe.'), h('a', { class: 'b p', href: HILFE_DISCORD, target: '_blank', rel: 'noopener noreferrer' }, 'Discord öffnen')));
   for (const [name, liste] of T.gruppen) { const da = liste.filter(k => gibtEs(k.ziel[0])); if (!da.length) continue; if (name) m.append(h('h2', {}, name));
     m.append(h('div', { class: 'themen' }, ...da.map(k => { const amp = seite === 'verbindungen' ? ampel(k.ziel[0]) : '';
       let schalter = null; const an = k.an ? S.vorne[k.an] !== false && !!S.vorne[k.an] : k.knopf ? !!F[k.knopf[1]] : null;
@@ -1123,7 +1125,7 @@ function discordKarte() {
     const d = await post('/api/discord', {}).then(r => r.json()).catch(() => null); if (!k.isConnected) return; const i = d && d.info, z = v => Number(v).toLocaleString('de-DE'); k.classList.toggle('warn', !!d && (d.art === 'falsch' || (!!i && i.ok === false)));
     const text = !d ? 'Prüfung hat nicht geklappt.' : d.art === 'leer' ? 'Trag unten die Adresse ein. In Discord: Server-Name antippen → „Leute einladen“ → „Einladungslink bearbeiten“ → „Läuft ab: Nie“ → Link kopieren.' : d.art === 'falsch' ? 'Das sieht nicht nach einer Adresse aus. Richtig ist zum Beispiel discord.gg/deincode.'
       : d.art === 'eigen' ? 'Eigene Adresse: ' + d.text + '. Ob sie zu deinem Server führt, kann ich nicht prüfen, bitte einmal selbst öffnen.' : i.ok ? '✓ ' + (i.name || 'Server gefunden') + (i.mitglieder ? ' · ' + z(i.mitglieder) + ' Mitglieder' : '') + (i.bis ? ' · ⚠️ Die Einladung läuft am ' + new Date(i.bis).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' ab. Besser eine mit „Läuft ab: Nie“ nehmen.' : ' · läuft nicht ab') : i.grund;
-    k.replaceChildren(h('span', {}, text), ...(d && d.text ? [h('button', { class: 'b' + (d.an ? '' : ' p'), onclick: async () => { const r = await post('/api/aktion', { id: 'discord' }).then(x => x.json()).catch(() => ({})); toast(r.label || 'Hat nicht geklappt'); pruefen(); } }, d.an ? 'Ausblenden' : 'Einblenden'), h('button', { class: 'b', onclick: pruefen }, 'Neu prüfen')] : []), h('p', { class: 'hint' }, 'Kommt sie nur alle paar Minuten, stört sie nicht: Bildschirm-Ansicht → Discord → „Wann: in festem Abstand“.' + ((S.profile || []).length > 1 ? ' Die Adresse gilt für den gerade gewählten Namen, leer = die vom ersten Namen.' : '')));
+    k.replaceChildren(h('span', {}, text), ...(d && d.text ? [h('button', { class: 'b' + (d.an ? '' : ' p'), onclick: async () => { const r = await post('/api/aktion', { id: 'discord' }).then(x => x.json()).catch(() => ({})); toast(r.label || 'Hat nicht geklappt'); pruefen(); } }, d.an ? 'Ausblenden' : 'Einblenden'), h('button', { class: 'b', onclick: pruefen }, 'Neu prüfen')] : []), h('p', { class: 'hint' }, 'Kommt sie nur alle paar Minuten, stört sie nicht: Bildschirm-Ansicht → Discord → „Wann: in festem Abstand“.' + ((S.profile || []).length > 1 ? ' Adresse, Überschrift und Zeile gelten nur für ' + S.kanal + '. Ohne Adresse zeigt dieser Kanal kein Discord.' : '')));
   };
   k.pruefen = pruefen; setTimeout(pruefen, 0); return k;
 }

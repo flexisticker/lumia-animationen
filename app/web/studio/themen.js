@@ -95,6 +95,7 @@ const THEMEN = {
     ]]] },
 };
 // Gruppen innerhalb einer Einstellungsseite: erste passende Zeile gewinnt, der Rest steht ganz oben. [Muster, Überschrift, gleich offen]
+const HILFE_DISCORD = 'https://discord.gg/bWTCzz6VUr';   // Hilfe für Nutzer des Programms – hat nichts mit der Discord-Einblendung im Stream zu tun
 const TECHNIK = 'Für Fortgeschrittene';
 const GRUPPEN = [
   [/^(medienAdresse|alphaVideos|schwarzStaerke|maxWarteschlange|pauseMs|eigeneZuordnung|anzeigeSekunden|ttsDucking|ttsVerzoegerung|likeSoundAbstand|likeMax|likeMenge|spUrl|spWeiterleiten|spEventUrl|modus|modusSound|modusSoundLaut|tempo|uebergangMs|musikAusblendenMs|befehl|modus[12](Name|Ico)|nameFeld|testKnoepfe|monPauseStd|monTests)$/, TECHNIK],

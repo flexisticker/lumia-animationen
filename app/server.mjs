@@ -75,7 +75,7 @@ const BEKANNT = {
 const PRESETS = {};   // Kennung → { name, Texte }, gefüllt aus saved.kanaele (kanaeleAnwenden)
 // 26.11.2026 (Wunsch Michael): Kanäle unterscheiden sich NUR in Texten. Alles andere (Bild, Musik, Fenster, Lage, Farben …) ist gemeinsam
 // und liegt im Profil „michamodus“; Hintergrund/Musik/Licht wechselt man über „Was läuft gerade“ (Spiele/Themen).
-const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText|discordAdresse)$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
+const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText|discord(Adresse|Titel|Text))$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
 const istText = (k, key) => KANAL_TEXTE[k].test(key);
 const nurTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => istText(k, key)));
 const ohneTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => !istText(k, key)));
@@ -643,7 +643,7 @@ function rangStand() {
 saved.discord ||= { an: true };
 const DISCORD_BASIS = process.env.NODE_ENV !== 'production' && process.env.DISCORD_TEST_BASIS ? process.env.DISCORD_TEST_BASIS : undefined;
 const dcEinladung = { code: '', at: 0, info: null, laeuft: null };
-const dcAdresse = () => discordAdresse(settingsFor('vorne').discordAdresse || (saved.profile.michamodus.vorne || {}).discordAdresse);
+const dcAdresse = () => discordAdresse(settingsFor('vorne').discordAdresse);   // je Kanal; leer = dieser Kanal zeigt kein Discord
 function discordInfo() { const a = dcAdresse(), e = a && a.code && dcEinladung.code === a.code && dcEinladung.info && dcEinladung.info.ok ? dcEinladung.info : {}; return { an: !!saved.discord.an, text: a ? a.text : '', link: a ? a.link : '', qr: a ? qrCode(a.link) : null, name: e.name || '', mitglieder: e.mitglieder || 0, online: e.online || 0 }; }
 const discordSenden = () => broadcast('extra', { typ: 'discord', stand: discordInfo() }, ['vorne']);
 async function discordPruefen(frisch) {   // Einladung nachsehen: höchstens eine Anfrage gleichzeitig, sonst alle 5 min
@@ -2457,7 +2457,7 @@ const server = http.createServer(async (req, res) => {
       saveSettings(); return json(res, 200, { ok: true });
     }
     if (p === '/api/discord' && req.method === 'POST') {   // Studio: gilt die Adresse, und wie lange noch?
-      const roh = settingsFor('vorne').discordAdresse || (saved.profile.michamodus.vorne || {}).discordAdresse || '', a = dcAdresse(); fensterMelden();
+      const roh = settingsFor('vorne').discordAdresse || '', a = dcAdresse(); fensterMelden();
       if (!a) return json(res, 200, { ok: true, art: roh ? 'falsch' : 'leer' }); const i = a.code ? await discordPruefen(true) : null; return json(res, 200, { ok: true, art: a.code ? 'einladung' : 'eigen', text: a.text, an: !!saved.discord.an, info: i });
     }
     // Bildschirm-Ansicht: eine Einblendung verschoben, gedreht oder in der Größe geändert – gilt sofort, ohne dass die Quelle neu lädt
@@ -2712,7 +2712,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });
       }
       if (a.id === 'discord') {
-        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen: Studio → Einblendungen → Discord', an: false });
+        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen' + (saved.kanaele.length > 1 ? ' (für ' + PRESETS[saved.profil].name + ')' : '') + ': Studio → Einblendungen → Discord', an: false });
         saved.discord.an = a.an === undefined || a.an === null ? !saved.discord.an : !!a.an; saveSettings(); discordSenden(); fensterMelden(); if (saved.discord.an) discordPruefen();
         const label = 'Discord ' + (saved.discord.an ? 'an' : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.discord.an });
       }
@@ -2778,7 +2778,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         // Seit 26.11.2026: Kanal wechselt nur die Texte – Modus, Spiel („Was läuft gerade“), Musik und Licht bleiben wie sie sind
         saved.profil = b.profil;
         saveSettings(); broadcastAll(); broadcast('profil', { profil: saved.profil, name: PRESETS[saved.profil].name });
-        broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); broadcast('musik', musikInfo()); hueRuhe();
+        broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); broadcast('musik', musikInfo()); hueRuhe(); fensterMelden(); if (dcZeigt()) discordPruefen();
         remember({ art: 'modus', quelle: 'knopf', text: 'Kanal: ' + PRESETS[saved.profil].name });
       }
       return json(res, 200, { ok: true });
