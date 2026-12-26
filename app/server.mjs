@@ -12,6 +12,7 @@ import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twit
 import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
 import { ranglisten, gewaehlt as rangGewaehlt, ARTEN as RANG_ARTEN } from './rangliste.mjs';
+import * as BL from './bestenliste.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
@@ -595,7 +596,13 @@ function zielZaehlen(a, source) {
 // Punkte: TikTok-Münzen 1:1, Twitch-Bits 1:1, Sub 500, Geschenk-Sub 500 je Stück, Raid 10 je Zuschauer, YouTube-Mitglied 500, Super Chat 100 je €/$,
 // Follow/Teilen/Superfan je ein paar Punkte, Likes 1 je 100. Test-Ereignisse zählen mit, fliegen aber beim ersten echten Ereignis wieder raus.
 saved.top ||= { letzt: 0, nutzer: {} };
-let topSpeichern = null;
+let topSpeichern = null, bestenTimer = null;
+// Längere Zeiträume (heute, 7/30 Tage, Monat, insgesamt) liegen in einer eigenen Datei; Test-Ereignisse kommen dort nie hinein
+const BESTEN_FILE = path.join(DATA, 'bestenliste.json'), bestenNeu = !fs.existsSync(BESTEN_FILE), besten = BL.laden(readJson(BESTEN_FILE, null));
+if (bestenNeu && saved.top.letzt) for (const [k, u] of Object.entries(saved.top.nutzer)) if (!u.test) BL.eintragen(besten, k, u, u, saved.top.letzt);   // laufender Stream beim ersten Start zählt mit
+BL.aufraeumen(besten);
+const bestenSpeichern = () => { bestenTimer ||= setTimeout(() => { bestenTimer = null; writeJson(BESTEN_FILE, besten); }, 3000); };
+if (!PROBE && bestenNeu && Object.keys(besten.gesamt).length) bestenSpeichern();
 function topEintrag(a, source) {
   const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = String(a.alert || ''), yt = ytArt(al);
   const name = String(s.displayname || s.username || '').normalize('NFKC').slice(0, 40).trim(); if (!name) return;
@@ -620,7 +627,7 @@ function topEintrag(a, source) {
   const u = saved.top.nutzer[k] ||= { name, plattform, punkte: 0, test };
   if (/^https:\/\//.test(s.avatar || '') && String(s.avatar).length < 600) u.bild = String(s.avatar);
   for (const [x, v] of Object.entries(add)) u[x] = (u[x] || 0) + v;
-  if (!test) u.test = false;
+  if (!test) { u.test = false; BL.eintragen(besten, k, u, add); bestenSpeichern(); }
   const keys = Object.keys(saved.top.nutzer); if (keys.length > 2000) { keys.sort((x, y) => saved.top.nutzer[x].punkte - saved.top.nutzer[y].punkte); delete saved.top.nutzer[keys[0]]; }
   saved.top.letzt = Date.now(); clearTimeout(topSpeichern); topSpeichern = setTimeout(saveSettings, 3000); rangMelden();
 }
@@ -636,8 +643,10 @@ function topListe(max = 10) {
 // ---------- Top 3 (Unterstützer, Liker, Geschenke, Bits): abwechselnd eingeblendet, Rechenlogik in rangliste.mjs ----------
 saved.rang ||= { an: false };
 function rangStand() {
-  const v = settingsFor('vorne'), alt = !saved.top.letzt || Date.now() - saved.top.letzt > streamPause(), nutzer = alt ? [] : Object.values(saved.top.nutzer).filter(u => !modAusgeblendet(u.plattform, u.name)), n = Math.max(1, Math.min(10, Math.round(Number(v.topAnzahl)) || 3));
-  return { an: !!saved.rang.an, hoch: ranglisten(nutzer, n, v.topKanal === 'eigen' ? ['tiktok'] : null), quer: ranglisten(nutzer, n, v.topQKanal === 'eigen' ? ['twitch', 'youtube'] : null) };
+  const v = settingsFor('vorne'), alt = !saved.top.letzt || Date.now() - saved.top.letzt > streamPause(), jetzt = alt ? [] : Object.values(saved.top.nutzer), n = Math.max(1, Math.min(10, Math.round(Number(v.topAnzahl)) || 3));
+  const zeit = w => (Object.hasOwn(BL.ZEITEN, w) ? String(w) : 'stream'), leute = {}, von = z => (leute[z] ||= (z === 'stream' ? jetzt : [...BL.zeitraum(besten, z), ...jetzt.filter(u => u.test)]).filter(u => !modAusgeblendet(u.plattform, u.name)));
+  const zh = zeit(v.topZeit), zq = zeit(v.topQZeit);
+  return { an: !!saved.rang.an, hoch: ranglisten(von(zh), n, v.topKanal === 'eigen' ? ['tiktok'] : null), quer: ranglisten(von(zq), n, v.topQKanal === 'eigen' ? ['twitch', 'youtube'] : null), zeit: { hoch: BL.ZEITEN[zh], quer: BL.ZEITEN[zq] } };
 }
 // ---------- Discord-Einblendung: Adresse je Name (leer = die vom ersten Namen), QR-Code hier gerechnet ----------
 saved.discord ||= { an: true };
@@ -659,6 +668,7 @@ const dcZeigt = () => !!saved.discord.an && !!dcAdresse();
 if (!PROBE) { setTimeout(() => { if (dcZeigt()) discordPruefen(); }, 3000).unref(); setInterval(() => { if (dcZeigt() && [...clients].some(c => c.role === 'vorne')) discordPruefen(); }, 300000).unref(); }
 let rangTimer = null, rangLetzt = '';
 function rangSenden(immer) { const st = rangStand(), t = JSON.stringify(st); if (!immer && t === rangLetzt) return; rangLetzt = t; broadcast('extra', { typ: 'top', stand: st }, ['vorne']); }
+if (!PROBE) setInterval(() => { if (saved.rang.an) rangSenden(); }, 600000).unref();   // Tageswechsel: abgelaufene Tage fallen auch ohne neues Ereignis heraus
 function rangMelden() { rangTimer ||= setTimeout(() => { rangTimer = null; rangSenden(); }, 1500); }   // höchstens alle 1,5 s, Likes kommen in Massen
 setInterval(rangSenden, 60000).unref();   // neuer Stream → Listen leeren sich auch ohne Ereignis
 
@@ -2389,7 +2399,7 @@ const htmlEsc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&
 
 // ---------- Sicherung (app/sicherung.mjs) ----------
 const istLiveJetzt = () => obsAusgabe.stream || Date.now() - gaesteAktivitaet < 20 * 60e3;
-const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
+const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, bestenliste: () => besten, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
 async function sichAntwort(res, f) {
   try { const x = await f(); if (!res.headersSent) json(res, 200, { ok: true, ...(x || {}) }); }
   catch (e) { if (!e.code || typeof e.code !== 'number') console.error('Sicherung:', e); if (!res.headersSent) { res.setHeader('connection', 'close'); json(res, typeof e.code === 'number' ? e.code : 500, { fehler: typeof e.code === 'number' ? e.message : 'Das hat nicht geklappt. Ist auf dem Datenträger noch Platz?' }); } else res.destroy(); }
@@ -2707,6 +2717,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         saved.rang.an = a.an === undefined || a.an === null ? !saved.rang.an : !!a.an; saveSettings(); rangSenden(true); fensterMelden(); const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length));
         const label = 'Top ' + (Math.round(Number(v.topAnzahl)) || 3) + ' ' + (saved.rang.an ? 'an' + (da ? '' : ' – erscheint, sobald jemand etwas schickt') : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.rang.an });
       }
+      if (a.id === 'top:leeren') { saved.top = { letzt: 0, nutzer: {} }; besten.tage = {}; besten.gesamt = {}; writeJson(BESTEN_FILE, besten); saveSettings(); rangSenden(); remember({ art: 'aktion', quelle: 'knopf', text: 'Top-Listen geleert' }); return json(res, 200, { ok: true, label: 'Top-Listen sind leer' }); }
       if (a.id === 'top:zeigen') {
         const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length)); if (!da) return json(res, 200, { ok: true, label: 'Noch steht niemand in der Liste' });
         broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });

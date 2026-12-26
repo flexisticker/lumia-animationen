@@ -698,6 +698,7 @@ function settingsPage(bereich) {
     m.append(h('p', { class: 'hint quellzeile' }, 'Verbunden: ', h('span', { class: 'pill ' + (hoch ? 'ok' : '') }, 'Hochkant ' + hoch), ' ', h('span', { class: 'pill ' + (quer ? 'ok' : '') }, 'Quer ' + quer), ' ', h('a', { href: '#quellen', onclick: e => { e.preventDefault(); go('quellen'); } }, 'Adressen für OBS'))); }
   // Nur diese Seite zurücksetzen – nicht alles auf einmal
   m.append(h('div', { class: 'row' }, h('button', { class: 'b', id: 'seite-standard', onclick: async () => { if (!confirm('„' + K.name + '“ auf die Vorgaben zurücksetzen (auch eigene Texte und Videos dieser Seite)? Alle anderen Seiten bleiben, wie sie sind.')) return; const r = await post('/api/settings', { standard: { bereich, felder: fields.map(([k]) => k) } }); toast(r.ok ? '✓ Zurückgesetzt' : 'Hat nicht geklappt', r.ok ? '' : 'warn'); await reload(); } }, 'Diese Seite auf Standard')));
+  if (/^topq?$/.test(cur || '')) $('#seite-standard').after(h('button', { class: 'b', id: 'top-leeren', onclick: async () => { if (confirm('Alle Top-Listen leeren, auch die Tage davor und „Insgesamt“? Das geht nicht rückgängig.')) await schalten('top:leeren', 'Top-Listen leeren'); } }, 'Top-Listen leeren'));
   if (page.feld) { const f = page.feld, a = animFeld(bereich, f); setTimeout(() => { const z = $('[data-feld="' + f + '"]') || (a && $('[data-ani="' + a[2] + '"]')); if (z) { z.scrollIntoView({ block: 'center' }); z.classList.add('blink'); } }, 30); page.feld = null; }
 }
 // ---------- Spiele & OBS ----------

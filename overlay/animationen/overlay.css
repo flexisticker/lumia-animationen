@@ -300,6 +300,7 @@ body.ansicht .sp { opacity: 1 !important; }
 .top-platz { font-size: 1.45em; line-height: 1; text-align: center; } .top-platz.zahl { font-size: 1.1em; color: #cdbcf5; }
 .top-bild { width: 2.3em; height: 2.3em; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #7c4dff, #ff3d7f); display: grid; place-items: center; font-weight: 800; } .top-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .top-zeile.p1 .top-bild { box-shadow: 0 0 0 .14em #ffd54f; } .top-name { display: flex; align-items: center; gap: .4em; line-height: 1.15; } .top-name .pf-icon { margin: 0; width: 1.15em; height: 1.15em; } .top-name .pf-tiktok { box-shadow: -.08em 0 0 #25f4ee, .08em 0 0 #fe2c55; } .top-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-zeit { font-size: .8em; font-weight: 600; opacity: .8; text-align: center; line-height: 1.2; margin-top: -.25em; }
 .top-wert { font-size: .84em; font-weight: 600; color: #ffe08a; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lage { transition: opacity .45s; } .lage.pausiert, .lage.zeitweg { opacity: 0; }
 

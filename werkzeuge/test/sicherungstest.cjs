@@ -14,7 +14,7 @@ const js = (dir, f = 'einstellungen.json') => JSON.parse(fs.readFileSync(dir + '
     const logo = (await S(U)).vorne.logoBild; ok('Ausgangslage', /^\/uploads\//.test(logo), logo);
     // --- Herunterladen
     const r = await fetch(U + '/api/sicherung/datei'), z = Buffer.from(await r.arrayBuffer()); fs.writeFileSync(d + '/s.zip', z); ok('Datei kommt mit Namen und Größe', /Live-Studio-Sicherung-.*\.zip/.test(r.headers.get('content-disposition')) && Number(r.headers.get('content-length')) === z.length, z.length);
-    ok('normales ZIP, fremde Programme lesen es', execFileSync('python3', ['-I', '-c', 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(" ".join(sorted(z.namelist())))', d + '/s.zip']).toString().trim() === ['einstellungen.json', 'gaeste.json', 'sicherung.json', logo.slice(1)].sort().join(' '));
+    ok('normales ZIP, fremde Programme lesen es', execFileSync('python3', ['-I', '-c', 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(" ".join(sorted(z.namelist())))', d + '/s.zip']).toString().trim() === ['einstellungen.json', 'gaeste.json', 'bestenliste.json', 'sicherung.json', logo.slice(1)].sort().join(' '));
     ok('kein Passwort in der Datei', !z.includes('geheimesPW123') && js(A, 'geheim.json').obsPasswort === 'geheimesPW123');
     ok('fremde Webseite darf nicht laden', (await fetch(U + '/api/sicherung/datei', { headers: { 'sec-fetch-site': 'cross-site' } })).status === 403);
     // --- Kaputte und fremde Dateien: abgelehnt, nichts geändert

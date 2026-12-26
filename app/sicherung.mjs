@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 
 const START = crypto.randomBytes(6).toString('hex');   // ändert sich mit jedem Programmstart (Studio merkt daran, dass der Neustart fertig ist)
 export const FORMAT = 1, GRENZE = 4e9, TAGE = 14;
-const DATEI = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,180}\.(mp4|webm|mp3|ogg|wav|png|jpg|jpeg|webp)$/i, TEILE = ['einstellungen.json', 'gaeste.json', 'uploads'];
+const DATEI = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,180}\.(mp4|webm|mp3|ogg|wav|png|jpg|jpeg|webp)$/i, TEILE = ['einstellungen.json', 'gaeste.json', 'bestenliste.json', 'uploads'];
 const lesen = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const objekt = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const weg = p => fs.rmSync(p, { recursive: true, force: true });
@@ -51,7 +51,7 @@ export function inhalt(datei) {
       if (q + 46 > gr || v.readUInt32LE(q) !== 0x02014b50) kaputt();
       const flags = v.readUInt16LE(q + 8), art = v.readUInt16LE(q + 10), crc = v.readUInt32LE(q + 16), gepackt = v.readUInt32LE(q + 20), bytes = v.readUInt32LE(q + 24), nl = v.readUInt16LE(q + 28), start = v.readUInt32LE(q + 42), name = v.toString('latin1', q + 46, q + 46 + nl);
       q += 46 + nl + v.readUInt16LE(q + 30) + v.readUInt16LE(q + 32);
-      if (name !== 'sicherung.json' && name !== 'einstellungen.json' && name !== 'gaeste.json' && !(name.startsWith('uploads/') && DATEI.test(name.slice(8)))) kaputt('Das ist keine unveränderte Sicherung von Live-Studio (unbekannter Inhalt).');
+      if (name !== 'sicherung.json' && name !== 'einstellungen.json' && name !== 'gaeste.json' && name !== 'bestenliste.json' && !(name.startsWith('uploads/') && DATEI.test(name.slice(8)))) kaputt('Das ist keine unveränderte Sicherung von Live-Studio (unbekannter Inhalt).');
       if (art !== 0 || flags & 1 || gepackt !== bytes) kaputt('Die Sicherung wurde neu gepackt. Bitte die ursprüngliche ZIP-Datei nehmen, so wie Live-Studio sie erzeugt hat.');
       const k = Buffer.alloc(30); if (l.has(name) || start + 30 > ab || fs.readSync(fd, k, 0, 30, start) !== 30 || k.readUInt32LE(0) !== 0x04034b50) kaputt();
       const von = start + 30 + k.readUInt16LE(26) + k.readUInt16LE(28); summe += bytes; if (von + bytes > ab || summe > gesamt) kaputt();
@@ -110,7 +110,7 @@ export function bewaehren(daten, neustart) {
 }
 
 // ---------- im laufenden Betrieb ----------
-export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustart, server, ergebnis }) {
+export function sicherung({ daten, uploads, saved, gaeste, bestenliste, geheim, live, neustart, server, ergebnis }) {
   const O = orte(daten), crcs = new Map(); let bereit = null, laeuft = false, letztes = ergebnis || null;
   const eigene = () => { try { return fs.readdirSync(uploads).filter(f => DATEI.test(f)).map(f => ({ f, s: fs.statSync(path.join(uploads, f)) })).filter(x => x.s.isFile()); } catch { return []; } };
   const groesse = d => { let n = 0; try { for (const f of fs.readdirSync(d, { withFileTypes: true })) n += f.isDirectory() ? groesse(path.join(d, f.name)) : fs.statSync(path.join(d, f.name)).size; } catch {} return n; };
@@ -122,7 +122,7 @@ export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustar
   /** Startet das Programm mit diesem Stand überhaupt? Eigener Prozess auf einer Kopie, ohne Verbindungen nach außen */
   const probe = async () => {
     const d = path.join(daten, '.probe'); weg(d); fs.mkdirSync(d); try {
-      for (const t of ['einstellungen.json', 'gaeste.json']) if (fs.existsSync(path.join(O.stufe, t))) fs.copyFileSync(path.join(O.stufe, t), path.join(d, t));
+      for (const t of ['einstellungen.json', 'gaeste.json', 'bestenliste.json']) if (fs.existsSync(path.join(O.stufe, t))) fs.copyFileSync(path.join(O.stufe, t), path.join(d, t));
       const ok = await new Promise(r => { let aus = ''; const p = spawn(process.execPath, [server], { env: { ...process.env, DATA_DIR: d, LS_PROBE: '1' }, windowsHide: true }), t = setTimeout(() => p.kill(), 30e3);
         p.stdout.on('data', x => (aus += x)); p.stderr.on('data', x => (aus += x)); p.on('error', () => { clearTimeout(t); r(false); }); p.on('close', c => { clearTimeout(t); const gut = c === 0 && aus.includes('PROBE OK'); if (!gut) console.error('Sicherung, Probestart:', aus.slice(-1500)); r(gut); }); });
       if (!ok) throw new SicherungsFehler('Mit dieser Sicherung startet Micha’s Saugut Live nicht. Es wurde nichts geändert.');
@@ -148,7 +148,7 @@ export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustar
         const jetzt = Date.now(), text = JSON.stringify(saved(), null, 2), g = geheim(), dateien = [];
         for (const { f, s } of eigene()) { const k = f + '|' + s.size + '|' + s.mtimeMs; if (!crcs.has(k)) crcs.set(k, await pruefsumme(path.join(uploads, f))); dateien.push({ name: 'uploads/' + f, zeit: s.mtimeMs, datei: path.join(uploads, f), bytes: s.size, crc: crcs.get(k) }); }
         const info = { programm: 'Live-Studio', format: FORMAT, at: jetzt, zugaenge: Object.keys(ZUGAENGE).filter(k => g[k]) };
-        return zip([['sicherung.json', JSON.stringify(info, null, 2)], ['einstellungen.json', text], ['gaeste.json', JSON.stringify(gaeste())]].map(([name, t]) => ({ name, zeit: jetzt, daten: Buffer.from(t) })).concat(dateien));
+        return zip([['sicherung.json', JSON.stringify(info, null, 2)], ['einstellungen.json', text], ['gaeste.json', JSON.stringify(gaeste())], ['bestenliste.json', JSON.stringify(bestenliste())]].map(([name, t]) => ({ name, zeit: jetzt, daten: Buffer.from(t) })).concat(dateien));
       });
       const d = new Date(), z = n => String(n).padStart(2, '0');
       res.writeHead(200, { 'content-type': 'application/zip', 'content-length': paket.bytes, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="Live-Studio-Sicherung-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.zip"` });
@@ -164,7 +164,7 @@ export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustar
         fs.mkdirSync(path.join(O.stufe, 'uploads'), { recursive: true }); await klein('sicherung.json', 1e5); const info = lesen(path.join(O.stufe, 'sicherung.json')); weg(path.join(O.stufe, 'sicherung.json'));
         if (!objekt(info) || info.programm !== 'Live-Studio' || !Number.isInteger(info.format)) throw new SicherungsFehler('Das ist keine Sicherung von Micha’s Saugut Live.');
         if (info.format > FORMAT) throw new SicherungsFehler('Die Sicherung stammt aus einer neueren Version. Bitte Live-Studio zuerst aktualisieren.');
-        await klein('einstellungen.json', 50e6); if (l.has('gaeste.json')) { await klein('gaeste.json', 50e6); if (!objekt(lesen(path.join(O.stufe, 'gaeste.json')))) weg(path.join(O.stufe, 'gaeste.json')); }
+        await klein('einstellungen.json', 50e6); for (const t of ['gaeste.json', 'bestenliste.json']) if (l.has(t)) { await klein(t, 50e6); if (!objekt(lesen(path.join(O.stufe, t)))) weg(path.join(O.stufe, t)); }
         for (const e of l.values()) if (e.name.startsWith('uploads/')) await holen(ein, e, path.join(O.stufe, 'uploads', e.name.slice(8)));
         weg(ein); return await vorstellen({ at: Number(info.at) || 0, art: 'datei', zugaenge: Array.isArray(info.zugaenge) ? info.zugaenge : [] });
       } catch (e) { leeren(); throw e; }

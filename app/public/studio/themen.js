@@ -32,7 +32,7 @@ const THEMEN = {
       { ziel: ['vorne', 'banner'], ico: '🏷️', name: 'Logo & Slogans', text: 'Logo oder Schriftzug oben, wechselnde Slogans.', an: 'bannerAn', wort: 'banner kanalname' },
       { ziel: ['vorne', 'chat'], ico: '💬', name: 'Chat', text: 'Chat aller Kanäle gemeinsam im Bild.', knopf: ['chat', 'chat'], wort: 'nachrichten' },
       { ziel: ['vorne', 'ziel', 'zielq'], ico: '🎯', name: 'Tagesziel', text: 'Balken für Likes, Follower, Abos, Bits …', knopf: ['ziel', 'ziel'], wort: 'balken goal' },
-      { ziel: ['vorne', 'top', 'topq'], ico: '🏆', name: 'Top-Listen', text: 'Beste Unterstützer, Liker, Geschenke, Bits.', knopf: ['top', 'top'], wort: 'rangliste top 3 10' },
+      { ziel: ['vorne', 'top', 'topq'], ico: '🏆', name: 'Top-Listen', text: 'Beste Unterstützer, Liker, Geschenke, Bits.', knopf: ['top', 'top'], wort: 'rangliste top 3 10 zeitraum zeitfenster woche monat supporter' },
       { ziel: ['vorne', 'glas'], ico: '🫙', name: 'Danke-Glas', text: 'Geschenke fallen in ein Glas.', knopf: ['glas', 'glas'], wort: 'sammeln' },
       { ziel: ['vorne', 'streamprint', 'streamprintq'], ico: '🧾', name: 'Bondrucker', text: 'Jede Unterstützung kommt als Kassenzettel.', knopf: ['streamprint', 'streamprint'], wort: 'streamprint zettel drucker' },
       { ziel: ['vorne', 'discord'], ico: '🎧', name: 'Discord', text: 'Adresse, QR-Code und Mitgliederzahl.', knopf: ['discord', 'discord'], wort: 'qr einladung' },

@@ -1172,7 +1172,7 @@ const topD = (k, d) => D[(FORMAT === 'quer' ? 'topQ' : 'top') + k] ?? d;
 { const s = topBox.style; s.setProperty('--toX', num(topD('X'), FORMAT === 'quer' ? 14 : 74) + '%'); s.setProperty('--toY', num(topD('Y'), FORMAT === 'quer' ? 28 : 34) + '%'); }
 const topZahl = () => Math.max(1, Math.min(10, Math.round(num(D.topAnzahl, 3))));
 function topGroesse() {   // Schrift richtet sich nach Breite, Höhe und Anzahl der Plätze, damit immer alle Zeilen hineinpassen
-  const l = lageVon('top') || {}, q = FORMAT === 'quer', f = num(topD('Groesse'), 100) / 100, t = num(D.topSchrift, 100) / 100, em = 3.6 + 3.05 * topZahl(), H = innerHeight, b = l.b ? l.b / 100 * innerWidth : (q ? Math.min(.24 * innerWidth, .44 * H) : Math.min(.46 * innerWidth, .27 * H)) * f;
+  const l = lageVon('top') || {}, q = FORMAT === 'quer', f = num(topD('Groesse'), 100) / 100, t = num(D.topSchrift, 100) / 100, em = 3.6 + ((topStand && topStand.zeit || {})[FORMAT] ? 1.5 : 0) + 3.05 * topZahl(), H = innerHeight, b = l.b ? l.b / 100 * innerWidth : (q ? Math.min(.24 * innerWidth, .44 * H) : Math.min(.46 * innerWidth, .27 * H)) * f;
   const fs = Math.min((l.h ? l.h / 100 : q ? .48 : .32) * H / em, l.b || l.h ? b / 14 * t : (q ? .025 : .0175) * H * f * t); Object.assign(topBox.style, { width: b.toFixed(1) + 'px', height: l.h ? (l.h / 100 * H).toFixed(1) + 'px' : '', fontSize: fs.toFixed(2) + 'px' });
 }
 addEventListener('resize', topGroesse);
@@ -1180,7 +1180,7 @@ function topListen() { return Object.keys(TOP_TEXT).filter(a => topD('_' + a, TO
 function topPausieren(ausser) { for (const id of Object.keys(TOP_MIT)) if (LAGEN[id].huelle) LAGEN[id].huelle.classList.toggle('pausiert', ausser !== null && !!topD('_mit_' + id, false) && id !== ausser); }
 function topMalen(art) {
   const l = topStand[FORMAT][art];
-  topBox.replaceChildren(el('h3', '', String(D['topTitel_' + art] || TOP_TEXT[art]).replace('{N}', String(topZahl()))), ...l.map((u, i) => {
+  topBox.replaceChildren(el('h3', '', String(D['topTitel_' + art] || TOP_TEXT[art]).replace('{N}', String(topZahl()))), ...((topStand.zeit || {})[FORMAT] ? [el('div', 'top-zeit', topStand.zeit[FORMAT])] : []), ...l.map((u, i) => {
     const z = el('div', 'top-zeile p' + (i + 1)), b = el('div', 'top-bild', [...String(u.name)][0] || '?'), n = el('div', 'top-name'), t = el('div'); const ico = pfIcon(u.plattform, 'i'); if (ico) n.append(ico); n.append(el('span', '', u.name)); t.style.minWidth = 0; t.append(n, el('div', 'top-wert', u.text));
     if (/^https:\/\//.test(u.bild || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.onload = () => b.replaceChildren(im); im.src = u.bild; }
     z.append(el('div', 'top-platz' + (i > 2 ? ' zahl' : ''), ['🥇', '🥈', '🥉'][i] || (i + 1) + '.'), b, t); return z; }));
@@ -1196,7 +1196,7 @@ function topWeiter() {   // nächste Station; alles über Namen statt Nummern, w
   const war = topBox.classList.contains('show'); topBox.classList.remove('show'); clearTimeout(topWarte); topWarte = setTimeout(() => { if (topJetzt === neu) { topMalen(neu); topBox.classList.add('show'); } }, war ? 480 : 60);
 }
 function topNeu(x) {
-  const vorher = !!(topStand && topStand.an); topStand = x.stand;
+  const vorher = !!(topStand && topStand.an); topStand = x.stand; topGroesse();
   if (x.runde) { topAus(); topRunde = true; topWeiter(); return; }
   if (!topStand.an && !topRunde) { topAus(); return; }
   if (!topT || (topStand.an && !vorher && !topRunde)) { topJetzt = ''; topWeiter(); return; }

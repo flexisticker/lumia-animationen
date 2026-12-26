@@ -315,6 +315,7 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
   for (const [q, b, std, kan] of [['', 'top', ['unterstuetzer', 'liker'], 'nur TikTok'], ['Q', 'topq', ['unterstuetzer', 'bits'], 'nur Twitch und YouTube']]) {
     for (const [id, l] of [['unterstuetzer', 'Top-Unterstützer (Geschenke, Bits, Abos, Super Chats, Raids)'], ['liker', 'Top-Liker (TikTok)'], ['muenzen', 'Top-Geschenke (TikTok-Münzen)'], ['bits', 'Top-Bits (Twitch)']]) add(`top${q}_${id}`, { type: 'checkbox', label: 'Zeigen: ' + l, value: std.includes(id), ...vis(b) });
     for (const [id, l] of [['ziel', 'Tagesziel'], ['glas', 'Danke-Glas'], ['sp', 'Bondrucker']]) add(`top${q}_mit_${id}`, { type: 'checkbox', label: `Im Wechsel mit: ${l} (ist dann nur zu sehen, wenn es an der Reihe ist)`, value: false, ...vis(b) });
+    add(`top${q}Zeit`, { type: 'dropdown', label: 'Welcher Zeitraum zählt?', value: 'stream', options: { stream: 'Dieser Stream', heute: 'Heute', 7: 'Letzte 7 Tage', 30: 'Letzte 30 Tage', monat: 'Dieser Monat', gesamt: 'Insgesamt' }, ...vis(b) });
     add(`top${q}Kanal`, { type: 'dropdown', label: 'Wer zählt mit?', value: 'alle', options: { alle: 'Zuschauer von allen Plattformen', eigen: kan }, ...vis(b) });
   }
   for (const [id, l, t] of [['unterstuetzer', 'Unterstützer', '🏆 Top {N} Unterstützer'], ['liker', 'Liker', '❤️ Top {N} Liker'], ['muenzen', 'Geschenke', '🎁 Top {N} Geschenke'], ['bits', 'Bits', '💎 Top {N} Bits']]) add('topTitel_' + id, { type: 'input', label: `Überschrift ${l} ({N} = Anzahl)`, value: t, ...vis('top') });
