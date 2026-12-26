@@ -10,25 +10,16 @@ RUN npm ci --ignore-scripts --omit=dev
 
 FROM node:22-alpine
 WORKDIR /app
-COPY app/server.mjs ./server.mjs
-COPY app/streamlabs.mjs ./streamlabs.mjs
-COPY app/alarme.mjs ./alarme.mjs
-COPY app/rad.mjs ./rad.mjs
-COPY app/gaeste.mjs ./gaeste.mjs
-COPY app/zuschauer.mjs ./zuschauer.mjs
-COPY app/mod.mjs ./mod.mjs
-COPY app/silvester.mjs ./silvester.mjs
-COPY app/startklar.mjs ./startklar.mjs
-COPY app/glas.mjs ./glas.mjs
-COPY app/lagen.mjs ./lagen.mjs
-COPY app/stimme.mjs ./stimme.mjs
-COPY app/programm.mjs ./programm.mjs
-COPY app/quellen.mjs ./quellen.mjs
-COPY app/obs-einrichten.mjs app/kanaele.mjs ./obs-einrichten.mjs
+# alle Programmdateien, nicht einzeln – eine vergessene Datei hieße: Container startet nicht
+COPY app/*.mjs ./
 COPY --from=stimme /stimme ./stimme
 COPY app/public ./public
 COPY medien ./medien
 ENV PORT=8080 DATA_DIR=/data MEDIA_DIR=/app/medien NODE_ENV=production
+# Probestart: startet das Programm nicht, bricht der Bau ab und das alte Image bleibt
+RUN DATA_DIR=/tmp/probe PORT=8099 node server.mjs & p=$!; n=0; \
+ until wget -q -O /dev/null http://127.0.0.1:8099/api/settings; do n=$((n+1)); [ $n -lt 60 ] && kill -0 $p || exit 1; sleep 1; done; \
+ kill $p; rm -rf /tmp/probe
 VOLUME /data
 EXPOSE 8080
 CMD ["node", "server.mjs"]
