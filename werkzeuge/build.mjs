@@ -455,7 +455,7 @@ fs.writeFileSync(A + 'aktion/index.html', page('aktion', 'Micha’s Saugut Live 
   knoepfe.filter(a => a.gruppe !== 'knopf').map(a => ({ id: a.id, label: a.label, gruppe: a.gruppe, ab: a.ab, geschenk: (a.match || [])[0] || a.label })))
   .replace('<head>', '<head><link rel="icon" href="/icon-klein.png"><link rel="manifest" href="/aktion/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#120c1f"><link rel="apple-touch-icon" href="/icon.png?v=2">'));
 fs.writeFileSync(A + 'aktion/manifest.json', JSON.stringify({ name: 'Micha’s Saugut Live – Steuerung', short_name: 'Micha’s Saugut Live', start_url: '/aktion', display: 'standalone', background_color: '#120c1f', theme_color: '#120c1f', icons: [{ src: '/icon.png?v=2', sizes: '256x256', type: 'image/png' }] }));
-for (const f of ['index.html', 'studio.js']) fs.writeFileSync(A + 'studio/' + f, read('app/web/studio/' + f));
+for (const f of ['index.html', 'themen.js', 'studio.js']) fs.writeFileSync(A + 'studio/' + f, read('app/web/studio/' + f));
 fs.writeFileSync(A + 'schema/vorne-data.json', JSON.stringify(data));
 fs.writeFileSync(A + 'schema/aktion-data.json', JSON.stringify(Object.fromEntries(Object.entries(acfg).map(([k, f]) => [k, f.value]))));
 fs.writeFileSync(A + 'schema/hinten-data.json', JSON.stringify(Object.fromEntries(Object.entries(hcfg).map(([k, f]) => [k, f.value ?? '']))));

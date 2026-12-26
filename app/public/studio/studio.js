@@ -5,7 +5,9 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k)); return e; };
 const post = (url, data, raw) => fetch(url, { method: 'POST', headers: raw ? { 'x-mm': '1' } : { 'content-type': 'application/json', 'x-mm': '1' }, body: raw ? data : JSON.stringify(data) });
 let S = null, SCHEMA = null, LIST = [];
-const page = { id: location.hash.slice(1) || 'start', tab: {} };
+const page = { id: 'start', tab: {} };
+const ausAdresse = () => { const [id, tab] = decodeURIComponent(location.hash.slice(1)).split('/'); page.id = id || 'start'; if (tab) page.tab[id] = tab; }; try { ausAdresse(); } catch {}
+const adresse = () => page.id + (SCHEMA && (SCHEMA[page.id] || {}).bereich && page.tab[page.id] ? '/' + page.tab[page.id] : '');
 
 async function load() {
   [S, SCHEMA] = await Promise.all([fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()), fetch('/schema/schema.json').then(r => r.json())]);
@@ -13,12 +15,6 @@ async function load() {
   if ((!S.kanalNamen.length && page.id !== 'sicherung') || (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash)) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
   renderNav(); render();
 }
-const NAV = [
-  ['Live', [['start', '🏠', 'Übersicht'], ['anleitung', '🧭', 'Geführte Einrichtung'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
-  ['Aussehen', [['ansicht', '📐', 'Bildschirm-Ansicht'], ['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung'], ['stinger', '🎞️', 'Szenen-Übergänge (OBS)']]],
-  ['Verbindungen', [['lumia', '🔌', 'Alarme & Chat (Quellen)'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
-  ['Daten', [['sicherung', '💾', 'Sicherung']]],
-];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
   if (!S) return 'aus';
@@ -34,27 +30,70 @@ function ampel(id) {
 }
 // Windows-Fassung: eigene Seite für Updates und Lizenz; was es nur auf dem Unraid-Server gibt, entfällt (dort rechnet alles der PC selbst)
 const NUR_SERVER = ['dienste', 'render'];
-const navFuer = eintraege => S && S.programm && S.programm.an ? eintraege.filter(e => !NUR_SERVER.includes(e[0])) : eintraege;
-function go(id) { page.id = id; location.hash = id; renderNav(); render(); scrollTo(0, 0); }
+const gibtEs = id => S && S.programm && S.programm.an ? !NUR_SERVER.includes(id) : id !== 'programm';
+// Alle Kacheln flach, je mit ihrer Übersichtsseite
+const KACHELN = Object.entries(THEMEN).flatMap(([seite, t]) => t.gruppen.flatMap(([, l]) => l.map(k => ({ ...k, seite }))));
+const kachelZu = (id, tab) => { const t = tab || (page.von && page.von.id === id && page.von.seite); return KACHELN.filter(k => k.ziel[0] === id && (!k.ziel[1] || k.ziel[1] === tab || k.ziel[2] === tab)).sort((a, b) => (b.seite === t) - (a.seite === t))[0]; };
+const reiter = id => page.tab[id] || (((SCHEMA[id] || {}).bereich || {}).value);
+function go(id, tab, feld) {
+  if (THEMEN[page.id]) page.von = { id, seite: page.id };
+  page.id = id; if (tab) page.tab[id] = tab; page.feld = feld || null; if (feld) aufklappen(feld);
+  if (decodeURIComponent(location.hash.slice(1)) !== adresse()) location.hash = adresse();
+  renderNav(); render(); if (!feld) scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { if (!S || decodeURIComponent(location.hash.slice(1)) === adresse()) return; try { ausAdresse(); } catch { return; } page.feld = null; renderNav(); render(); scrollTo(0, 0); });   // „Zurück“ im Browser
 function toast(text, art) {
   let t = $('#toast'); if (!t) { t = h('div', { id: 'toast' }); document.body.append(t); }
   t.textContent = text; t.className = 'show ' + (art || ''); clearTimeout(t.tm); t.tm = setTimeout(() => (t.className = ''), 2200);
 }
 const vorschau = src => src ? src + (src.includes('#') ? '' : '#t=1.2') : src;   // Vorschaubild aus der Mitte statt schwarzem ersten Bild
+const renderNavRuhig = () => { if ((document.activeElement || {}).id !== 'suche') renderNav(); };   // Suche beim Tippen nicht wegzeichnen
 function renderNav() {
   const nav = $('#nav'); nav.innerHTML = '';
   nav.append(h('a', { class: 'steuer', href: '/aktion' }, '🎛️ Steuerung öffnen'));
   if ((S.profile || []).length === 1 && (S.kanalNamen || []).length) nav.append(h('div', { class: 'kanalbox', id: 'kanal-einer' }, h('b', {}, S.kanal)));
   if ((S.profile || []).length > 1) {
-  const sel = h('select', { class: 'kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
-  for (const p of S.profile || []) { const o = h('option', { value: p.id }, 'Kanal: ' + p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
-  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte (Banner, Slogans, Ansagen, Logo, Discord-Adresse). Alles andere – Hintergrund, Musik, Licht – gilt für beide und kommt aus „Was läuft gerade“.')));
+  const sel = h('select', { class: 'kanal', 'aria-label': 'Kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
+  for (const p of S.profile || []) { const o = h('option', { value: p.id }, p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
+  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte und Logo.')));
   }
-  for (const [gruppe, liste] of [...NAV, ...(S.programm && S.programm.an ? [['Programm', [['programm', '⬆️', 'Programm & Updates']]]] : [])]) { const eintraege = navFuer(liste);
-    nav.append(h('div', { class: 'gruppe' }, gruppe));
-    for (const [id, ico, label] of eintraege) { const a = ampel(id);
-      nav.append(h('button', { class: page.id === id ? 'on' : '', onclick: () => go(id) }, h('span', { class: 'ico' }, ico), h('span', { class: 'txt' }, label), a ? h('i', { class: 'dot ' + a, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[a] }) : null)); }
-  }
+  nav.append(sucheFeld());
+  const k = kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null), direkt = MENUE.some(([id]) => id === page.id), an = direkt ? page.id : k ? k.seite : 'start';
+  const probleme = ['lumia', 'obs', 'licht', 'sprache', 'dienste', 'quellen'].filter(gibtEs).map(ampel), punkt = probleme.includes('err') ? 'err' : probleme.includes('warn') ? 'warn' : 'ok';
+  for (const [id, ico, label] of MENUE) nav.append(h('button', { class: id === an ? 'on' : '', 'data-seite': id, 'aria-current': id === an ? 'page' : null, onclick: () => go(id) }, h('span', { class: 'ico' }, ico), h('span', { class: 'txt' }, label),
+    id === 'verbindungen' ? h('i', { class: 'dot ' + punkt, title: { ok: 'alles gut', warn: 'etwas fehlt noch', err: 'Problem bei einer Verbindung' }[punkt] }) : null));
+}
+// ---------- Suche: Seiten, Themen und einzelne Einstellungen ----------
+const suchForm = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+let suchText = '', SUCHE = null;
+function suchListe() {
+  if (SUCHE) return SUCHE; const l = [];
+  for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
+  for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => go(k.ziel[0], k.ziel[1]), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
+  for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
+    const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
+    const name = a ? f.label.replace(a[1] === 'an' ? /: an$/ : /: eigenes Video.*$/, a[1] === 'an' ? '' : ': eigenes Video') : f.label.split(' (')[0]; if (a && a[1] === 'v' && !SCHEMA[b]['an_' + a[2]]) continue;
+    l.push({ ico: k.ico, name, wo: k.name + (tab === k.ziel[2] ? ' (quer)' : ''), los: () => go(b, tab, key), t: name + ' ' + f.label + ' ' + k.name, rang: 2 }); }
+  for (const x of l) x.t = suchForm(x.t); return (SUCHE = l);
+}
+function sucheFeld() {
+  const liste = h('div', { class: 'treffer', role: 'listbox' }), feld = h('input', { type: 'search', id: 'suche', placeholder: '🔍 Einstellung suchen …', 'aria-label': 'Einstellung suchen', autocomplete: 'off' }); feld.value = suchText;
+  const zeig = () => { const w = suchForm(feld.value).split(/\s+/).filter(Boolean); suchText = feld.value; if (!w.length) return liste.replaceChildren();
+    const f = suchListe().filter(x => w.every(y => x.t.includes(y))).map(x => [x.rang + (suchForm(x.name).includes(w[0]) ? 0 : 1.5), x]).sort((a, b) => a[0] - b[0]).slice(0, 14).map(x => x[1]);
+    liste.replaceChildren(...(f.length ? f.map(x => h('button', { role: 'option', onclick: () => { suchText = ''; x.los(); } }, h('span', { class: 'ico' }, x.ico), h('span', { class: 'txt' }, x.name, x.wo ? h('small', {}, x.wo) : null))) : [h('p', { class: 'hint' }, 'Nichts gefunden. Versuch ein anderes Wort.')])); };
+  feld.oninput = zeig; feld.onkeydown = e => { if (e.key === 'Enter') { const b = $('button', liste); if (b) b.click(); } if (e.key === 'Escape') { feld.value = ''; zeig(); } }; zeig();
+  return h('div', { class: 'suche' }, feld, liste);
+}
+// ---------- Übersichtsseiten mit Kacheln ----------
+async function schalten(id, label) { const r = await post('/api/aktion', { id, label }), d = await r.json().catch(() => ({})); toast(d.label || (r.ok ? '✓' : 'Hat nicht geklappt'), r.ok ? '' : 'warn'); }
+function themenSeite(m, seite) {
+  const T = THEMEN[seite], F = S.fensterSicht || {};
+  m.append(h('h1', {}, T.titel), h('p', { class: 'hint' }, T.text));
+  for (const [name, liste] of T.gruppen) { const da = liste.filter(k => gibtEs(k.ziel[0])); if (!da.length) continue; if (name) m.append(h('h2', {}, name));
+    m.append(h('div', { class: 'themen' }, ...da.map(k => { const amp = seite === 'verbindungen' ? ampel(k.ziel[0]) : '';
+      let schalter = null; const an = k.an ? S.vorne[k.an] !== false && !!S.vorne[k.an] : k.knopf ? !!F[k.knopf[1]] : null;
+      if (an !== null) { schalter = h('button', { class: 'ea' + (an ? ' an' : ''), role: 'switch', 'aria-checked': String(an), 'aria-label': k.name, title: an ? 'Ausschalten' : 'Einschalten', onclick: async e => { e.stopPropagation(); if (k.an) { queueSave('vorne', k.an, !an); render(); } else await schalten(k.knopf[0], k.name); } }, an ? 'an' : 'aus'); }
+      return h('div', { class: 'thema' + (amp ? ' ' + amp : '') }, h('button', { class: 'th-auf', onclick: () => go(k.ziel[0], k.ziel[1]) }, h('span', { class: 'ico' }, k.ico), h('b', {}, k.name), h('small', {}, k.text)), schalter, amp ? h('i', { class: 'dot ' + amp, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[amp] }) : null); }))); }
 }
 function status(st) {
   const map = { verbunden: ['ok', 'verbunden'], verbinde: ['warn', 'verbinde …'], getrennt: ['err', 'getrennt'], fehler: ['err', 'Fehler'], aus: ['', 'aus'] };
@@ -65,19 +104,19 @@ function render() {
   const m = $('#main'); m.innerHTML = '';
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
-  ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
-    ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
-    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage }[page.id] || start)(m);
+  { const k = !MENUE.some(([id]) => id === page.id) && kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null); if (k) m.append(h('p', { class: 'pfad' }, h('a', { href: '#' + k.seite, onclick: e => { e.preventDefault(); go(k.seite); } }, '← ' + THEMEN[k.seite].titel))); }
+  if (THEMEN[page.id]) return themenSeite(m, page.id);
+  ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
+    ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten'),
+    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
-  m.append(h('h1', {}, 'Übersicht'), h('p', { class: 'hint' }, 'Alles auf einen Blick: Was ist verbunden, was ist gerade zu sehen? Rot oder gelb = dort fehlt noch etwas – einfach auf „Einrichten“ tippen.'));
+  m.append(h('h1', {}, 'Übersicht'), h('p', { class: 'hint' }, 'Was ist verbunden, was läuft gerade? Rot oder gelb: antippen und einrichten.'));
   const q = S.quellenListe || [], zahl = (r, f) => q.filter(x => x.rolle === r && (!f || x.format === f)).length;
-  const kachel = (id, ico, titel, text) => { const a = ampel(id);
-    return h('div', { class: 'kachel ' + a }, h('div', { class: 'k-kopf' }, h('span', { class: 'ico' }, ico), h('b', {}, titel), h('i', { class: 'dot ' + a })),
-      h('div', { class: 'k-text' }, text), h('button', { class: 'b' + (a === 'ok' ? '' : ' p'), onclick: () => go(id) }, a === 'ok' ? 'Öffnen' : 'Einrichten →')); };
+  const kachel = (id, ico, titel, text) => { const a = ampel(id); return h('button', { class: 'stand ' + a, title: text, onclick: () => go(id) }, h('i', { class: 'dot ' + a }), h('span', {}, h('b', {}, ico + ' ' + titel), h('small', {}, text))); };
   const L = S.status, O = S.obsStatus || {}, H = S.hue || {};
-  m.append(h('div', { class: 'kacheln' },
+  m.append(h('div', { class: 'staende' },
     kachel('lumia', '🔌', 'Alarme (' + (L.namen || 'Lumia') + ')', ampel('lumia') === 'aus' ? 'Aus – ohne Quelle kommen keine TikTok-/Twitch-Ereignisse an.' : L.status === 'verbunden' ? 'Verbunden · ' + (L.ereignisse || 0) + ' Ereignisse seit dem Start' : (L.fehler || 'Nicht verbunden')),
     kachel('obs', '🎥', S.obs.app === 'streamlabs' ? 'Streamlabs' : 'OBS', !S.obs.an ? 'Aus – Szenenwechsel und Quellen schalten gehen nur mit OBS-Kopplung.' : O.status === 'verbunden' ? 'Verbunden · Szene „' + (O.aktuell || '?') + '“' : (O.fehler || 'Nicht verbunden')),
     kachel('licht', '💡', 'Licht (Hue)', !H.gekoppelt ? 'Noch nicht gekoppelt.' : !H.an ? 'Gekoppelt, aber aus.' : H.status === 'fehler' ? H.fehler : (H.lampen || []).length + ' Lampe(n) · ' + (H.live ? 'folgt dem Stream' : 'pausiert')),
@@ -86,7 +125,7 @@ function start(m) {
   if (!S.einrichtungFertig) m.append(h('div', { class: 'card', id: 'einr-hinweis' }, h('b', {}, '🧭 Neu hier?'), h('p', { class: 'hint' }, 'Die geführte Einrichtung geht mit dir Schritt für Schritt durch: Programme und Plugins, OBS, Alarme und Chat, Browserquellen, Kameras und Tablet.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('anleitung') }, 'Einrichtung starten'), h('button', { class: 'b', onclick: async () => { await post('/api/einrichtung', { fertig: true }); S.einrichtungFertig = true; render(); } }, 'Brauche ich nicht'))));
   startklarKarte(m);
   // Was läuft gerade (ersetzt den alten Modus): Schnellwahl nach Kategorien
-  m.append(h('h2', {}, 'Was läuft gerade'));
+  m.append(h('h2', {}, 'Hintergründe & Spiele'));
   for (const k of [...(S.kategorien || []), { id: null, name: 'Sonstiges', ico: '✨' }]) {
     const eintraege = (S.spiele || []).filter(g => (k.id === null ? !(S.kategorien || []).some(x => x.id === g.kategorie) : g.kategorie === k.id));
     if (!eintraege.length) continue;
@@ -115,13 +154,13 @@ function start(m) {
       h('span', {}, (PFN[z.plattform] ? PFN[z.plattform] + ' · ' : '') + zz(z.wert) + ' / ' + zz(z.ziel) + ' ' + z.einheit + (z.stufe ? ' · Stufe ' + (z.stufe + 1) : '')), h('button', { class: 'b', onclick: async () => { await post('/api/ziel', { aktion: 'plus', format: f, nr }); zLaden(); } }, '+10 % (Test)')))))).catch(() => {}); zLaden();
     m.append(h('h2', {}, 'Tagesziel'), zBox, h('div', { class: 'row' },
       h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Tagesziele auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
-      h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert, Texte und Lage stellst du unter Animationen & Einblendungen → „Tagesziel – hochkant“ und „Tagesziel – quer“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
+      h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert und Texte stellst du unter Einblendungen → „Tagesziel“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
   }
   m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['top:zeigen', '🥇 Top 3 einmal zeigen'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));
   m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']]
     .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
-    h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Animationen & Einblendungen → „Geschenk-Effekte“ ein. Musikwunsch per Chat, Abspann und Begrüßung des ersten Chatters haben dort eigene Bereiche.'));
+    h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Mitmachen & Effekte → „Geschenk-Effekte“ ein.'));
   m.append(h('h2', {}, 'Letzte Ereignisse'), h('div', { class: 'card log', id: 'log' }, ...(S.log || []).map(logLine)));
 }
 const logLine = e => h('div', {}, new Date(e.at).toLocaleTimeString('de-DE') + ' · ' + ({ alert: '🎁', aktion: '👆', modus: '🎮', fehler: '⚠️' }[e.art] || '') + ' ' + (e.alert || '') + ' ' + (e.text || '') + (e.quelle ? ' (' + e.quelle + ')' : ''));
@@ -200,7 +239,7 @@ async function renderPage(m) {
 }
 // ---------- Server-Dienste: während des Streams anhalten ----------
 let DIENSTE = null;
-fetch('/api/dienste').then(r => r.json()).then(d => { DIENSTE = d; if (S) renderNav(); }).catch(() => {});
+fetch('/api/dienste').then(r => r.json()).then(d => { DIENSTE = d; if (S) renderNavRuhig(); }).catch(() => {});
 function dienstePage(m) {
   const D = DIENSTE || { einstellungen: {}, liste: [] }, E = D.einstellungen || {};
   const an = h('input', { type: 'checkbox', ...(E.an ? { checked: '' } : {}) });
@@ -236,7 +275,7 @@ function dienstePage(m) {
 // ---------- Sprachausgabe (ElevenLabs) ----------
 function sprachePage(m) {
   const T = S.tts || {};
-  m.append(h('h1', {}, 'Sprachausgabe (Danke)'), h('p', { class: 'hint' }, 'Bei Geschenken, Follows, Subs, Bits und Raids sagt eine Stimme „Danke …“ mit dem Namen. Die Stimme kommt von deinem ElevenLabs-Konto. Der Schlüssel bleibt nur auf deinem Server. Die Texte stellst du unter „Animationen & Einblendungen → Sprachausgabe (Danke)“ ein und schaltest sie dort an.'));
+  m.append(h('h1', {}, 'Sprachausgabe: Stimme'), h('p', { class: 'hint' }, 'Bei Geschenken, Follows, Subs, Bits und Raids sagt eine Stimme „Danke …“ mit dem Namen. Die Stimme kommt von deinem ElevenLabs-Konto. Der Schlüssel bleibt nur auf deinem Server. Die Texte stellst du unter „Alarme & Danke → Danke-Stimme: Texte“ ein und schaltest sie dort an.'));
   const key = h('input', { type: 'password', placeholder: T.schluessel ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : 'API-Schlüssel aus ElevenLabs (Profil → API Keys)' });
   const stimme = h('select', {}, h('option', { value: T.stimme || '' }, T.stimme ? (T.stimmeName || T.stimme) : '– erst Stimmen laden –'));
   const modell = h('select', {}, ...[['eleven_multilingual_v2', 'Multilingual v2 (beste Qualität)'], ['eleven_flash_v2_5', 'Flash v2.5 (schnell, günstig)'], ['eleven_turbo_v2_5', 'Turbo v2.5']]
@@ -611,50 +650,53 @@ function mitmachenPage() {
       () => ({ w: '', a: 'rad' }), l => speichern(k, l.filter(r => r.w).map(r => r.w + ' = ' + r.a).join('\n')), 'Auslöser'),
       h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const r = await (await post('/api/aktion', { id: 'tafel', plattform: titel.toLowerCase() })).json(); toast(r.label); } }, '📋 Infotafel im Stream zeigen'))));
   }
-  const zu = (t, l) => h('button', { class: 'b', onclick: () => { page.tab.vorne = t; go('vorne'); } }, l);
+  const zu = (t, l) => h('button', { class: 'b', onclick: () => go('vorne', t) }, l);
   m.append(h('div', { class: 'card' }, h('h2', {}, 'Feinheiten'), h('p', { class: 'hint' }, 'Platz und Größe im Bild, Ansagetexte, Chat-Befehle (!licht, !rad), Lichtdauer und wie oft die Infotafel erscheint.'), h('div', { class: 'row' }, zu('rad', 'Glücksrad'), zu('mitmachen', 'Licht & Chat-Befehle'), zu('tafel', 'Infotafel'))));
 }
-function settingsPage(bereich, title, hint) {
-  const m = $('#main'); const schema = SCHEMA[bereich];
-  m.append(h('h1', {}, title), h('p', { class: 'hint' }, hint, ' Änderungen gelten sofort in der Browserquelle.'));
-  if (bereich === 'hinten' || bereich === 'vorne') {
-    // Welche Browserquellen sind gerade verbunden – und in welchem Format? (Hochkant = TikTok, Quer = Twitch)
-    const ql = (S.quellenListe || []).filter(q => q.rolle === bereich);
-    const hoch = ql.filter(q => q.format === 'hoch').length, quer = ql.filter(q => q.format === 'quer').length;
-    const o = location.origin;
-    m.append(h('div', { class: 'card' }, h('b', {}, 'Verbundene Quellen „' + bereich + '“: '),
-      h('span', { class: 'pill ' + (hoch ? 'ok' : '') }, 'Hochkant (TikTok): ' + hoch), ' ', h('span', { class: 'pill ' + (quer ? 'ok' : '') }, 'Quer (Twitch): ' + quer),
-      ...ql.map(q => h('div', { class: 'hint' }, '• ' + q.pfad + ' – ' + q.groesse + ' → ' + (q.format === 'quer' ? 'Quer' : 'Hochkant'))),
-      h('p', { class: 'hint' }, 'TikTok-Quelle in OBS/LIVE Studio: ', h('code', {}, o + '/quelle/' + bereich + '-hoch'), ' · Twitch-Quelle: ', h('code', {}, o + '/quelle/' + bereich + '-quer'),
-        '. Nur so bekommen beide Quellen ihre eigenen Einstellungen.')));
-  }
-  const groupField = schema.bereich;
-  let fields = Object.entries(schema).filter(([k]) => k !== 'bereich').sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
-  if (groupField) {
-    const cur = page.tab[bereich] || groupField.value;
-    m.append(h('div', { class: 'tabs' }, ...Object.entries(groupField.options).map(([k, l]) => h('button', { class: k === cur ? 'on' : '', onclick: () => { page.tab[bereich] = k; render(); } }, l))));
-    fields = fields.filter(([, f]) => !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur));
-  }
-  // Lage und Größe gibt es nur noch an einer Stelle: in der Bildschirm-Ansicht (Fenster-Reiter behalten ihre Regler, beide ändern dieselben Werte)
-  const mitLage = bereich === 'vorne' ? fields.some(([k]) => LAGE_FELD.test(k)) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(page.tab.hinten || '');
-  if (bereich === 'vorne') fields = fields.filter(([k]) => !LAGE_FELD.test(k)); if (bereich === 'hinten') fields = fields.filter(([k]) => !/^monQ?(Ecken|Perspektive(Unten)?)$/.test(k));
-  if (mitLage || /^(glas|topq?|discord)$/.test(page.tab[bereich] || '')) m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
-  if (bereich === 'vorne' && page.tab.vorne === 'discord') m.append(discordKarte());
+const VERSTECKT = (b, k) => b === 'vorne' ? LAGE_FELD.test(k) : b === 'hinten' && /^monQ?(Ecken|Perspektive(Unten)?)$/.test(k);   // stellt man in der Bildschirm-Ansicht ein
+const animFeld = (b, k) => b === 'vorne' && /^(an|v|vq|l|ab)_(.+)$/.exec(k);
+const offen = new Set(), aufklappen = feld => { const a = /^(?:an|v|vq|l|ab)_(.+)$/.exec(feld), g = gruppeVon(feld); if (a) offen.add('a:' + a[1]); else if (g) offen.add(g[1]); };
+const klappe = (id, attrs, kopf, inhalt) => { const d = h('details', attrs, h('summary', {}, kopf)), fuellen = () => { if (d.dataset.da) return; d.dataset.da = 1; d.append(inhalt()); };   // Inhalt erst beim Aufklappen (Vorschau-Videos)
+  if (offen.has(id)) { d.open = true; fuellen(); } d.addEventListener('toggle', () => { if (d.open) { offen.add(id); fuellen(); } else offen.delete(id); }); return d; };
+const schonOffen = new Set();
+function settingsPage(bereich) {
+  const m = $('#main'), schema = SCHEMA[bereich], cur = schema.bereich ? reiter(bereich) : null, K = kachelZu(bereich, cur) || { name: cur, text: '', ziel: [bereich, cur], ico: '' }; page.tab[bereich] = cur || undefined;
+  const kopf = h('div', { class: 'row kopf' }, h('h1', {}, K.ico + ' ' + K.name)); m.append(kopf, h('p', { class: 'hint' }, K.text + ' Änderungen gelten sofort.'));
+  if (K.ziel[2]) m.append(h('div', { class: 'tabs format' }, ...[[K.ziel[1], '📱 Hochkant (TikTok)'], [K.ziel[2], '🖥️ Quer (Twitch)']].map(([t, l]) => h('button', { class: t === cur ? 'on' : '', 'data-tab': t, onclick: () => go(bereich, t) }, l))));
+  let fields = Object.entries(schema).filter(([k, f]) => k !== 'bereich' && !VERSTECKT(bereich, k) && (!cur || !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur))).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
+  const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
+  if (mitLage) kopf.append(h('button', { class: 'b', title: 'Mit der Maus schieben, drehen und vergrößern', onclick: () => go('ansicht') }, '📐 Im Bild verschieben'));
+  if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte());
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const t = page.tab[bereich], quer = t.endsWith('q'), ql = (S.quellenListe || []).filter(q => q.rolle === 'hinten');
     const passend = ql.filter(q => q.format === (quer ? 'quer' : 'hoch')).length, andere = ql.length - passend;
     if (!passend) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Keine ' + (quer ? 'Quer-' : 'Hochkant-') + 'Quelle verbunden'),
-      h('p', {}, 'Änderungen in diesem Reiter siehst du nur in einer Quelle mit der Adresse ', h('code', {}, location.origin + '/quelle/hinten-' + (quer ? 'quer' : 'hoch')), '. ',
-        andere ? 'Deine verbundene Quelle ist ' + (quer ? 'hochkant' : 'quer') + ' – stell im Reiter „' + (quer ? t.slice(0, 2) === 'f1' ? 'Spielfenster – TikTok (hochkant)' : 'Fenster 2 – hochkant' : t === 'f1' ? 'Spielfenster – Twitch (quer)' : 'Fenster 2 – quer') + '“ ein oder ändere in OBS die Adresse der Quelle.' : 'Gerade ist gar keine Hintergrund-Quelle verbunden (OBS offen?).')));
+      h('p', {}, 'Änderungen für dieses Format siehst du nur in einer Quelle mit der Adresse ', h('code', {}, location.origin + '/quelle/hinten-' + (quer ? 'quer' : 'hoch')), '. ',
+        andere ? 'Deine verbundene Quelle ist ' + (quer ? 'hochkant' : 'quer') + ' – wechsle hier oben auf „' + (quer ? 'Hochkant' : 'Quer') + '“ oder ändere in OBS die Adresse der Quelle.' : 'Gerade ist gar keine Hintergrund-Quelle verbunden (OBS offen?).')));
   }
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const k = { 1: 'spiel', 2: 'drucker', 3: 'schreibtisch' }[page.tab[bereich][1]], q = String((S.obs.quellen || {})[k] || '').split('\n').filter(Boolean).join(' + ');
     m.append(h('div', { class: 'card info' }, '🎥 OBS-Quelle(n) zu diesem Fenster: ', q ? h('b', {}, q) : h('i', {}, 'keine – Fenster blendet nur den Hintergrund aus'), ' ',
       h('button', { class: 'b', onclick: () => go('obs') }, q ? 'ändern' : 'Quelle zuordnen →')));
   }
-  const card = h('div', { class: 'card' }); for (const [k, f] of fields) card.append(field(f.label, control(bereich, k, f)));
-  m.append(card, h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { if (confirm('Alle Einstellungen dieses Bereichs auf Standard zurücksetzen?')) { await post('/api/settings', { reset: bereich }); await reload(); } } }, 'Alles auf Standard')));
+  // Wichtiges oben, der Rest in Gruppen zum Aufklappen; Animationen als Liste (an/aus, Lautstärke, eigenes Video)
+  const zeile = ([k, f]) => { const z = field(f.label, control(bereich, k, f)); z.dataset.feld = k; return z; }, haupt = [], gruppen = new Map(), anims = new Map();
+  for (const x of fields) { const a = animFeld(bereich, x[0]), g = !a && gruppeVon(x[0]); if (a) { if (!anims.has(a[2])) anims.set(a[2], []); anims.get(a[2]).push(x); } else if (g) { if (!gruppen.has(g[1])) gruppen.set(g[1], { offen: g[2], liste: [] }); gruppen.get(g[1]).liste.push(x); } else haupt.push(x); }
+  if (!haupt.length && gruppen.size === 1) { haupt.push(...[...gruppen.values()][0].liste); gruppen.clear(); }
+  if (haupt.length) m.append(h('div', { class: 'card' }, ...haupt.map(zeile)));
+  const g1 = (name, g) => { if (g.offen && !g.gesehen && !schonOffen.has(bereich + cur + name)) { schonOffen.add(bereich + cur + name); offen.add(name); } m.append(klappe(name, { class: 'card sek' }, name, () => h('div', {}, ...g.liste.map(zeile)))); };
+  for (const [name, g] of gruppen) if (name !== TECHNIK) g1(name, g);
+  if (anims.size) m.append(h('h2', {}, anims.size + ' Animationen'), h('div', { class: 'anis' }, ...[...anims].map(([id, l]) => { const a = LIST.find(x => x.id === id) || { id, datei: id + '.mp4' }, an = l.find(([k]) => k === 'an_' + id), eigen = S[bereich]['v_' + id] || S[bereich]['vq_' + id], name = a.label || (an ? an[1].label.replace(/: an$/, '') : id);
+    const kasten = an ? control(bereich, 'an_' + id, an[1]) : null; if (kasten) { kasten.title = 'Animation an/aus'; kasten.setAttribute('aria-label', name + ' an/aus'); }
+    const k = klappe('a:' + id, { class: 'ani', 'data-ani': id }, h('span', { class: 'ani-kopf' }, kasten, h('b', {}, name), eigen ? h('small', {}, 'eigenes Video') : null, h('button', { class: 'b', title: 'Mit Ton ansehen', onclick: e => { e.preventDefault(); vorspielen(a, name); } }, '▶')), () => h('div', {}, ...l.filter(([k]) => k !== 'an_' + id).map(([k, f]) => zeile([k, { ...f, label: f.label.startsWith(name + ': ') ? f.label.slice(name.length + 2).replace(/^./, c => c.toUpperCase()) : f.label }]))));
+    return k; })));
+  if (gruppen.has(TECHNIK)) g1(TECHNIK, gruppen.get(TECHNIK));
+  if (bereich !== 'aktion') { const ql = (S.quellenListe || []).filter(q => q.rolle === bereich), hoch = ql.filter(q => q.format === 'hoch').length, quer = ql.filter(q => q.format === 'quer').length;
+    m.append(h('p', { class: 'hint quellzeile' }, 'Verbunden: ', h('span', { class: 'pill ' + (hoch ? 'ok' : '') }, 'Hochkant ' + hoch), ' ', h('span', { class: 'pill ' + (quer ? 'ok' : '') }, 'Quer ' + quer), ' ', h('a', { href: '#quellen', onclick: e => { e.preventDefault(); go('quellen'); } }, 'Adressen für OBS'))); }
+  // Nur diese Seite zurücksetzen – nicht alles auf einmal
+  m.append(h('div', { class: 'row' }, h('button', { class: 'b', id: 'seite-standard', onclick: async () => { if (!confirm('„' + K.name + '“ auf die Vorgaben zurücksetzen (auch eigene Texte und Videos dieser Seite)? Alle anderen Seiten bleiben, wie sie sind.')) return; const r = await post('/api/settings', { standard: { bereich, felder: fields.map(([k]) => k) } }); toast(r.ok ? '✓ Zurückgesetzt' : 'Hat nicht geklappt', r.ok ? '' : 'warn'); await reload(); } }, 'Diese Seite auf Standard')));
+  if (page.feld) { const f = page.feld, a = animFeld(bereich, f); setTimeout(() => { const z = $('[data-feld="' + f + '"]') || (a && $('[data-ani="' + a[2] + '"]')); if (z) { z.scrollIntoView({ block: 'center' }); z.classList.add('blink'); } }, 30); page.feld = null; }
 }
 // ---------- Spiele & OBS ----------
 function obsStatusPill(st) {
@@ -722,7 +764,7 @@ function obsPage(m) {
   m.append(h('h2', {}, 'Welche OBS-Quelle gehört zu welchem Fenster?'), h('div', { class: 'card' }, dl,
     h('p', { class: 'hint' }, 'Ist ein Fenster zu, werden alle eingetragenen Quellen in OBS ausgeblendet (in allen Szenen und Gruppen, in denen sie vorkommen) – und beim Öffnen wieder eingeblendet. Mehrere Quellen je Fenster möglich, z. B. Hauptbild + eigene Quelle fürs Hochkant-Bild. Spart Rechenleistung, z. B. bei Kameras. Leer lassen = nicht mitschalten. Wird sofort gespeichert.'),
     h('label', { class: 'row', style: 'gap:8px;align-items:center;margin:6px 0 10px' }, h('input', { type: 'checkbox', ...(S.obs.lage !== false ? { checked: '' } : {}), onchange: async e => { await post('/api/obs/quellen', { lage: e.target.checked }); S.obs.lage = e.target.checked; toast(e.target.checked ? 'Lage & Größe werden in OBS mitgeführt' : 'Lage & Größe nicht mehr mitführen'); } }),
-      h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel, Drucker und Schreibtisch werden in OBS genau in ihr Fenster gesetzt (Breite/Höhe/Mitte aus „Hintergrund & Kameras“). Aus = du stellst die Quellen in OBS selbst ein.')),
+      h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel, Drucker und Schreibtisch werden in OBS genau in ihr Fenster gesetzt (Lage und Größe aus der Bildschirm-Ansicht). Aus = du stellst die Quellen in OBS selbst ein.')),
     zeile('spiel', '🪟', 'Spielfenster', F[1]), zeile('drucker', '🖨️', 'Drucker-Kamera', F[2]), zeile('schreibtisch', '🖥️', 'Schreibtisch-Kamera', F[3]), zeile('monitor', '📺', 'Drucker im Wand-Monitor', F['monitor-drucker']),
     !verbunden ? h('p', { class: 'hint warntext' }, 'OBS ist gerade nicht verbunden – deshalb gibt es keine Auswahlliste. Du kannst die Namen trotzdem eintippen, geschaltet wird sobald OBS verbunden ist.') : null));
   const fs = S.obs.fensterSzenen ||= {}, fsFeld = (nr, name) => field(name, sceneSelect(fs[nr] || '', async v => { fs[nr] = v; const r = await post('/api/obs/quellen', { fensterSzenen: { [nr]: v } }); toast(r.ok ? (v ? name + ' wechselt zu „' + v + '“' : name + ' wechselt keine Szene') : 'Das hat nicht geklappt', r.ok ? '' : 'err'); }, '– Szene nicht wechseln –'));
@@ -756,7 +798,7 @@ function obsPage(m) {
     h('p', { class: 'hint' }, 'In OBS: Werkzeuge → WebSocket-Server-Einstellungen → „WebSocket-Server aktivieren“, Port 4455, Passwort festlegen (dort auch „Verbindungsinfo anzeigen“). Die Szenen-Listen füllen sich nach dem Verbinden. Eigene Szene je Spiel stellst du unter „Spiele“ ein.')));
 }
 function spielePage(m) {
-  m.append(h('h1', {}, 'Was läuft gerade'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt für beide Kanäle. Tippe einen Eintrag an, um ihn zu bearbeiten.'));
+  m.append(h('h1', {}, 'Hintergründe & Spiele'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt für beide Kanäle. Tippe einen Eintrag an, um ihn zu bearbeiten.'));
   // Spiele
   const list = S.spiele.map(x => ({ ...x }));
   const kats = (S.kategorien || []).map(k => ({ ...k }));
@@ -902,8 +944,8 @@ function lichtPage(m) {
     spots.childNodes.length ? spots : h('p', { class: 'hint' }, 'Keine Lampen geladen.'),
     h('button', { class: 'b', onclick: async () => { const d = await fetch('/api/hue/lampen').then(r => r.json()); S.hue = d.hue; render(); toast('Lampenliste neu geladen'); } }, '↻ Lampen neu laden')));
   // Grundlicht kommt jetzt vom gewählten Hintergrund
-  m.append(h('h2', {}, '2. Grundlicht'), h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Das Grundlicht (solange kein Alert läuft) gehört jetzt zum jeweiligen Hintergrund: Was läuft gerade → Eintrag aufklappen → „Licht (Hue)“.'),
-    h('button', { class: 'b', onclick: () => go('spiele') }, '→ Was läuft gerade')));
+  m.append(h('h2', {}, '2. Grundlicht'), h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Das Grundlicht (solange kein Alert läuft) gehört jetzt zum jeweiligen Hintergrund: Hintergründe & Spiele → Eintrag aufklappen → „Licht (Hue)“.'),
+    h('button', { class: 'b', onclick: () => go('spiele') }, '→ Hintergründe & Spiele')));
   // Effekte je Ereignis
   const gruppen = {};
   for (const k of H.kategorien || []) (gruppen[k.gruppe] ||= []).push(k);
@@ -986,7 +1028,7 @@ async function geschenkePage(m) {
     }
   }
   zeichne();
-  m.append(h('p', { class: 'hint' }, 'Hinweis: Schickt jemand mehrere Geschenke auf einmal, entscheidet bei den Stufen die Summe der Münzen. Eigene Zuordnungen stehen auch unter „Animationen & Einblendungen → Allgemein“.'));
+  m.append(h('p', { class: 'hint' }, 'Hinweis: Schickt jemand mehrere Geschenke auf einmal, entscheidet bei den Stufen die Summe der Münzen. Eigene Zuordnungen stehen auch unter „Alarme & Danke → Lautstärke & Ablauf“.'));
 }
 // ---------- Galerie ----------
 let galQuer = false;
@@ -1037,7 +1079,7 @@ function quellen(m) {
   const copyRow = (label, url, text) => h('div', { class: 'card' }, h('b', {}, label), h('p', { class: 'hint' }, text),
     h('div', { class: 'copy' }, h('code', {}, url), h('button', { class: 'b', onclick: e => copy(url, e.target) }, 'Kopieren')));
   m.append(h('h1', {}, 'Browserquellen für OBS / TikTok LIVE Studio'), h('p', { class: 'hint' }, 'Einmal einrichten, danach steuerst du alles hier und am Tablet. Hochkant (TikTok): Quellen in 1080 × 1920. Quer (Twitch): die …-quer-Adressen in 1920 × 1080 – dort kommen die 16:9-Animationen und Hintergründe. Beide Formate laufen gleichzeitig, jeder Alert erscheint in allen Quellen.'),
-    copyRow('0. Ganz unten: Spielaufnahme und/oder Drucker-Kamera', '–', 'Als normale OBS-Quellen (Spielaufnahme, Videoaufnahmegerät, Medienquelle/RTSP). Sie sind durch Fenster 1 und 2 sichtbar – Lage und Größe stellst du unter „Hintergrund & Kameras“ ein und schiebst die Quelle in OBS passend darunter.'),
+    copyRow('0. Ganz unten: Spielaufnahme und/oder Drucker-Kamera', '–', 'Als normale OBS-Quellen (Spielaufnahme, Videoaufnahmegerät, Medienquelle/RTSP). Sie sind durch Fenster 1 und 2 sichtbar – Lage und Größe stellst du in der Bildschirm-Ansicht ein und schiebst die Quelle in OBS passend darunter.'),
     copyRow('1. Hinten – hochkant (1080 × 1920)', o + '/quelle/hinten-hoch', 'Hintergrund (beide Modi), Musik und die Fenster für Spiel und Kamera.'),
     copyRow('1. Hinten – quer (1920 × 1080)', o + '/quelle/hinten-quer', 'Dasselbe im Querformat für Twitch.'),
     copyRow('2. Deine Kamera (freigestellt)', '–', 'Deine Kamera mit Hintergrund-Entfernung kommt zwischen die beiden Quellen.'),
@@ -1057,16 +1099,16 @@ const es = new EventSource('/api/events?rolle=studio');
 es.addEventListener('hallo', e => { const d = JSON.parse(e.data); if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) location.reload(); window.MM_STAND = d.stand; } });
 // Geführte Einrichtung: Häkchen springen von selbst um, sobald sich etwas verbindet (nicht mitten im Tippen)
 for (const t of ['lumia', 'obs', 'quellen']) es.addEventListener(t, () => setTimeout(() => { if (S && page.id === 'anleitung' && !document.activeElement.matches('input:not([type=checkbox]),select')) render(); }, 50));
-es.addEventListener('lumia', e => { if (!S) return; S.status = JSON.parse(e.data); renderNav(); if (['start', 'lumia'].includes(page.id)) render(); });
+es.addEventListener('lumia', e => { if (!S) return; S.status = JSON.parse(e.data); renderNavRuhig(); if (['start', 'lumia'].includes(page.id)) render(); });
 es.addEventListener('mod', () => { if (page.id === 'moderation' && ![...document.querySelectorAll('#main input')].some(x => x.value)) render();   /* Eingefügtes nicht wegwerfen: den Clientschlüssel zeigt Google nur einmal */ });
 es.addEventListener('log', e => { if (!S) return; const l = JSON.parse(e.data); S.log = [l, ...(S.log || [])].slice(0, 50); const box = $('#log'); if (box) box.prepend(logLine(l)); });
 es.addEventListener('quellen', e => { if (!S) return; S.quellenListe = JSON.parse(e.data);
-  if ((page.id === 'hinten' || page.id === 'vorne') && !document.activeElement.matches('input,select,textarea')) { const y = scrollY; render(); scrollTo(0, y); } });
-es.addEventListener('obs', e => { if (!S) return; S.obsStatus = JSON.parse(e.data); renderNav(); if (['obs', 'start'].includes(page.id) && !document.activeElement.matches('input,select')) render(); });
-es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'start' || page.id === 'obs') { if (!document.activeElement.matches('input,select,textarea')) render(); } });
+  renderNavRuhig(); if ((page.id === 'hinten' || page.id === 'vorne') && !document.activeElement.matches('input,select,textarea')) { const y = scrollY; render(); scrollTo(0, y); } });
+es.addEventListener('obs', e => { if (!S) return; S.obsStatus = JSON.parse(e.data); renderNavRuhig(); if (['obs', 'start'].includes(page.id) && !document.activeElement.matches('input,select')) render(); });
+es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'start' || page.id === 'obs' || THEMEN[page.id]) { if (!document.activeElement.matches('input,select,textarea')) render(); } });
 es.addEventListener('programm', e => { if (!S) return; S.programm = JSON.parse(e.data); if (page.id === 'programm') render(); });
-es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); renderNav(); if (page.id === 'start' || (page.id === 'licht' && !document.activeElement.matches('input,select'))) render(); });
-es.addEventListener('dienste', e => { DIENSTE = JSON.parse(e.data); if (!S) return; renderNav(); if (page.id === 'dienste' && !document.activeElement.matches('input,select,textarea')) render(); });
+es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); renderNavRuhig(); if (page.id === 'start' || (page.id === 'licht' && !document.activeElement.matches('input,select'))) render(); });
+es.addEventListener('dienste', e => { DIENSTE = JSON.parse(e.data); if (!S) return; renderNavRuhig(); if (page.id === 'dienste' && !document.activeElement.matches('input,select,textarea')) render(); });
 es.addEventListener('geschenke', e => { if (!S) return; GESCHENKE = JSON.parse(e.data); if (page.id === 'geschenke' && !document.activeElement.matches('input,select')) render(); });
 es.addEventListener('profil', async () => { if (!S) return; await reload(); renderNav(); });
 es.addEventListener('modus', e => { if (!S) return; S.modus = JSON.parse(e.data).modus; if (page.id === 'start') render(); });
@@ -1227,7 +1269,7 @@ function ansichtPage(m) {
     const nurSzene = AN.szene && /^f[123]$/.test(x.id), eigen = nurSzene ? !!szEintrag(x.id) : istF(x.id) || !!(S.lagen[AN.format] || {})[x.id];
     detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
       ...(x.id !== 'silv' ? [auftrittFeld(x)] : []), ...(x.id === 'mon' ? [h('div', { class: 'tabs' }, ...[[true, 'Ecken einzeln (schräg)'], [false, 'Ecken zusammen (Größe)']].map(([w, t]) => h('button', { class: AN.eckenEinzeln === w ? 'on' : '', onclick: () => { AN.eckenEinzeln = w; zeichnen('mon'); detailZeigen(); } }, t))), h('button', { class: 'b', onclick: () => wertSetzen('mon', { ...lageJetzt('mon'), e: [0, 0, 0, 0, 0, 0, 0, 0] }) }, 'Gerade ausrichten')] : []),
-      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Was läuft gerade“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
+      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Hintergründe & Spiele“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
       h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: async () => { const v = gespeichert(x.id); if (!istF(x.id)) setzen(x.id, null); await speichern(x.id, null, v); detailZeigen(); } }, nurSzene ? 'Wie allgemein' : 'Auf Standard'));
   }
 
@@ -1245,7 +1287,7 @@ function ansichtPage(m) {
     return h('div', { class: 'an-auftritt' }, h('label', {}, 'Erscheint', wahl('anArt', [['blenden', 'blendet ein'], ['links', 'fährt von links ein'], ['rechts', 'fährt von rechts ein'], ['oben', 'fährt von oben ein'], ['unten', 'fährt von unten ein']], a.art, v => { api.probe(x.id, v, a.dauer); sichern({ art: v }); })), tempo,
       ...(takt ? [h('label', {}, 'Wann', wahl('anWann', [['dauernd', 'dauernd zu sehen'], ['takt', 'in festem Abstand']], a.alle ? 'takt' : 'dauernd', v => sichern({ alle: v === 'takt' ? 60 : 0, sek: 10 })))] : []),
       ...(takt && a.alle ? [h('div', { class: 'an-werte' }, zahl('anAlle', 'Kommt alle', a.alle, 10, 300, v => sichern({ alle: v })), zahl('anSek', 'Bleibt', a.sek, 3, a.alle - 2, v => sichern({ sek: v })))] : []),
-      h('p', { class: 'hint' }, x.id === 'top' ? 'Wechsel und Pause stellst du unter „Animationen & Einblendungen“ → „Top 3“ ein.' : x.id === 'ziel' && !a.alle ? 'Mehrere Ziele im Wechsel legst du unter „Animationen & Einblendungen“ → „Tagesziel“ an.' : x.id === 'tafel' ? 'Den Abstand stellst du unter „Glücksrad & Mitmachen“ ein.' : !takt ? 'Kommt von selbst, sobald etwas passiert.' : a.alle ? 'Der Schalter am Tablet muss dafür an sein.' + (['sp', 'glas'].includes(x.id) ? ' Kommt etwas Neues, erscheint es sofort.' : '') : ''), h('button', { class: 'b', onclick: () => api.probe(x.id, a.art, a.dauer) }, '▶ Ansehen'));
+      h('p', { class: 'hint' }, x.id === 'top' ? 'Wechsel und Pause stellst du unter „Einblendungen“ → „Top-Listen“ ein.' : x.id === 'ziel' && !a.alle ? 'Mehrere Ziele im Wechsel legst du unter „Animationen & Einblendungen“ → „Tagesziel“ an.' : x.id === 'tafel' ? 'Den Abstand stellst du unter „Glücksrad & Mitmachen“ ein.' : !takt ? 'Kommt von selbst, sobald etwas passiert.' : a.alle ? 'Der Schalter am Tablet muss dafür an sein.' + (['sp', 'glas'].includes(x.id) ? ' Kommt etwas Neues, erscheint es sofort.' : '') : ''), h('button', { class: 'b', onclick: () => api.probe(x.id, a.art, a.dauer) }, '▶ Ansehen'));
   }
 
   rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; if (!a) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);

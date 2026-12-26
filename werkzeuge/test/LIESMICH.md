@@ -32,3 +32,5 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 `lagetest.cjs`: Fensterlage je OBS-Szene (OBS-Nachbau). Startet alles selbst.
 
 `stingertest.cjs`: Szenen-Übergänge (Liste, private nur im Docker, bei 1000 ms deckend, Vorschau, Speichern, Handy). Startet alles selbst, braucht ffmpeg.
+
+`menuetest.cjs`: Studio-Menü (jede Einstellung über eine Kachel erreichbar, Suche, Schalter, Zurück, Seite zurücksetzen, Handy). Startet alles selbst.

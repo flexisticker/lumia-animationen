@@ -901,7 +901,7 @@ function radEintrag(e, feld) { saved.rad.liste.unshift({ id: crypto.randomUUID()
 // Im Silvester-Look dreht sich das Silvester-Rad (abschaltbar)
 const radFelder = () => { const v = settingsFor('vorne'), s = silvLook() && v.silvRad !== false ? felderAus(v.silvRadFelder) : []; return s.length ? s : felderAus(v.radFelder); };
 function radDrehen(e, wartenMs = 0) {
-  if (!radFelder().length) return 'Im Glücksrad steht noch kein Feld (Studio → Animationen → Glücksrad)';
+  if (!radFelder().length) return 'Im Glücksrad steht noch kein Feld (Studio → Mitmachen & Effekte → Glücksrad & Mitmachen)';
   if (rad.schlange.length >= 20) return 'Glücksrad: schon 20 Drehungen in der Schlange';
   rad.schlange.push({ name: String(e.name || '').slice(0, 40), plattform: e.plattform || '', grund: e.grund || '', test: !!e.test, ab: Date.now() + wartenMs });
   radMelden(); radWeiter(); return '';
@@ -946,7 +946,7 @@ function lookAufZeit(k, name) {
 function aktionTun(k, { name = '', plattform = '', grund = '', test = false, warten = 0 } = {}) {
   if (k.art === 'rad') return radDrehen({ name, plattform, grund, test }, warten);
   if (k.art === 'licht') return lichtFaerben(k.farbe, name) ? '' : 'Licht geht nicht: Hue ist aus oder nicht gekoppelt';
-  if (k.art === 'effekt') return effektStarten(k.id, { name }) ? '' : 'Effekte sind abgeschaltet (Studio → Geschenk-Effekte)';
+  if (k.art === 'effekt') return effektStarten(k.id, { name }) ? '' : 'Effekte sind abgeschaltet (Studio → Mitmachen & Effekte → Geschenk-Effekte)';
   if (k.art === 'look') return lookAufZeit(k, name);
   if (k.art === 'orakel') return orakel(name, warten);
   return 'Unbekannte Aktion';
@@ -1025,7 +1025,7 @@ function silvGeschenk(a) {
   else broadcast('extra', { typ: 'rakete', n: Math.min(3, Math.max(1, Number(s.giftAmount) || 1)), name }, ['vorne']);
 }
 function orakel(name, warten = 0) {
-  const l = String(settingsFor('vorne').silvOrakel || '').split('\n').map(x => x.trim()).filter(Boolean); if (!l.length) return 'Kein Orakel-Spruch eingetragen (Studio → Animationen → Silvester)';
+  const l = String(settingsFor('vorne').silvOrakel || '').split('\n').map(x => x.trim()).filter(Boolean); if (!l.length) return 'Kein Orakel-Spruch eingetragen (Studio → Mitmachen & Effekte → Silvester)';
   let i; do i = crypto.randomInt(l.length); while (l.length > 1 && i === silv.orakel); silv.orakel = i;
   setTimeout(() => broadcast('extra', { typ: 'orakel', name: String(name || '').slice(0, 40), text: l[i].slice(0, 160), jahr: probeJahr(Date.now()) }, ['vorne']), warten); return '';
 }
@@ -2440,6 +2440,7 @@ const server = http.createServer(async (req, res) => {
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
+      if (b.standard && BEREICHE.includes(b.standard.bereich) && Array.isArray(b.standard.felder)) { const k = b.standard.bereich, def = defaultsFor(saved.profil, k); b[k] = Object.fromEntries(b.standard.felder.filter(f => Object.hasOwn(def, f)).map(f => [f, def[f]])); }   // Studio: nur eine Seite auf die Vorgaben
       for (const k of ['vorne', 'hinten', 'aktion']) if (b[k] && typeof b[k] === 'object') {
         for (const [key, v] of Object.entries(b[k])) {
           const def = defaultsFor(saved.profil, k);
@@ -2555,7 +2556,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/einrichtung/quellen' && req.method === 'POST') {
       const b = JSON.parse((await body(req, 4000)).toString() || '{}');
-      if (istStreamlabs()) return json(res, 400, { fehler: 'Für Streamlabs gibt es den Knopf unter „OBS / Streamlabs & Quellen“.' });
+      if (istStreamlabs()) return json(res, 400, { fehler: 'Für Streamlabs gibt es den Knopf unter „OBS & Fenster-Quellen“.' });
       if (obs.status !== 'verbunden') return json(res, 400, { fehler: 'OBS ist nicht verbunden. Bitte erst den Schritt „OBS verbinden“ abschließen.' });
       const lokal = h => /^(localhost|127\.\d+\.\d+\.\d+|::1)$/i.test(String(h || '')); let basis = '';
       if (process.env.LS_FEST === '1' && lokal(saved.obs.host)) basis = 'http://127.0.0.1:' + PORT;
@@ -2711,7 +2712,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });
       }
       if (a.id === 'discord') {
-        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen: Studio → „Animationen & Einblendungen“ → „Discord“', an: false });
+        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen: Studio → Einblendungen → Discord', an: false });
         saved.discord.an = a.an === undefined || a.an === null ? !saved.discord.an : !!a.an; saveSettings(); discordSenden(); fensterMelden(); if (saved.discord.an) discordPruefen();
         const label = 'Discord ' + (saved.discord.an ? 'an' : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.discord.an });
       }
