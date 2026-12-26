@@ -1378,7 +1378,7 @@ async function einrichtungStand() {
   const E = saved.einrichtung, da = obs.status === 'verbunden' && !istStreamlabs(), szenen = da ? await obsSzenenAlle() : [], je = szenenJeFormat(szenen, da ? await obsGroesse() : { w: 1920, h: 1080 });
   // Adressen fürs Tablet: nur die Windows-Fassung kennt ihre echte Heimnetz-Adresse (im Container wäre es die des Docker-Netzes)
   const netz = process.env.LS_FEST === '1' ? Object.values(os.networkInterfaces()).flat().filter(x => x && x.family === 'IPv4' && !x.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address)).map(x => `http://${x.address}:${PORT}`) : [];
-  return { wahl: E.wahl, hak: E.hak, fertig: E.fertig, schritt: E.schritt, plugins: da ? await obsPlugins(obsRequest, szenen) : null, szenen: { quer: je.quer.map(s => s.name), hoch: je.hoch.map(s => s.name) }, aktuell: obs.aktuell, adressen: netz };
+  return { mod: { twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden' }, wahl: E.wahl, hak: E.hak, fertig: E.fertig, schritt: E.schritt, plugins: da ? await obsPlugins(obsRequest, szenen) : null, szenen: { quer: je.quer.map(s => s.name), hoch: je.hoch.map(s => s.name) }, aktuell: obs.aktuell, adressen: netz };
 }
 function startklarPruefen() {
   startklarJob ||= (async () => {
