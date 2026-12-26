@@ -10,7 +10,7 @@ const page = { id: location.hash.slice(1) || 'start', tab: {} };
 async function load() {
   [S, SCHEMA] = await Promise.all([fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()), fetch('/schema/schema.json').then(r => r.json())]);
   LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Live-Studio';
-  if (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
+  if (!S.kanalNamen.length || (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash)) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
   renderNav(); render();
 }
 const NAV = [
@@ -43,6 +43,7 @@ const vorschau = src => src ? src + (src.includes('#') ? '' : '#t=1.2') : src;  
 function renderNav() {
   const nav = $('#nav'); nav.innerHTML = '';
   nav.append(h('a', { class: 'steuer', href: '/aktion' }, '🎛️ Steuerung öffnen'));
+  if ((S.profile || []).length === 1 && (S.kanalNamen || []).length) nav.append(h('div', { class: 'kanalbox', id: 'kanal-einer' }, h('b', {}, S.kanal)));
   if ((S.profile || []).length > 1) {
   const sel = h('select', { class: 'kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
   for (const p of S.profile || []) { const o = h('option', { value: p.id }, 'Kanal: ' + p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
@@ -59,6 +60,7 @@ function status(st) {
   const [c, t] = map[st.status] || ['', st.status]; return h('span', { class: 'pill ' + c }, (st.namen || 'Lumia') + ': ' + t);
 }
 function render() {
+  if (S.kanalNamen && !S.kanalNamen.length && page.id !== 'anleitung') { page.id = 'anleitung'; renderNav(); toast('Trag zuerst deinen Namen ein, dann geht es hier weiter.', 'warn'); }
   const m = $('#main'); m.innerHTML = '';
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
@@ -241,7 +243,7 @@ function sprachePage(m) {
   const info = h('span', { class: 'hint' }, '');
   const probe = h('audio', { controls: '', style: 'width:100%;margin-top:8px' });
   const probeInfo = h('span', { class: 'hint' }, ''), lokal = h('input', { type: 'checkbox', onchange: e => post('/api/tts/einstellungen', { lokal: e.target.checked }) }); lokal.checked = T.lokal !== false;
-  const testText = h('input', { type: 'text', value: 'Danke Sandra für 5 Rosen! Willkommen im MichaModus!' });
+  const testText = h('input', { type: 'text', value: 'Danke Sandra für 5 Rosen! Schön, dass du da bist!' });
   const speichern = () => post('/api/tts/einstellungen', { schluessel: key.value, stimme: stimme.value, stimmeName: stimme.selectedOptions[0] ? stimme.selectedOptions[0].textContent : '', modell: modell.value, stabil: stabil.value, aehnlich: aehnlich.value });
   const laden = async () => { info.textContent = 'lädt …'; if (key.value) await speichern();
     const r = await fetch('/api/tts/stimmen'); const d = await r.json();
@@ -312,7 +314,7 @@ const PROGRAMME = [
   { id: 'shader', name: 'OBS-Plugin Shaderfilter', art: 'Nur mit Render-Server (SRT)', wann: 'server', wozu: 'Macht das Bild vom Render-Server wieder durchsichtig.', url: 'https://obsproject.com/forum/resources/obs-shaderfilter.1736/', plugin: 'shader' },
   { id: 'ndi', name: 'OBS-Plugin DistroAV (NDI)', art: 'Nur mit Render-Server (NDI)', wann: 'server', wozu: 'Nur wenn du statt SRT den NDI-Weg nutzt. Braucht zusätzlich die NDI-Laufzeit, der Link dazu steht beim Plugin.', url: 'https://obsproject.com/forum/resources/distroav-network-audio-video-in-obs-studio-using-ndi-technology.528/', plugin: 'ndi' },
 ];
-let anlSchritt = null, anlLog = [];   // anlLog: Ergebnis von „In OBS anlegen“ übersteht das Neuzeichnen, wenn sich die Quellen verbinden
+let anlNamen = null, anlSchritt = null, anlLog = [];   // anlLog: Ergebnis von „In OBS anlegen“ übersteht das Neuzeichnen, wenn sich die Quellen verbinden
 async function anleitungPage(haupt) {
   const m = h('div', { id: 'anleitung' }); haupt.append(m); let E; try { E = await (await fetch('/api/einrichtung', { cache: 'no-store' })).json(); } catch { E = null; } if (page.id !== 'anleitung' || !m.isConnected) return;
   if (!E) { m.append(h('p', {}, 'Keine Antwort vom Programm.')); return; }
@@ -329,7 +331,13 @@ async function anleitungPage(haupt) {
     await post('/api/alarmquellen', { wahl: v === 'lumia' ? { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia' } : { tiktok: 'tikfinity', twitch: 'streamerbot', youtube: 'streamerbot' }, streamerbot: S.alarmquellen.streamerbot, tikfinity: S.alarmquellen.tikfinity }); await reload(); } },
     ...[['lumia', 'Lumia Stream (alle Plattformen in einem Programm)'], ['frei', 'Ohne Lumia: Streamer.bot (Twitch, YouTube) + TikFinity (TikTok)'], ...(art === 'gemischt' ? [['gemischt', 'Eigene Mischung (unter „Alarme & Chat“ eingestellt)']] : [])].map(([v, t]) => { const o = h('option', { value: v }, t); o.selected = v === art; return o; }));
   const schritte = [
-    { name: 'Dein Stream', fertig: formate.length > 0, bau: k => {
+    { name: 'Dein Stream', fertig: formate.length > 0 && S.kanalNamen.length > 0, bau: k => {
+      anlNamen ||= { zwei: S.kanalNamen.length > 1, namen: [S.kanalNamen[0] || '', S.kanalNamen[1] || ''] };
+      const N = anlNamen, meld = h('p', { class: 'hint warntext', id: 'einr-name-fehler' }), feld = i => h('input', { type: 'text', id: 'einr-name' + (i + 1), maxlength: 40, autocomplete: 'off', value: N.namen[i], placeholder: 'So steht er später im Bild', oninput: e => (N.namen[i] = e.target.value) });
+      const art1 = (zwei, t) => { const c = h('input', { type: 'radio', name: 'einr-namen', 'data-namen': zwei ? '2' : '1', onchange: () => { N.zwei = zwei; neu(); } }); c.checked = N.zwei === zwei; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, t); };
+      k.append(h('p', {}, 'Unter wie vielen Namen streamst du?'), art1(false, 'Unter einem Namen'), art1(true, 'Unter zwei Namen (dann kannst du links und am Tablet zwischen ihnen umschalten)'), field(N.zwei ? 'Erster Name' : 'Dein Name', feld(0)), N.zwei ? field('Zweiter Name', feld(1)) : null,
+        h('div', { class: 'row', style: 'margin:12px 0 22px' }, h('button', { class: 'b' + (S.kanalNamen.length ? '' : ' p'), id: 'einr-namen-ok', onclick: async e => { e.currentTarget.disabled = true; const btn = e.currentTarget, a = await post('/api/kanaele', { namen: N.zwei ? N.namen : [N.namen[0]] }), j = await a.json().catch(() => ({})); btn.disabled = false;
+          if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Namen ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanalNamen.join(' + ')) : null, meld));
       const box = f => { const c = h('input', { type: 'checkbox', 'data-wahl': f, onchange: async e => { await merke({ wahl: { [f]: e.target.checked } }); neu(); } }); c.checked = W[f]; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, fName[f]); };
       k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
     { name: 'Programme & Plugins', fertig: pflicht.every(p => erkannt(p) || E.hak[p.id] || (p.id === 'vertikal' && E.hak.restream)), bau: k => {
@@ -366,7 +374,8 @@ async function anleitungPage(haupt) {
   ];
   const offen = schritte.findIndex(s => !s.fertig && !s.optional); if (anlSchritt === null) anlSchritt = Math.min(E.schritt || 0, schritte.length - 1);
   const zu = i => { anlSchritt = i; merke({ schritt: i }); neu(); scrollTo(0, 0); }, i = anlSchritt, s = schritte[i], karte = h('div', { class: 'card', id: 'einr-karte' }, h('h2', { style: 'margin-top:0' }, 'Schritt ' + (i + 1) + ' von ' + schritte.length + ': ' + s.name));
-  s.bau(karte); karte.append(h('div', { class: 'row', style: 'margin-top:20px;justify-content:space-between' }, i ? h('button', { class: 'b', onclick: () => zu(i - 1) }, '← Zurück') : h('span'), i < schritte.length - 1 ? h('button', { class: 'b' + (s.fertig || s.optional ? ' p' : ''), id: 'einr-weiter', onclick: () => zu(i + 1) }, s.fertig ? 'Weiter →' : s.optional ? 'Weiter →' : 'Später machen →') : null));
+  const anfuegen = karte.append.bind(karte); karte.append = (...x) => anfuegen(...x.filter(y => y !== null && y !== undefined));   // sonst steht „null“ auf der Seite
+  s.bau(karte); karte.append(h('div', { class: 'row', style: 'margin-top:20px;justify-content:space-between' }, i ? h('button', { class: 'b', onclick: () => zu(i - 1) }, '← Zurück') : h('span'), i < schritte.length - 1 ? h('button', { class: 'b' + (s.fertig || s.optional ? ' p' : ''), id: 'einr-weiter', ...(S.kanalNamen.length ? {} : { disabled: '', title: 'Bitte zuerst deinen Namen speichern' }), onclick: () => zu(i + 1) }, s.fertig ? 'Weiter →' : s.optional ? 'Weiter →' : 'Später machen →') : null));
   m.append(h('h1', {}, 'Geführte Einrichtung'), h('p', { class: 'hint' }, offen < 0 ? 'Alles erledigt.' : 'Schritt für Schritt zum fertigen Stream. Du kannst jederzeit unterbrechen, der Stand bleibt gespeichert.'),
     h('div', { class: 'row', style: 'gap:6px;margin:12px 0' }, ...schritte.map((x, n) => h('button', { class: 'b' + (n === i ? ' p' : ''), 'data-schritt': n, 'data-fertig': x.fertig ? '1' : '0', onclick: () => zu(n) }, (x.fertig ? '✓ ' : (n + 1) + '. ') + x.name + (x.optional && !x.fertig ? ' (optional)' : '')))), karte);
 }

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de" data-rolle="aktion"><head><link rel="icon" href="/icon.png"><link rel="manifest" href="/aktion/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#120c1f"><link rel="apple-touch-icon" href="/icon.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MichaModus – Steuerung</title><style>/* MichaModus – Aktionszentrale (auf dem Tablet im Browser öffnen) */
+<title>Live-Studio – Steuerung</title><style>/* MichaModus – Aktionszentrale (auf dem Tablet im Browser öffnen) */
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap');
 :root { --bg: #120c1f; --card: #1e1631; --line: #3a2d5c; --text: #fff; --muted: #b9a8e6; --c1: #ff3d7f; --c2: #7c4dff; --c3: #ffd54f; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Baloo 2', system-ui, sans-serif;
@@ -263,7 +263,7 @@ MM_START(function () {
 const D = (window.Overlay && Overlay.data) || window.TEST_DATA || {};
 const statusEl = document.getElementById('status');
 if (document.documentElement.dataset.rolle === 'aktion') document.getElementById('admin').style.display = '';
-document.getElementById('titel').textContent = D.titel || 'MichaModus · Aktionszentrale';
+document.getElementById('titel').textContent = D.titel || 'Live-Studio · Steuerung';
 const nameIn = document.getElementById('name');
 if (D.nameFeld === false) document.getElementById('nameRow').style.display = 'none';
 document.getElementById('nameClear').onclick = () => { nameIn.value = ''; };

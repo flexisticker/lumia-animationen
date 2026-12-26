@@ -1,5 +1,6 @@
 // Aufruf: ansichttest.cjs [ansicht|glas] (ohne Angabe beides nacheinander, einzeln gleichzeitig startbar)
 // Bildschirm-Ansicht (Einblendungen schieben/drehen/vergrößern) und Danke-Glas. Startet alles selbst, BILDER=<Ordner> legt Bilder ab.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';   // frische Daten hätten sonst noch keinen Namen
 const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const W = path.join(__dirname, '../..'), TEIL = process.argv[2] || '', P = TEIL === 'glas' ? 8199 : 8198, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };

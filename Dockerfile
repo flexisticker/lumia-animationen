@@ -24,11 +24,11 @@ COPY app/lagen.mjs ./lagen.mjs
 COPY app/stimme.mjs ./stimme.mjs
 COPY app/programm.mjs ./programm.mjs
 COPY app/quellen.mjs ./quellen.mjs
-COPY app/obs-einrichten.mjs ./obs-einrichten.mjs
+COPY app/obs-einrichten.mjs app/kanaele.mjs ./obs-einrichten.mjs
 COPY --from=stimme /stimme ./stimme
 COPY app/public ./public
 COPY medien ./medien
-ENV PORT=8080 DATA_DIR=/data MEDIA_DIR=/app/medien KANAL=michamodus NODE_ENV=production
+ENV PORT=8080 DATA_DIR=/data MEDIA_DIR=/app/medien NODE_ENV=production
 VOLUME /data
 EXPOSE 8080
 CMD ["node", "server.mjs"]

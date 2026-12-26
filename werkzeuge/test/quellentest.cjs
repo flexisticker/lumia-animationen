@@ -1,4 +1,5 @@
 // Alarme und Chat ohne Lumia: Streamer.bot- und TikFinity-Nachbau (WebSocket). Startet alles selbst. BILDER=<Ordner> legt ein Bildschirmfoto ab.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';   // frische Daten hätten sonst noch keinen Namen
 const { chromium } = require('playwright'), { spawn } = require('child_process'), http = require('http'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 const W = path.join(__dirname, '../..'), P = 8391, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };

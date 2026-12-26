@@ -23,14 +23,14 @@ function starten() { const b = lies('aktuell.txt'), d = path.join(prog, 'version
   const stand = () => holen(A + '/einrichtung/stand').then(r => r.d || {});
   await bis(async () => (await stand()).schritt === 'code', 'Einrichtung fragt nach dem Code');
   ok((await holen(A + '/api/settings')).status === 503, 'ohne Lizenz kein Zugriff auf das Programm');
-  ok((await post('/einrichtung/code', { code: 'x', kanal: 'K' }, { 'x-mm': '' })).status === 403, 'Eingabe ohne Kennung abgelehnt');
-  ok((await post('/einrichtung/code', { code: 'LIVE-TEST-TEST-TEST-TEST' })).status === 400, 'Kanalname wird verlangt');
-  ok(/unbekannt/.test((await post('/einrichtung/code', { code: 'LIVE-AAAA-BBBB-CCCC-DDDD', kanal: 'K' })).d.fehler), 'falscher Code: klare Meldung');
-  await holen(Z + '/pruef/kaputt?an=1'); ok((await post('/einrichtung/code', { code: ' live-test-test-test-test ', kanal: 'Zocker$&Tom <b>' })).status === 200, 'richtiger Code angenommen');
+  ok((await post('/einrichtung/code', { code: 'x' }, { 'x-mm': '' })).status === 403, 'Eingabe ohne Kennung abgelehnt');
+  ok(/unbekannt/.test((await post('/einrichtung/code', { code: 'LIVE-AAAA-BBBB-CCCC-DDDD' })).d.fehler), 'falscher Code: klare Meldung');
+  await holen(Z + '/pruef/kaputt?an=1'); ok((await post('/einrichtung/code', { code: ' live-test-test-test-test ' })).status === 200, 'richtiger Code angenommen');
   await bis(async () => (await stand()).schritt === 'fehler', 'verfälschte Dateien werden abgelehnt', 40); ok(!fs.existsSync(path.join(basis, 'medien/sounds/a.mp3')), 'nichts Verfälschtes eingesetzt');
   await holen(Z + '/pruef/kaputt?an=0'); await post('/einrichtung/nochmal');
   await bis(async () => (await holen(A + '/api/programm')).d?.an, 'Server läuft nach dem Laden');
-  const s = (await holen(A + '/api/settings')).d; ok(s.kanal === 'Zocker$&Tom b' && s.profile.length === 1, 'eigener Kanal: ' + s.kanal); ok(!JSON.stringify([s.vorne, s.hinten, s.aktion]).includes('MichaModus') && !JSON.stringify(s.vorne).includes('3dbymicha'), 'keine fremden Kanalnamen in den Texten');
+  ok((await holen(A + '/api/settings')).d.kanalNamen.length === 0, 'frisch installiert: noch kein Name'); ok((await post('/api/kanaele', { namen: ['Zocker$&Tom <b>'] })).status === 200, 'Name eingetragen');
+  const s = (await holen(A + '/api/settings')).d; ok(s.kanal === 'Zocker$&Tom b' && s.profile.length === 1, 'eigener Kanal: ' + s.kanal); ok(!JSON.stringify([s.vorne, s.hinten, s.aktion]).includes('MichaModus') && !/3dbymicha/i.test(JSON.stringify([s.vorne, s.hinten, s.aktion, s.profile.map(x => x.name)])), 'keine fremden Kanalnamen in den Texten');
   ok(s.programm.lizenz.ok && s.programm.version === '2.0.1' && !JSON.stringify(s.programm).includes('LIVE-TEST'), 'Lizenzstand ohne vollen Code'); ok(fs.readFileSync(path.join(basis, 'medien/sounds/gleich.mp3'), 'utf8').length === 5000, 'doppelte Datei zweimal eingesetzt');
   await bis(() => fs.existsSync(path.join(basis, 'daten/einstellungen.json')) && !fs.existsSync(path.join(basis, 'einrichtung.txt')), 'Einrichtung abgeschlossen');
   // Update

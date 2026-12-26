@@ -22,14 +22,13 @@ const sichern = () => fs.writeFileSync(E_DATEI, JSON.stringify(einstellung, null
 const TEST = v.test === true ? { zentrale: v.zentrale, schluessel: v.schluessel } : {};   // nur in Prüf-Paketen gesetzt (werkzeuge/test/windowstest.cjs, windows/programm/test.ps1)
 const lizenz = lizenzAuf({ ordner: DATEN, version: v.version, ...TEST });
 const updates = aktualisierung({ programm: PROGRAMM, medien: MEDIEN, laden: LADEN, build: v.build, lizenz, erlaubtHttp: v.test === true });
-const SETTINGS = path.join(DATEN, 'einstellungen.json'), FLAGGE = path.join(BASIS, 'einrichtung.txt');
-const kanalFehlt = () => !fs.existsSync(SETTINGS);
+const FLAGGE = path.join(BASIS, 'einrichtung.txt');
 
 // ---------- Einrichtungsseite ----------
 let seite = null, weiter = null, info = { schritt: 'start', text: '' };
 const BILDER = { '/einrichtung.css': ['einrichtung.css', 'text/css; charset=utf-8'], '/einrichtung.js': ['einrichtung.js', 'text/javascript; charset=utf-8'], '/michamodus.png': ['michamodus.png', 'image/png'], '/3dbymicha.png': ['3dbymicha.png', 'image/png'] };
 const json = (res, c, o) => { res.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
-const standJson = () => { const l = lizenz.stand(), s = updates.status; return { einrichtung: true, schritt: info.schritt, text: info.text, version: v.version, grund: l.grund, name: l.name || '', kanalFehlt: kanalFehlt(), fertig: s.fertig, gesamt: s.gesamt }; };
+const standJson = () => { const l = lizenz.stand(), s = updates.status; return { einrichtung: true, schritt: info.schritt, text: info.text, version: v.version, grund: l.grund, name: l.name || '', fertig: s.fertig, gesamt: s.gesamt }; };
 async function behandeln(req, res) {
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (!['127.0.0.1', 'localhost'].includes(host)) return json(res, 421, { fehler: 'Einrichtung nur an diesem PC über http://localhost möglich.' });
@@ -40,11 +39,8 @@ async function behandeln(req, res) {
     let b = ''; for await (const c of req) { b += c; if (b.length > 4000) return json(res, 413, { fehler: 'zu groß' }); }
     let d; try { d = JSON.parse(b || '{}'); } catch { return json(res, 400, { fehler: 'ungültig' }); }
     if (p === '/einrichtung/code' && info.schritt === 'code') {
-      const name = String(d.kanal || '').replace(/[\p{Cc}\p{Cf}<>]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
-      if (kanalFehlt() && !name) return json(res, 400, { fehler: 'Bitte den Namen deines Kanals eintragen.' });
       if (info.laeuft) return json(res, 429, { fehler: 'Läuft schon …' }); info.laeuft = true;
       try { await lizenz.freischalten(d.code); } catch (e) { return json(res, 400, { fehler: e.message }); } finally { info.laeuft = false; }
-      if (kanalFehlt()) fs.writeFileSync(SETTINGS, JSON.stringify({ eigenerKanal: name }, null, 2));
       json(res, 200, { ok: true }); if (weiter) weiter(); return;
     }
     if (p === '/einrichtung/nochmal') { if (weiter) weiter(); return json(res, 200, { ok: true }); }

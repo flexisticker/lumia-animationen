@@ -1,4 +1,5 @@
 // Stream Deck, Clip-Knopf, Startklar-Prüfung und Alarm-Protokoll. Spielt die Stream-Deck-App nach (WebSocket), startet alles selbst. BILDER=<Ordner> legt Bilder ab.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';   // frische Daten hätten sonst noch keinen Namen
 const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const W = path.join(__dirname, '../..'), P = 8197, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms)), PLUG = W + '/streamdeck/com.flexisticker.livestudio.sdPlugin';
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };

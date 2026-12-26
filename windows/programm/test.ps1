@@ -25,8 +25,9 @@ Ok ((Get-Content "$app\aktuell.txt") -eq '1') 'Fassung 1 eingetragen'
 Ok ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'Live-Studio' -like '*--autostart*') 'Autostart eingetragen'
 Start-Process "$app\Live-Studio.exe" -ArgumentList '--autostart'
 Bis 'Einrichtungsseite da' 60 { (Hol "$A/einrichtung/stand").schritt -eq 'code' }
-Post '/einrichtung/code' @{ code = 'LIVE-TEST-TEST-TEST-TEST'; kanal = 'Prüf-Kanal' } | Out-Null
+Post '/einrichtung/code' @{ code = 'LIVE-TEST-TEST-TEST-TEST' } | Out-Null
 Bis 'freigeschaltet, Medien geladen, Server läuft' 120 { (Hol "$A/api/programm").an }
+Ok ((Hol "$A/api/settings").kanalNamen.Count -eq 0) 'noch kein Name vorgegeben'; Post '/api/kanaele' @{ namen = @('Prüf-Kanal') } | Out-Null
 $s = Hol "$A/api/settings"; Ok ($s.kanal -eq 'Prüf-Kanal' -and $s.programm.lizenz.ok) "Einstellungen: Kanal $($s.kanal)"; Ok $s.tts.lokalDa 'kostenlose Stimme vorhanden'
 $w = Invoke-WebRequest "$A/studio" -UseBasicParsing; Ok ($w.StatusCode -eq 200) 'Studio-Seite'
 $w = Invoke-WebRequest "$A/quelle/vorne-hoch" -UseBasicParsing; Ok ($w.StatusCode -eq 200) 'Animationsquelle'

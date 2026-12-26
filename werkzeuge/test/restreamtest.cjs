@@ -1,4 +1,5 @@
 // „Empfang einrichten + in meine Szenen einsetzen“ mit der Leinwand „Restream Vertical“ (Nachbau nach dem Quellcode des Plugins 1.2.2). Startet alles selbst.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';   // frische Daten hätten sonst noch keinen Namen
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), W = path.join(__dirname, '../..'), warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };
 async function lauf(titel, nr, env, pruefen) {

@@ -1,4 +1,5 @@
 // Alarme: Like-Stufen, Community, Varianten, Raid, Stimmen (ElevenLabs-Nachbau + Notfall-Stimme). Startet Server und Nachbau selbst.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';   // frische Daten hätten sonst noch keinen Namen
 const { chromium } = require('playwright'), { spawn } = require('child_process'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const W = path.join(__dirname, '../..'), P = 8161, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };

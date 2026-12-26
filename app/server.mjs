@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { programm } from './programm.mjs';
 import { streamerbot, tikfinity } from './quellen.mjs';
 import { FORMAT as EINR_FORMAT, szenenJeFormat, quellenAnlegen, plugins as obsPlugins } from './obs-einrichten.mjs';
+import { OHNE_NAME, schluessel, namenPruefen, kennungen, neutral, texteUmziehen } from './kanaele.mjs';
 import os from 'node:os';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
@@ -50,7 +51,8 @@ Object.assign(DEFAULTS.vorne, { likeSound: '/sounds/likes.mp3', sound_start: '/s
     brbVideo: ex('hintergrund/brb.mp4'), brbVideoQuer: ex('hintergrund/brb-quer.mp4'), technikVideo: ex('hintergrund/technik.mp4'), technikVideoQuer: ex('hintergrund/technik-quer.mp4') }); }
 Object.assign(DEFAULTS.hinten, { video: '/hintergrund/party-schleife.mp4', zockVideo: '/hintergrund/zockerbude.mp4', videoQuer: '/hintergrund/party-schleife-quer.mp4', zockVideoQuer: '/hintergrund/zockerbude-quer.mp4', modusSound: '/sounds/modus.mp3', musik: '/musik/party-schleife-1.mp3' });
 // Kanäle (Profile): ein Programm, umschaltbar in Verwaltung und Steuerung; jeder Kanal hat eigene Einstellungen
-const PRESETS = {
+// Michaels eigene Kanäle mit ihren Texten; jeder andere Name bekommt neutrale Texte (app/kanaele.mjs)
+const BEKANNT = {
   michamodus: { name: 'MichaModus', vorne: {}, hinten: {}, aktion: { titel: 'MichaModus · Steuerung' } },
   '3dbymicha': { name: '3dbymicha',
     vorne: { bannerText: '3dbymicha', szeneEnde: 'Danke & bis bald! | Folg 3dbymicha – 3D-Druck, Textil & Werbetassen', logoBild: fs.existsSync(path.join(MEDIA, 'logo', '3dbymicha.png')) ? '/logo/3dbymicha.png' : '', slogans: ['Werde Teil von 3dbymicha!', '3D-Druck · Textilveredelung · Werbetassen', 'Dein Motiv auf Shirt, Tasse oder als 3D-Druck 👕☕', 'Live aus der Druckwerkstatt 🖨️', 'Folgen & zusehen, wie es entsteht',
@@ -58,6 +60,7 @@ const PRESETS = {
     hinten: { f1Schild: '🖨️ PRINTMODUS' },
     aktion: { titel: '3dbymicha · Steuerung', modus1Name: 'Werkstatt', modus2Name: 'Printmodus', modus2Ico: '🖨️' } },
 };
+const PRESETS = {};   // Kennung → { name, Texte }, gefüllt aus saved.kanaele (kanaeleAnwenden)
 // 26.11.2026 (Wunsch Michael): Kanäle unterscheiden sich NUR in Texten. Alles andere (Bild, Musik, Fenster, Lage, Farben …) ist gemeinsam
 // und liegt im Profil „michamodus“; Hintergrund/Musik/Licht wechselt man über „Was läuft gerade“ (Spiele/Themen).
 const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText)$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
@@ -86,15 +89,23 @@ const datenDauerhaft = process.env.LS_FEST === '1' || (() => {
 })();
 if (!datenDauerhaft) console.warn('ACHTUNG: ' + DATA + ' ist nicht als Ordner eingebunden – Einstellungen gehen beim Update verloren!');
 let saved = readJson(SETTINGS_FILE, {});
-// Windows-Fassung bei anderen Streamern: ein eigener Kanal mit neutralen Texten statt MichaModus/3dbymicha (Name kommt von der Einrichtungsseite)
-if (typeof saved.eigenerKanal === 'string' && saved.eigenerKanal) {
-  const n = saved.eigenerKanal.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (PRESETS[n]) { saved.profil ||= n; delete saved.eigenerKanal; }   // Michaels eigene Kanäle: beide Profile wie im Container
-  else {
-    PRESETS.michamodus = { name: saved.eigenerKanal, vorne: {}, hinten: {}, aktion: {} }; delete PRESETS['3dbymicha'];
-    for (const k of Object.keys(DEFAULTS)) for (const [f, v] of Object.entries(DEFAULTS[k])) if (typeof v === 'string' && v.includes('MichaModus')) DEFAULTS[k][f] = v.replaceAll('MichaModus', () => saved.eigenerKanal);
-  }
+// Unter welchen Namen wird gestreamt? Neue Installation: noch keiner (die geführte Einrichtung fragt), KANAELE=Name1,Name2 gibt sie vor. Bestehende Daten ohne Angabe = Michaels zwei Kanäle.
+if (!Array.isArray(saved.kanaele)) {
+  const eigen = typeof saved.eigenerKanal === 'string' ? saved.eigenerKanal : '';
+  if (eigen && !Object.hasOwn(BEKANNT, schluessel(eigen))) saved.kanaele = [eigen];
+  else if (fs.existsSync(SETTINGS_FILE)) { saved.kanaele = ['MichaModus', '3dbymicha']; if (eigen) saved.profil ||= schluessel(eigen); }
+  else saved.kanaele = process.env.KANAELE ? namenPruefen(process.env.KANAELE.split(',')).namen || [] : [];
+  delete saved.eigenerKanal;
 }
+const GAESTE_NIE = DEFAULTS.aktion.gaesteNie;
+function kanaeleAnwenden() {
+  const namen = saved.kanaele.length ? saved.kanaele : [OHNE_NAME]; for (const id of Object.keys(PRESETS)) delete PRESETS[id];
+  kennungen(namen).forEach((id, i) => { const n = namen[i], k = schluessel(n);
+    PRESETS[id] = Object.hasOwn(BEKANNT, k) ? { ...BEKANNT[k], name: n } : { name: n, vorne: neutral(DEFAULTS.vorne, n), hinten: neutral(DEFAULTS.hinten, n), aktion: neutral(DEFAULTS.aktion, n) }; });
+  DEFAULTS.aktion.gaesteNie = namen.some(n => Object.hasOwn(BEKANNT, schluessel(n))) ? GAESTE_NIE : '';
+  saved.profile ||= {}; for (const p of Object.keys(PRESETS)) { saved.profile[p] ||= {}; for (const k of BEREICHE) saved.profile[p][k] ||= {}; }
+}
+kanaeleAnwenden();
 saved.profile ||= {};
 // Übernahme aus der Einzel-Kanal-Version (vor 22.11.2026 abends): alte Werte gehören zum Kanal aus KANAL
 if (saved.vorne || saved.hinten || saved.aktion) {
@@ -102,7 +113,7 @@ if (saved.vorne || saved.hinten || saved.aktion) {
   saved.profile[alt] = { vorne: saved.vorne || {}, hinten: saved.hinten || {}, aktion: saved.aktion || {} };
   delete saved.vorne; delete saved.hinten; delete saved.aktion;
 }
-for (const p of Object.keys(PRESETS)) { saved.profile[p] ||= {}; for (const k of BEREICHE) saved.profile[p][k] ||= {}; }
+for (const p of Object.keys(PRESETS)) for (const k of BEREICHE) saved.profile[p][k] ||= {};
 saved.profil = PRESETS[saved.profil] ? saved.profil : (PRESETS[String(process.env.KANAL || '').toLowerCase()] ? String(process.env.KANAL).toLowerCase() : 'michamodus');
 saved.lumia ||= { host: '', port: 39231, an: false };
 // Woher kommen Alarme und Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.
@@ -2339,7 +2350,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       lagen: saved.lagen, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
-      einrichtungFertig: saved.einrichtung.fertig, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
+      einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
@@ -2613,6 +2624,17 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       }
       broadcast('aktion', a, ['vorne', 'hinten']); remember({ art: 'aktion', quelle: 'knopf', text: a.label || a.id });
       return json(res, 200, { ok: true, label: a.label });
+    }
+    if (p === '/api/kanaele' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 4000)).toString() || '{}'), r = namenPruefen(b.namen); if (r.fehler) return json(res, 400, r);
+      const alt = saved.kanaele, idsAlt = kennungen(alt), aktiv = PRESETS[saved.profil].name; saved.kanalAblage ||= {};
+      const texte = texteUmziehen(alt, r.namen, i => Object.fromEntries(BEREICHE.map(k => [k, nurTexte(k, saved.profile[idsAlt[i]][k])])), saved.kanalAblage);
+      saved.kanaele = r.namen; kanaeleAnwenden();
+      kennungen(r.namen).forEach((id, i) => { for (const k of BEREICHE) saved.profile[id][k] = { ...ohneTexte(k, saved.profile[id][k]), ...((texte[i] || {})[k] || {}) }; });
+      saved.profil = (profilListe().find(x => schluessel(x.name) === schluessel(aktiv)) || { id: PRESETS[saved.profil] ? saved.profil : 'michamodus' }).id;
+      saveSettings(); broadcastAll(); broadcast('profil', { profil: saved.profil, name: PRESETS[saved.profil].name });
+      remember({ art: 'modus', quelle: 'studio', text: 'Kanal-Namen: ' + r.namen.join(', ') });
+      return json(res, 200, { ok: true });
     }
     if (p === '/api/profil' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');

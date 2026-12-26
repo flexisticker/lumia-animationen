@@ -7,7 +7,7 @@ window.MM_TESTS = [{"id":"rose","label":"Rose"},{"id":"gg","label":"GG"},{"id":"
 const D = (window.Overlay && Overlay.data) || window.TEST_DATA || {};
 const statusEl = document.getElementById('status');
 if (document.documentElement.dataset.rolle === 'aktion') document.getElementById('admin').style.display = '';
-document.getElementById('titel').textContent = D.titel || 'MichaModus · Aktionszentrale';
+document.getElementById('titel').textContent = D.titel || 'Live-Studio · Steuerung';
 const nameIn = document.getElementById('name');
 if (D.nameFeld === false) document.getElementById('nameRow').style.display = 'none';
 document.getElementById('nameClear').onclick = () => { nameIn.value = ''; };

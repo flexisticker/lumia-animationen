@@ -25,7 +25,7 @@ const slogans = String(D.slogans || '').split('\n').map(s => s.trim()).filter(Bo
 // Logo statt Schriftzug: animiert, Slogans wechseln darunter
 const logoEl = document.getElementById('logo');
 let mitLogo = false;
-let title = D.bannerText || 'MichaModus';
+let title = D.bannerText || 'Live-Studio';
 const bannerTopStd = num(D.bannerAbstand, 3) + 'vh';
 // Logo ein/aus (Tablet-Knopf „Logo ein/aus“): aus = wieder der Schriftzug
 function setLogo(an) {
@@ -33,7 +33,7 @@ function setLogo(an) {
   if (jetzt === mitLogo && setLogo.done) return; setLogo.done = true; mitLogo = jetzt;
   logoEl.className = 'logo'; banner.classList.remove('unterlogo', 'off');
   if (!on('bannerAn')) banner.classList.add('off');
-  title = D.bannerText || 'MichaModus';
+  title = D.bannerText || 'Live-Studio';
   if (mitLogo) {
     const url = String(D.logoBild).replace(/["\\]/g, '');
     logoEl.classList.add('show', 'anim-' + (D.logoAnimation || 'alles'));
@@ -698,7 +698,7 @@ function showScene(id) {
   if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
-  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'MichaModus').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
+  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Live-Studio').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
   document.getElementById('sceneTitle').textContent = title;
   const subEl = document.getElementById('sceneSub'); subEl.textContent = sub || '';
   if (!secs) { const d = document.createElement('span'); d.className = 'dots'; d.innerHTML = '<span>.</span><span>.</span><span>.</span>'; subEl.append(d); }
