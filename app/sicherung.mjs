@@ -44,7 +44,7 @@ export function inhalt(datei) {
   const kaputt = t => { throw new SicherungsFehler(t || 'Die Datei ist beschädigt oder nicht vollständig geladen.'); }, gesamt = fs.statSync(datei).size, fd = fs.openSync(datei, 'r');
   try {
     const n = Math.min(gesamt, 65557), e = Buffer.alloc(n); fs.readSync(fd, e, 0, n, gesamt - n); const p = e.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
-    if (p < 0 || p + 22 > n) kaputt('Das ist keine Sicherung von Live-Studio.');
+    if (p < 0 || p + 22 > n) kaputt('Das ist keine Sicherung von Micha’s Live Studio.');
     const zahl = e.readUInt16LE(p + 10), gr = e.readUInt32LE(p + 12), ab = e.readUInt32LE(p + 16); if (ab + gr > gesamt || gr > 20e6) kaputt();
     const v = Buffer.alloc(gr); fs.readSync(fd, v, 0, gr, ab); const l = new Map(); let q = 0, summe = 0;
     for (let i = 0; i < zahl; i++) {
@@ -99,13 +99,13 @@ export function einsetzen(daten) {
 export function heilen(daten) {
   const f = path.join(daten, 'einstellungen.json'); if (!fs.existsSync(f) || objekt(lesen(f))) return null; const O = orte(daten);
   fs.renameSync(f, path.join(daten, 'einstellungen-defekt.json')); let l = []; try { l = fs.readdirSync(O.auto).filter(x => /^\d{4}-\d\d-\d\d\.json$/.test(x)).sort().reverse(); } catch {}
-  for (const x of l) if (objekt(lesen(path.join(O.auto, x)))) { fs.copyFileSync(path.join(O.auto, x), f); return { ok: true, warn: true, text: `Die Einstellungen waren beschädigt. Live-Studio hat die Kopie vom ${x.slice(8, 10)}.${x.slice(5, 7)}. genommen.` }; }
+  for (const x of l) if (objekt(lesen(path.join(O.auto, x)))) { fs.copyFileSync(path.join(O.auto, x), f); return { ok: true, warn: true, text: `Die Einstellungen waren beschädigt. Micha’s Live Studio hat die Kopie vom ${x.slice(8, 10)}.${x.slice(5, 7)}. genommen.` }; }
   return { ok: false, text: 'Die Einstellungen waren beschädigt und es gab keine Kopie.' };
 }
 
 /** Stürzt das Programm in der ersten Minute mit dem neuen Stand ab: zurück auf den alten und neu starten */
 export function bewaehren(daten, neustart) {
-  const f = code => { if (!code || code === 3 || code === 4 || code === 5) return; try { schreiben(orte(daten).marke, JSON.stringify({ quelle: 'vorher', grund: 'Mit der Sicherung ist Live-Studio abgestürzt. Der vorherige Stand ist wieder da.' })); neustart(); } catch (e) { console.error(e.message); } };
+  const f = code => { if (!code || code === 3 || code === 4 || code === 5) return; try { schreiben(orte(daten).marke, JSON.stringify({ quelle: 'vorher', grund: 'Mit der Sicherung ist Micha’s Live Studio abgestürzt. Der vorherige Stand ist wieder da.' })); neustart(); } catch (e) { console.error(e.message); } };
   process.on('exit', f); setTimeout(() => process.off('exit', f), 60e3).unref();
 }
 
@@ -118,14 +118,14 @@ export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustar
   const autoListe = () => { try { return fs.readdirSync(O.auto).filter(x => /^\d{4}-\d\d-\d\d\.json$/.test(x)).sort().reverse(); } catch { return []; } };
   const platz = () => { try { const s = fs.statfsSync(daten); return s.bavail * s.bsize; } catch { return Infinity; } };
   const einzeln = async f => { if (laeuft) throw new SicherungsFehler('Es läuft schon eine Sicherung. Bitte kurz warten.', 409); laeuft = true; try { return await f(); } finally { laeuft = false; } };
-  const nichtLive = () => { if (live()) throw new SicherungsFehler('Gerade läuft ein Stream (oder es kamen in den letzten 20 Minuten noch Ereignisse). Einspielen startet Live-Studio neu, das geht erst danach.', 409); };
+  const nichtLive = () => { if (live()) throw new SicherungsFehler('Gerade läuft ein Stream (oder es kamen in den letzten 20 Minuten noch Ereignisse). Einspielen startet Micha’s Live Studio neu, das geht erst danach.', 409); };
   /** Startet das Programm mit diesem Stand überhaupt? Eigener Prozess auf einer Kopie, ohne Verbindungen nach außen */
   const probe = async () => {
     const d = path.join(daten, '.probe'); weg(d); fs.mkdirSync(d); try {
       for (const t of ['einstellungen.json', 'gaeste.json']) if (fs.existsSync(path.join(O.stufe, t))) fs.copyFileSync(path.join(O.stufe, t), path.join(d, t));
       const ok = await new Promise(r => { let aus = ''; const p = spawn(process.execPath, [server], { env: { ...process.env, DATA_DIR: d, LS_PROBE: '1' }, windowsHide: true }), t = setTimeout(() => p.kill(), 30e3);
         p.stdout.on('data', x => (aus += x)); p.stderr.on('data', x => (aus += x)); p.on('error', () => { clearTimeout(t); r(false); }); p.on('close', c => { clearTimeout(t); const gut = c === 0 && aus.includes('PROBE OK'); if (!gut) console.error('Sicherung, Probestart:', aus.slice(-1500)); r(gut); }); });
-      if (!ok) throw new SicherungsFehler('Mit dieser Sicherung startet Live-Studio nicht. Es wurde nichts geändert.');
+      if (!ok) throw new SicherungsFehler('Mit dieser Sicherung startet Micha’s Live Studio nicht. Es wurde nichts geändert.');
     } finally { weg(d); }
   };
   const vorstellen = async (mehr) => {
@@ -160,9 +160,9 @@ export function sicherung({ daten, uploads, saved, gaeste, geheim, live, neustar
       if (soll > GRENZE) throw zuGross(); if (soll * 2 + 50e6 > platz()) throw new SicherungsFehler('Auf dem Datenträger ist nicht genug Platz, um die Sicherung einzuspielen.', 507);
       try {
         let n = 0; await pipeline(req, new Transform({ transform(t, _, w) { n += t.length; w(n > GRENZE ? zuGross() : null, t); } }), fs.createWriteStream(ein));
-        const l = inhalt(ein), klein = async (name, max) => { const e = l.get(name); if (!e) throw new SicherungsFehler('Das ist keine Sicherung von Live-Studio.'); if (e.bytes > max) throw new SicherungsFehler('Die Sicherung enthält ungewöhnlich große Einstellungen.'); await holen(ein, e, path.join(O.stufe, name)); };
+        const l = inhalt(ein), klein = async (name, max) => { const e = l.get(name); if (!e) throw new SicherungsFehler('Das ist keine Sicherung von Micha’s Live Studio.'); if (e.bytes > max) throw new SicherungsFehler('Die Sicherung enthält ungewöhnlich große Einstellungen.'); await holen(ein, e, path.join(O.stufe, name)); };
         fs.mkdirSync(path.join(O.stufe, 'uploads'), { recursive: true }); await klein('sicherung.json', 1e5); const info = lesen(path.join(O.stufe, 'sicherung.json')); weg(path.join(O.stufe, 'sicherung.json'));
-        if (!objekt(info) || info.programm !== 'Live-Studio' || !Number.isInteger(info.format)) throw new SicherungsFehler('Das ist keine Sicherung von Live-Studio.');
+        if (!objekt(info) || info.programm !== 'Live-Studio' || !Number.isInteger(info.format)) throw new SicherungsFehler('Das ist keine Sicherung von Micha’s Live Studio.');
         if (info.format > FORMAT) throw new SicherungsFehler('Die Sicherung stammt aus einer neueren Version. Bitte Live-Studio zuerst aktualisieren.');
         await klein('einstellungen.json', 50e6); if (l.has('gaeste.json')) { await klein('gaeste.json', 50e6); if (!objekt(lesen(path.join(O.stufe, 'gaeste.json')))) weg(path.join(O.stufe, 'gaeste.json')); }
         for (const e of l.values()) if (e.name.startsWith('uploads/')) await holen(ein, e, path.join(O.stufe, 'uploads', e.name.slice(8)));

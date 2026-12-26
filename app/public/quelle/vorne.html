@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de" data-rolle="vorne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Live-Studio – vorne</title><style>/* MichaModus – Animationen (Lumia Custom Overlay, Reiter CSS) */
+<title>Micha’s Live Studio – vorne</title><style>/* MichaModus – Animationen (Lumia Custom Overlay, Reiter CSS) */
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap');
 html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
 body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb347; --b1: #ff3d7f; --b2: #7c4dff; --b3: #ffd54f; }
@@ -447,7 +447,7 @@ const slogans = String(D.slogans || '').split('\n').map(s => s.trim()).filter(Bo
 // Logo statt Schriftzug: animiert, Slogans wechseln darunter
 const logoEl = document.getElementById('logo');
 let mitLogo = false;
-let title = D.bannerText || 'Live-Studio';
+let title = D.bannerText || 'Micha’s Live Studio';
 const bannerTopStd = num(D.bannerAbstand, 3) + 'vh';
 // Logo ein/aus (Tablet-Knopf „Logo ein/aus“): aus = wieder der Schriftzug
 function setLogo(an) {
@@ -455,7 +455,7 @@ function setLogo(an) {
   if (jetzt === mitLogo && setLogo.done) return; setLogo.done = true; mitLogo = jetzt;
   logoEl.className = 'logo'; banner.classList.remove('unterlogo', 'off');
   if (!on('bannerAn')) banner.classList.add('off');
-  title = D.bannerText || 'Live-Studio';
+  title = D.bannerText || 'Micha’s Live Studio';
   if (mitLogo) {
     const url = String(D.logoBild).replace(/["\\]/g, '');
     logoEl.classList.add('show', 'anim-' + (D.logoAnimation || 'alles'));
@@ -1120,7 +1120,7 @@ function showScene(id) {
   if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
-  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Live-Studio').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
+  const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Micha’s Live Studio').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
   document.getElementById('sceneTitle').textContent = title;
   const subEl = document.getElementById('sceneSub'); subEl.textContent = sub || '';
   if (!secs) { const d = document.createElement('span'); d.className = 'dots'; d.innerHTML = '<span>.</span><span>.</span><span>.</span>'; subEl.append(d); }
@@ -1237,11 +1237,16 @@ showScene = function (id) {
 window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
 
 // ---------- Tagesziel-Balken (Zähler im Server, hier nur Anzeige + Feier) ----------
+// Solange die Höhe nicht verstellt wurde, rutscht der Balken unter Logo und Slogans
+function zielHoehe() {
+  const std = FORMAT === 'quer' ? 16 : 14, y = num(FORMAT === 'quer' ? D.zielQY : D.zielY, std);
+  return mitLogo && y === std && !lageVon('logo') ? Math.max(y, num(D.logoY, 2) + num(D.logoGroesse, 18) + num(D.bannerGroesse, 7) / 2 + 6) : y;
+}
 const zielBox = document.getElementById('ziel'), zD = (k, d) => D[(FORMAT === 'quer' ? 'zielQ' : 'ziel') + k] ?? d;   // je Format eigenes Ziel
 {
   const lg = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d);
   const st = zielBox.style;
-  st.setProperty('--zielX', lg('zielX', 'zielQX', 50) + '%'); st.setProperty('--zielY', lg('zielY', 'zielQY', FORMAT === 'quer' ? 16 : 14) + '%');
+  st.setProperty('--zielX', lg('zielX', 'zielQX', 50) + '%'); st.setProperty('--zielY', zielHoehe() + '%');
   st.setProperty('--zielB', lg('zielBreite', 'zielQBreite', FORMAT === 'quer' ? 36 : 72) + '%'); st.setProperty('--zielS', lg('zielGroesse', 'zielQGroesse', 100) / 100);
   st.setProperty('--z1', zD('Farbe1') || '#ff3d7f'); st.setProperty('--z2', zD('Farbe2') || '#ffd54f');
 }
@@ -1651,7 +1656,7 @@ var LAGEN = {
   banner: { name: 'Banner / Slogans', ico: '🔤', el: '#banner', mess: '#banner span', anker: () => (mitLogo ? [50, num(D.logoY, 2) + num(D.logoGroesse, 18) + .8 + num(D.bannerGroesse, 7) / 4] : [50, num(D.bannerAbstand, 3) + num(D.bannerGroesse, 7) / 2]) },
   name: { name: 'Namenskarte (Alerts)', ico: '🎁', el: '#cards', mess: '.card', anker: () => [lgn('nameX', 'nameQX', 50), lgn('namePosition', 'nameQY', 62)] },
   like: { name: 'Like-Schild', ico: '❤️', el: '#likeplatz', mess: '.liketag', anker: () => [lgn('likeTagX', 'likeTagQX', qq ? 88 : 82), lgn('likeTagY', 'likeTagQY', qq ? 75 : 73)] },
-  ziel: { name: 'Tagesziel', ico: '🎯', el: '#ziel', mess: '#ziel', kasten: 'b', anker: () => [lgn('zielX', 'zielQX', 50), lgn('zielY', 'zielQY', qq ? 16 : 14)], nach: l => zielBox.style.setProperty('--zielB', ((l && l.b) || lgn('zielBreite', 'zielQBreite', qq ? 36 : 72)) + '%') },
+  ziel: { name: 'Tagesziel', ico: '🎯', el: '#ziel', mess: '#ziel', kasten: 'b', anker: () => [lgn('zielX', 'zielQX', 50), zielHoehe()], nach: l => { zielBox.style.setProperty('--zielY', zielHoehe() + '%'); zielBox.style.setProperty('--zielB', ((l && l.b) || lgn('zielBreite', 'zielQBreite', qq ? 36 : 72)) + '%'); } },
   chat: { name: 'Chat', ico: '💬', el: '#chat', mess: '#chat', kasten: 'bh', anker: () => { const b = num(D.chatBreite, 60), r = num(D.chatX, 4), a = D.chatAusrichtung; return [a === 'mitte' ? 50 : a === 'rechts' ? Math.max(0, 100 - r - b) + b / 2 : r + b / 2, num(D.chatY, 52) + num(D.chatHoehe, 30) / 2]; }, nach: () => chatUpdate() },
   sp: { name: 'Bondrucker', ico: '🧾', el: '#sp', mess: '#sp', kasten: 'bh', anker: () => [num(spG('X'), 3) + num(spG('Breite'), 32) / 2, num(spG('Y'), 20) + num(spG('Hoehe'), 60) / 2], nach: () => spUpdate() },
   glas: { name: 'Danke-Glas', ico: '🫙', el: '#glas', mess: '#glas', anker: () => [qq ? 68 : 80, qq ? 78 : 85], nach: () => glasMalen() },

@@ -26,7 +26,7 @@ const FLAGGE = path.join(BASIS, 'einrichtung.txt');
 
 // ---------- Einrichtungsseite ----------
 let seite = null, weiter = null, info = { schritt: 'start', text: '' };
-const BILDER = { '/einrichtung.css': ['einrichtung.css', 'text/css; charset=utf-8'], '/einrichtung.js': ['einrichtung.js', 'text/javascript; charset=utf-8'], '/michamodus.png': ['michamodus.png', 'image/png'], '/3dbymicha.png': ['3dbymicha.png', 'image/png'] };
+const BILDER = { '/einrichtung.css': ['einrichtung.css', 'text/css; charset=utf-8'], '/einrichtung.js': ['einrichtung.js', 'text/javascript; charset=utf-8'], '/michamodus.png': ['michamodus.png', 'image/png'], '/logo.png': ['logo.png', 'image/png'], '/3dbymicha.png': ['3dbymicha.png', 'image/png'] };
 const json = (res, c, o) => { res.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
 const standJson = () => { const l = lizenz.stand(), s = updates.status; return { einrichtung: true, schritt: info.schritt, text: info.text, version: v.version, grund: l.grund, name: l.name || '', fertig: s.fertig, gesamt: s.gesamt }; };
 async function behandeln(req, res) {
@@ -48,7 +48,7 @@ async function behandeln(req, res) {
   }
   if (p === '/einrichtung/stand') return json(res, 200, standJson());
   if (BILDER[p]) { res.writeHead(200, { 'content-type': BILDER[p][1], 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(HIER, 'einrichtung', BILDER[p][0]))); }
-  if (p.startsWith('/api/') || p.startsWith('/quelle/')) return json(res, 503, { fehler: 'Live-Studio ist noch nicht eingerichtet.' });
+  if (p.startsWith('/api/') || p.startsWith('/quelle/')) return json(res, 503, { fehler: 'Micha’s Live Studio ist noch nicht eingerichtet.' });
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
   res.end(fs.readFileSync(path.join(HIER, 'einrichtung', 'index.html')));
 }

@@ -14,8 +14,8 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Live-Studio")]
-[assembly: AssemblyProduct("Live-Studio")]
+[assembly: AssemblyTitle("Micha’s Live Studio")]
+[assembly: AssemblyProduct("Micha’s Live Studio")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 static class LiveStudio
@@ -56,7 +56,7 @@ static class LiveStudio
     }
     static void Hinweis(string text, ToolTipIcon art)
     {
-        fenster.Post(delegate { if (symbol != null) symbol.ShowBalloonTip(8000, "Live-Studio", text, art); }, null);
+        fenster.Post(delegate { if (symbol != null) symbol.ShowBalloonTip(8000, "Micha’s Live Studio", text, art); }, null);
     }
 
     [STAThread]
@@ -81,7 +81,7 @@ static class LiveStudio
             Application.EnableVisualStyles();
             fenster = new WindowsFormsSynchronizationContext();
             SynchronizationContext.SetSynchronizationContext(fenster);
-            symbol = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Exe), Text = "Live-Studio", ContextMenuStrip = Menue(), Visible = true };
+            symbol = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Exe), Text = "Micha’s Live Studio", ContextMenuStrip = Menue(), Visible = true };
             symbol.DoubleClick += delegate { Oeffnen(Adresse("/studio")); };
             symbol.BalloonTipClicked += delegate { Oeffnen(Adresse("/studio")); };
             new Thread(delegate() { signal.WaitOne(); fenster.Post(delegate { Application.Exit(); }, null); }) { IsBackground = true }.Start();
@@ -105,15 +105,15 @@ static class LiveStudio
         auto.Click += delegate { Autostart(auto.Checked); };
         m.Items.Add(auto);
         m.Items.Add("Ordner mit Einstellungen", null, delegate { Directory.CreateDirectory(Basis); Oeffnen(Basis); });
-        m.Items.Add("Neu starten", null, delegate { if (Sicher("Live-Studio neu starten?")) { neu = true; Stoppen(); } });
+        m.Items.Add("Neu starten", null, delegate { if (Sicher("Micha’s Live Studio neu starten?")) { neu = true; Stoppen(); } });
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add("Beenden", null, delegate { if (Sicher("Live-Studio beenden?")) Application.Exit(); });
+        m.Items.Add("Beenden", null, delegate { if (Sicher("Micha’s Live Studio beenden?")) Application.Exit(); });
         m.Opening += delegate { using (var k = Registry.CurrentUser.OpenSubKey(RUN)) auto.Checked = k != null && k.GetValue("Live-Studio") != null; };
         return m;
     }
     static bool Sicher(string frage)
     {
-        return MessageBox.Show(frage + "\n\nLäuft gerade ein Stream, verschwinden Animationen und Hintergrund so lange aus dem Bild.", "Live-Studio", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
+        return MessageBox.Show(frage + "\n\nLäuft gerade ein Stream, verschwinden Animationen und Hintergrund so lange aus dem Bild.", "Micha’s Live Studio", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
     }
     static void Autostart(bool an)
     {
@@ -128,7 +128,7 @@ static class LiveStudio
             var p = n.GetIPProperties(); if (p.GatewayAddresses.Count == 0) continue;
             foreach (var a in p.UnicastAddresses) if (a.Address.AddressFamily == AddressFamily.InterNetwork) ip += "http://" + a.Address + ":" + PORT + "/aktion\n";
         }
-        MessageBox.Show(ip == "" ? "Kein Netzwerk gefunden." : "Auf dem Tablet oder Handy im selben Netzwerk im Browser öffnen:\n\n" + ip + "\nKlappt es nicht, blockiert meist die Windows-Firewall: Setup noch einmal ausführen und „Zugriff vom Tablet“ anhaken.", "Live-Studio");
+        MessageBox.Show(ip == "" ? "Kein Netzwerk gefunden." : "Auf dem Tablet oder Handy im selben Netzwerk im Browser öffnen:\n\n" + ip + "\nKlappt es nicht, blockiert meist die Windows-Firewall: Setup noch einmal ausführen und „Zugriff vom Tablet“ anhaken.", "Micha’s Live Studio");
     }
 
     static bool Erreichbar()
@@ -205,7 +205,7 @@ static class LiveStudio
             }
             abstuerze = (DateTime.UtcNow - start).TotalMinutes > 10 ? 1 : abstuerze + 1;
             if (probe && (code == -1 || abstuerze >= 2)) { Zurueck(build); abstuerze = 0; continue; }
-            if (abstuerze == 5) Hinweis("Live-Studio stürzt immer wieder ab. Das Protokoll liegt im Ordner mit den Einstellungen.", ToolTipIcon.Error);
+            if (abstuerze == 5) Hinweis("Micha’s Live Studio stürzt immer wieder ab. Das Protokoll liegt im Ordner mit den Einstellungen.", ToolTipIcon.Error);
             Warten(Math.Min(60, 2 * abstuerze));
         }
     }

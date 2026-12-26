@@ -2,12 +2,12 @@
 ; (einzige Ausnahme: die Firewall-Freigabe fürs Tablet, dafür fragt Windows einmal nach). Programm: {localappdata}\Programs\Live-Studio, Daten: {localappdata}\Live-Studio.
 [Setup]
 AppId={{5D0E3C1B-6C0B-4C2E-9F7B-2A41D0B7E8C4}
-AppName=Live-Studio
+AppName=Micha’s Live Studio
 AppVersion={#AppVersion}
-AppVerName=Live-Studio {#AppVersion}
+AppVerName=Micha’s Live Studio {#AppVersion}
 AppPublisher=Flexisticker
 VersionInfoVersion={#AppVersion}
-VersionInfoDescription=Live-Studio Setup
+VersionInfoDescription=Micha’s Live Studio Setup
 DefaultDirName={localappdata}\Programs\Live-Studio
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -15,7 +15,7 @@ OutputDir={#Ausgabe}
 OutputBaseFilename=Live-Studio-Setup-{#AppVersion}
 SetupIconFile=live-studio.ico
 UninstallDisplayIcon={app}\Live-Studio.exe
-UninstallDisplayName=Live-Studio
+UninstallDisplayName=Micha’s Live Studio
 WizardImageFile=setup-bild.bmp
 WizardSmallImageFile=setup-klein.bmp
 Compression=lzma2/max
@@ -40,16 +40,21 @@ Name: "autostart"; Description: "Mit Windows starten"; Flags: unchecked
 Source: "{#Paket}\versionen\{#Build}\*"; DestDir: "{app}\versionen\{#Build}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Paket}\versionen\{#Build}\Live-Studio.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+; Verknüpfungen mit dem früheren Namen wegräumen
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Live-Studio.lnk"
+Type: files; Name: "{autodesktop}\Live-Studio.lnk"
+
 [Icons]
-Name: "{autoprograms}\Live-Studio"; Filename: "{app}\Live-Studio.exe"
-Name: "{autodesktop}\Live-Studio"; Filename: "{app}\Live-Studio.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Micha’s Live Studio"; Filename: "{app}\Live-Studio.exe"
+Name: "{autodesktop}\Micha’s Live Studio"; Filename: "{app}\Live-Studio.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Live-Studio"; ValueData: """{app}\Live-Studio.exe"" --autostart"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Live-Studio"" dir=in action=allow protocol=TCP localport=8120 profile=private"; Verb: runas; Flags: shellexec waituntilterminated runhidden skipifsilent; Tasks: firewall; Check: RegelFehlt
-Filename: "{app}\Live-Studio.exe"; Description: "Live-Studio jetzt starten und einrichten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Live-Studio.exe"; Description: "Micha’s Live Studio jetzt starten und einrichten"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\Live-Studio.exe"; Parameters: "--beenden"; Flags: runhidden; RunOnceId: "Beenden"

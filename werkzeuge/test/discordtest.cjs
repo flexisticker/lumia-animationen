@@ -3,7 +3,7 @@ process.env.KANAELE ??= 'MichaModus,3dbymicha';
 const { chromium } = require('playwright'), { spawn } = require('child_process'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const W = path.join(__dirname, '../..'), P = 8406, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };
-const bis = async (f, ms = 6000) => { const e = Date.now() + ms; let v; while (Date.now() < e) { v = await f(); if (v) return v; await warte(60); } return v; };
+const bis = async (f, ms = 6000) => { const e = Date.now() + ms; let v; while (Date.now() < e) { v = await Promise.resolve().then(f).catch(() => 0); if (v) return v; await warte(60); } return v; };
 (async () => {
   const d = fs.mkdtempSync(os.tmpdir() + '/discord'), js = [], anfragen = []; let srv, br, log = '', bisWann = null;
   const nachbau = http.createServer((q, r) => { anfragen.push(q.method + ' ' + q.url); const m = q.url.match(/^\/api\/v10\/invites\/([^?]+)\?with_counts=true$/), gut = m && /^(micha|alt)$/.test(m[1]); r.writeHead(gut ? 200 : 404, { 'content-type': 'application/json' }); r.end(JSON.stringify(gut ? { guild: { name: 'Michas <b>Crew</b>' }, approximate_member_count: 1234, approximate_presence_count: 87, expires_at: m[1] === 'alt' ? bisWann : null } : { code: 10006 })); }).listen(8407, '127.0.0.1');

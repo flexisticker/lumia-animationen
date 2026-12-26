@@ -64,7 +64,7 @@ Object.assign(DEFAULTS.hinten, { video: '/hintergrund/party-schleife.mp4', zockV
 // Kanäle (Profile): ein Programm, umschaltbar in Verwaltung und Steuerung; jeder Kanal hat eigene Einstellungen
 // Michaels eigene Kanäle mit ihren Texten; jeder andere Name bekommt neutrale Texte (app/kanaele.mjs)
 const BEKANNT = {
-  michamodus: { name: 'MichaModus', vorne: {}, hinten: {}, aktion: { titel: 'MichaModus · Steuerung' } },
+  michamodus: { name: 'MichaModus', vorne: { logoBild: fs.existsSync(path.join(MEDIA, 'logo', 'michamodus.png')) ? '/logo/michamodus.png' : '' }, hinten: {}, aktion: { titel: 'MichaModus · Steuerung' } },
   '3dbymicha': { name: '3dbymicha',
     vorne: { bannerText: '3dbymicha', szeneEnde: 'Danke & bis bald! | Folg 3dbymicha – 3D-Druck, Textil & Werbetassen', logoBild: fs.existsSync(path.join(MEDIA, 'logo', '3dbymicha.png')) ? '/logo/3dbymicha.png' : '', slogans: ['Werde Teil von 3dbymicha!', '3D-Druck · Textilveredelung · Werbetassen', 'Dein Motiv auf Shirt, Tasse oder als 3D-Druck 👕☕', 'Live aus der Druckwerkstatt 🖨️', 'Folgen & zusehen, wie es entsteht',
       'Like-Herzen an – wir drucken weiter!', 'Hier wird gedruckt, getüftelt & gelacht 😄', 'Wünsch dir ein Modell im Chat 💬', 'Jede Rose zählt 🌹', 'Neu hier? Sag Hallo 👋'].join('\n') },
@@ -1272,6 +1272,24 @@ function szeneNachholen() {
   if (Date.now() - o.seit > 600e3) return remember({ art: 'fehler', quelle: 'obs', text: appName() + ' ist wieder da. Die Szene habe ich nicht mehr umgeschaltet (länger als 10 Minuten her) – Hintergrund einmal antippen' });
   setModus(saved.modus, saved.modus === 'zocken' ? saved.spiel : undefined, 'obs-nachgeholt').then(t => { if (String(t).startsWith('OK:')) remember({ art: 'aktion', quelle: 'obs', text: 'Szene nach Verbindungsabbruch nachgeholt: ' + t.slice(3) }); });
 }
+// Welches Fenster schließt beim Einschalten welche anderen (Studio → OBS & Fenster-Quellen); Vorgabe: Spielfenster und Kameras wechseln sich ab
+const FENSTER_ZU = { 1: [2, 3, 'monitor'], 2: [1], 3: [1] };
+function fensterRegeln() {
+  const r = saved.fensterRegeln || {}, zu = r.zu || {};
+  return { zu: Object.fromEntries([1, 2, 3].map(n => [n, Array.isArray(zu[n]) ? [1, 2, 3, 'monitor'].filter(x => x !== n && zu[n].includes(x)) : FENSTER_ZU[n]])), zurueck: r.zurueck !== false };
+}
+function fensterZu(nr) {   // schließt, was die Regel sagt; gibt die Namen der wirklich geschlossenen zurück
+  const weg = [];
+  for (const x of fensterRegeln().zu[nr]) {
+    if (x === 'monitor') { if (saved.monitor) { saved.monitor = false; weg.push('Wand-Monitor'); } }
+    else if (x === 1) { if (spielZu()) weg.push('Spielfenster'); }
+    else if (fensterSichtbar(x)) { saved.fenster[x] = false; weg.push(x === 2 ? 'Drucker' : 'Schreibtisch'); }
+  }
+  return weg;
+}
+// Schließt eine Kamera das Spielfenster: Gemerkt wird, wie es vorher stand: letzte Kamera aus oder neuer Hintergrund → wieder so
+function spielZu() { if (!fensterSichtbar(1)) return false; saved.spielVorher = { wert: saved.fenster[1] ?? null }; saved.fenster[1] = false; return true; }
+function spielZurueck() { const v = saved.spielVorher; delete saved.spielVorher; if (!v) return false; saved.fenster[1] = v.wert ?? null; return true; }
 function setModus(modus, spielId, quelle, fromObs) {
   if (modus !== 'zocken' && spielId === undefined) { const p = saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele.find(x => x.kategorie === 'party'); if (p) { modus = 'zocken'; spielId = p.id; } }
   const m = modus === 'zocken' ? 'zocken' : 'party';
@@ -1280,12 +1298,10 @@ function setModus(modus, spielId, quelle, fromObs) {
   if (changed) fensterSzene = null;   // neuer Hintergrund bestimmt die Szene selbst
   saved.modus = m;
   if (spielId !== undefined) saved.spiel = saved.spiele.some(x => x.id === spielId) ? spielId : '';
+  const wiederDa = changed && spielZurueck();
   // Geht durch den Wechsel das Spielfenster auf (z. B. Talk → WoW), gilt dieselbe Regel wie beim Spielfenster-Knopf:
-  // Drucker, Schreibtisch und Wand-Monitor aus (und damit auch ihre OBS-Quellen)
-  if (changed && !spielfensterVorher && fensterSichtbar(1) && (fensterSichtbar(2) || fensterSichtbar(3) || saved.monitor)) {
-    saved.fenster[2] = false; saved.fenster[3] = false; saved.monitor = false;
-    broadcast('fensterstand', { fenster: fensterStand(), monitor: '' }, ['hinten']);
-  }
+  // die eingestellten anderen Fenster zu (und damit auch ihre OBS-Quellen)
+  if ((changed && !spielfensterVorher && fensterSichtbar(1) && fensterZu(1).length) || wiederDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
   saveSettings();
   if (changed) {
     broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); fensterMelden(); silvTakt();
@@ -1831,7 +1847,7 @@ async function atlasEinrichten(s, R, log, fps) {
 // optional die NDI-Quellen in allen Szenen durch die neuen Quellen ersetzen (NDI wird nur ausgeblendet, nicht gelöscht).
 async function pcEmpfang(umstellen) {
   const R = saved.render, log = [];
-  if (obs.status !== 'verbunden') return { ok: false, fehler: 'Live-Studio ist nicht mit dem OBS am PC verbunden (OBS & Fenster-Quellen)' };
+  if (obs.status !== 'verbunden') return { ok: false, fehler: 'Micha’s Live Studio ist nicht mit dem OBS am PC verbunden (OBS & Fenster-Quellen)' };
   const ik = await obsRequest('GetInputKindList', {}), fk = await obsRequest('GetSourceFilterKindList', {});
   const kinds = (ik.data && ik.data.inputKinds) || [], fkinds = (fk.data && fk.data.sourceFilterKinds) || [];
   const fehlt = []; if (!kinds.includes('source-clone')) fehlt.push('„Source Clone“'); if (!fkinds.includes('shader_filter')) fehlt.push('„Shaderfilter“ (obs-shaderfilter)');
@@ -2369,7 +2385,7 @@ async function sichAntwort(res, f) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Live-Studio über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
+  if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Micha’s Live Studio über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
   let url, p;
   try { url = new URL(req.url, 'http://x'); p = decodeURIComponent(url.pathname); } catch { return json(res, 400, { fehler: 'Ungültige Adresse' }); }
   try {
@@ -2387,7 +2403,7 @@ const server = http.createServer(async (req, res) => {
       if (!gleich(pinCookie(req), PIN_TOKEN)) {
         if (p.startsWith('/api/')) return json(res, 401, { fehler: 'PIN fehlt' });
         res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:20px system-ui;background:#16121f;color:#fff;padding:40px"><form method="get" action="${htmlEsc(url.pathname)}"><p>PIN für das Live-Studio:</p><input name="pin" type="password" autofocus style="font-size:22px"> <button>OK</button></form></body>`);
+        return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:20px system-ui;background:#16121f;color:#fff;padding:40px"><form method="get" action="${htmlEsc(url.pathname)}"><p>PIN für Micha’s Live Studio:</p><input name="pin" type="password" autofocus style="font-size:22px"> <button>OK</button></form></body>`);
       }
     }
     if (p === '/api/events') {
@@ -2405,7 +2421,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      fensterRegeln: fensterRegeln(), lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       datenDauerhaft, programm: programm.info(),
@@ -2566,7 +2582,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/render/empfang' && req.method === 'POST' && istStreamlabs()) return json(res, 200, { ok: false, fehler: 'Mit Streamlabs nicht möglich – Streamlabs kann die nötigen OBS-Plugins (Shaderfilter, Source Clone) nicht laden. Die Live-Studio-Quellen laufen dort direkt als Browserquellen am PC.' });
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
-      const r = b.pruefen ? (obs.status === 'verbunden' ? await (async () => { const e = await empfangPruefen(); e.log.push(...await empfangSzenen()); return e; })() : { ok: false, fehler: 'Live-Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await (b.richtung === 'browser' ? pcQuellenTauschen('zurueck', 'browser') : pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi')) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen === 'einsetzen' ? 'einsetzen' : b.umstellen ? 'srt' : '');
+      const r = b.pruefen ? (obs.status === 'verbunden' ? await (async () => { const e = await empfangPruefen(); e.log.push(...await empfangSzenen()); return e; })() : { ok: false, fehler: 'Micha’s Live Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await (b.richtung === 'browser' ? pcQuellenTauschen('zurueck', 'browser') : pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi')) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen === 'einsetzen' ? 'einsetzen' : b.umstellen ? 'srt' : '');
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? (b.pruefen ? 'Empfang am PC geprüft' : 'Empfang am PC eingerichtet') : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/einrichten' && req.method === 'POST') { const r = await renderEinrichten('http://' + (req.headers.host || '')); if (r.ok) { saved.render.aktiv = saved.render.modus === 'srt'; saveSettings(); } remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Render-Server eingerichtet' : 'Render-Server: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/neuladen' && req.method === 'POST') return json(res, 200, await renderNeuLaden());
@@ -2608,7 +2624,7 @@ const server = http.createServer(async (req, res) => {
             const z = saved.spiele.find(x => x.id === 'zockerbude' && hatBildschirm(x)) || saved.spiele.find(x => hatBildschirm(x));
             if (z) { setModus('zocken', z.id, 'knopf'); hinweis = ' · Hintergrund: ' + z.name; }
           }
-          if (fensterSichtbar(1)) { saved.fenster[1] = false; hinweis += ' · Spielfenster aus'; }
+          delete saved.spielVorher; if (fensterSichtbar(1)) { saved.fenster[1] = false; hinweis += ' · Spielfenster aus'; }
           saved.monitor = ziel;
           broadcast('fensterstand', { fenster: fensterStand(), monitor: saved.monitor }, ['hinten']);
         }
@@ -2695,11 +2711,14 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         const nr = [2, 3].includes(Number(a.nr)) ? Number(a.nr) : 1;
         const an = a.an === undefined ? !fensterSichtbar(nr) : !!a.an;
         saved.fenster[nr] = an; a.nr = nr; a.an = an;
-        // Spielfenster an → Kameras und Wand-Monitor aus (alle Quellen bekommen den kompletten Stand)
-        if (nr === 1 && an) { saved.fenster[2] = false; saved.fenster[3] = false; saved.monitor = false; broadcast('fensterstand', { fenster: fensterStand(), monitor: '' }, ['hinten']); }
+        if (nr === 1) delete saved.spielVorher;
+        const regel = fensterRegeln(), weg = an ? fensterZu(nr) : [], spielDa = nr !== 1 && !an && regel.zurueck && ![2, 3].some(x => fensterSichtbar(x) && regel.zu[x].includes(1)) && spielZurueck();
+        if (weg.length || spielDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
         saveSettings(); fensterMelden();
-        a.label = ({ 1: 'Spielfenster ', 2: 'Drucker-Kamera ', 3: 'Schreibtisch-Kamera ' })[nr] + (an ? 'an' : 'aus');
-        const sz = await szeneFuerFenster(nr, an); if (sz) a.label += ' · ' + sz;
+        a.label = ({ 1: 'Spielfenster ', 2: 'Drucker-Kamera ', 3: 'Schreibtisch-Kamera ' })[nr] + (an ? 'an' : 'aus') + (weg.length ? ' · ' + weg.join(', ') + ' zu' : spielDa && fensterSichtbar(1) ? ' · Spielfenster wieder an' : '');
+        // Spielfenster ohne eigene Szene, OBS steht noch auf der Szene einer Kamera → zurück
+        const nurZurueck = nr === 1 && an && !(saved.obs.fensterSzenen || {})[1] && fensterSzene && !fensterSichtbar(fensterSzene.nr);
+        const sz = nurZurueck ? await szeneFuerFenster(fensterSzene.nr, false) : await szeneFuerFenster(nr, an); if (sz) a.label += ' · ' + sz;
       }
       // Geschenk-Effekt von Hand (Tablet/Studio): Server startet ihn, damit Licht und alle Quellen gleich laufen
       if (typeof a.id === 'string' && a.id.startsWith('effekt:')) {
@@ -2746,6 +2765,11 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       return json(res, 200, { ok: true, obs: obsInfo });
     }
     // Nur die OBS-Quellen zu den Fenstern ändern (ohne neu zu verbinden) – das Studio speichert das sofort beim Auswählen
+    if (p === '/api/fensterregeln' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 2000)).toString() || '{}'), alt = fensterRegeln(), zu = b.zu && typeof b.zu === 'object' ? b.zu : {};
+      saved.fensterRegeln = { zu: Object.fromEntries([1, 2, 3].map(n => [n, Array.isArray(zu[n]) ? zu[n] : alt.zu[n]])), zurueck: typeof b.zurueck === 'boolean' ? b.zurueck : alt.zurueck };
+      saved.fensterRegeln = fensterRegeln(); saveSettings(); return json(res, 200, { ok: true, regeln: saved.fensterRegeln });
+    }
     if (p === '/api/obs/quellen' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       saved.obs.quellen = Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || {})[k] ?? (saved.obs.quellen || {})[k] ?? '').map(x => x.slice(0, 200)).slice(0, 8).join('\n')]));

@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Live-Studio</title><link rel="icon" href="/icon.png">
+<title>Micha’s Live Studio</title><link rel="icon" href="/icon-klein.png">
 <style>
 :root{--bg:#120c1f;--side:#17102a;--card:#1e1631;--line:#3a2d5c;--text:#fff;--muted:#b9a8e6;--c1:#ff3d7f;--c2:#7c4dff;--c3:#ffd54f;--ok:#7dffb0;--err:#ff8a8a}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
 .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
 aside{background:var(--side);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
-.brand{display:flex;gap:10px;align-items:center;margin-bottom:18px}.brand img{width:40px;height:40px;border-radius:10px}
-.brand b{font-size:18px;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand{display:flex;gap:10px;align-items:center;margin-bottom:18px}.brand img{width:52px;height:52px;border-radius:10px}
+.brand b{font-size:19px;line-height:1.15;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;background-clip:text;color:transparent}
 nav button{width:100%;text-align:left;margin:2px 0;padding:9px 12px;border-radius:10px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
 nav button.on,nav button:hover{background:var(--card);color:var(--text)}
 nav a.steuer{display:block;text-align:center;margin:0 0 14px;padding:14px;border-radius:14px;font-weight:700;font-size:17px;color:#fff;text-decoration:none;background:linear-gradient(90deg,var(--c1),var(--c2))}
@@ -97,7 +97,7 @@ main:has(.an-raum){max-width:1500px}.an-leiste .tabs{margin:0}.an-leiste{margin-
 @media(max-width:1000px){.an-raum,.an-raum.quer{grid-template-columns:minmax(0,1fr)}.an-buehne.hoch{max-width:460px;margin:auto}}
 a.b{display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:#2a2045;color:#fff;text-decoration:none}a.b.p{background:linear-gradient(90deg,#ff3d81,#7c4dff);border:0;font-weight:600}
 </style></head><body>
-<div class="app"><aside><div class="brand"><img src="/icon.png" alt=""><b>Live-Studio</b></div><nav id="nav"></nav></aside>
+<div class="app"><aside><div class="brand"><img src="/icon-klein.png" alt=""><b>Micha’s Live Studio</b></div><nav id="nav"></nav></aside>
 <main id="main"></main></div>
 <div class="save" id="save"><span>Änderungen werden gespeichert …</span></div>
 <script src="/studio/studio.js"></script>
