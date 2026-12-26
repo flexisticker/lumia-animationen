@@ -304,6 +304,17 @@ body.ansicht .sp { opacity: 1 !important; }
 .lage { transition: opacity .45s; } .lage.pausiert, .lage.zeitweg { opacity: 0; }
 
 /* Danke-Glas */
+.discord { position: fixed; z-index: 3; left: var(--dcX, 50%); top: var(--dcY, 90%); translate: -50% -50%; box-sizing: border-box; display: flex; align-items: center; gap: .75em; width: max-content; max-width: 94vw; padding: .7em .85em; border-radius: 1em; color: #fff; font-size: calc(1.75vh * var(--dcS, 1)); pointer-events: none;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--dcF, #5865f2) 88%, #000), color-mix(in srgb, var(--dcF, #5865f2) 42%, #0b0a1e)); box-shadow: 0 .3em 1.1em rgba(0,0,0,.45), inset 0 0 0 .1em rgba(255,255,255,.22); opacity: 0; transition: opacity .5s; }
+body.quer .discord { font-size: calc(2.5vh * var(--dcS, 1)); }
+.discord.show { opacity: 1; } body:has(.tafel.show, .rad.show) .discord, body.mit-abspann .discord { opacity: 0; } body.ansicht .discord.show { opacity: 1; }
+.dc-logo { flex: none; width: 3em; height: 3em; border-radius: .8em; display: grid; place-items: center; background: #fff; } .dc-logo svg { width: 68%; fill: var(--dcF, #5865f2); }
+.dc-text { display: flex; flex-direction: column; gap: .16em; line-height: 1.15; min-width: 0; } .dc-text b { font-size: 1em; font-weight: 700; } .dc-adresse { font-size: 1.42em; font-weight: 900; overflow-wrap: anywhere; } .dc-text small { font-size: .84em; font-weight: 600; opacity: .94; }
+.dc-qr { flex: none; width: 7em; height: 7em; background: #fff; border-radius: .5em; overflow: hidden; } .dc-qr svg { display: block; width: 100%; height: 100%; fill: #000; shape-rendering: crispEdges; }
+.discord.art-stapel { flex-direction: column; text-align: center; } .discord.art-stapel .dc-text { align-items: center; } .discord.art-stapel .dc-qr { width: 9em; height: 9em; }
+.discord.art-leiste { padding: .4em .9em .4em .45em; border-radius: 3em; } .art-leiste .dc-logo { width: 2em; height: 2em; border-radius: 50%; } .art-leiste .dc-text { flex-direction: row; align-items: baseline; gap: .6em; flex-wrap: wrap; } .art-leiste .dc-adresse { font-size: 1.12em; }
+.discord.art-qr { flex-direction: column; padding: .6em; gap: .4em; } .art-qr .dc-logo, .art-qr .dc-text b, .art-qr .dc-text small { display: none; } .art-qr .dc-adresse { font-size: .95em; } .art-qr .dc-qr { order: -1; width: 9em; height: 9em; }
+
 .glas { position: fixed; z-index: 2; left: var(--glX, 80%); top: var(--glY, 85%); translate: -50% -50%; width: 16vh; height: 23vh; opacity: 0; transition: opacity .6s; pointer-events: none; }
 body.quer .glas { width: 21vh; height: 30.2vh; }
 .glas.show { opacity: 1; }

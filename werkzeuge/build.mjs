@@ -37,7 +37,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', zuschauer: 'Zuschauer-Marken (mehr als 10, 25, 50, 100)', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', discord: 'Discord', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -319,6 +319,17 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
   }
   for (const [id, l, t] of [['unterstuetzer', 'Unterstützer', '🏆 Top {N} Unterstützer'], ['liker', 'Liker', '❤️ Top {N} Liker'], ['muenzen', 'Geschenke', '🎁 Top {N} Geschenke'], ['bits', 'Bits', '💎 Top {N} Bits']]) add('topTitel_' + id, { type: 'input', label: `Überschrift ${l} ({N} = Anzahl)`, value: t, ...vis('top') });
   pos('top', 'top', 'Top 3', 74, 34, 14, 28, 100, 100);
+  add('discordAdresse', { type: 'input', label: 'Adresse deines Servers (Einladungslink aus Discord oder eigene Adresse)', value: '', placeholder: 'discord.gg/deincode', ...vis('discord') });
+  add('discordTitel', { type: 'input', label: 'Überschrift ({SERVER} = Name des Servers, leer = keine)', value: 'Komm auf unseren Discord!', ...vis('discord') });
+  add('discordText', { type: 'input', label: 'Zeile unter der Adresse (leer = keine)', value: 'Quatschen, Fotos, Live-Ankündigungen', ...vis('discord') });
+  add('discordZahl', { type: 'checkbox', label: 'Mitglieder und wie viele online sind zeigen (nur bei Einladungen von Discord)', value: true, ...vis('discord') });
+  add('discordFarbe', { type: 'colorpicker', label: 'Farbe', value: '#5865f2', ...vis('discord') });
+  for (const [q, l, qr] of [['', 'Hochkant', false], ['Q', 'Quer', true]]) {
+    add(`discord${q}An`, { type: 'checkbox', label: `${l}: zeigen`, value: true, ...vis('discord') });
+    add(`discord${q}Art`, { type: 'dropdown', label: `${l}: Aussehen`, value: 'karte', options: { karte: 'Karte (Text, QR-Code daneben)', stapel: 'Hohe Karte (QR-Code darunter)', leiste: 'Schmale Leiste (nur Adresse)', qr: 'Nur QR-Code mit Adresse' }, ...vis('discord') });
+    add(`discord${q}Qr`, { type: 'checkbox', label: q ? 'Quer: QR-Code zeigen' : 'Hochkant: QR-Code zeigen (wer am Handy zuschaut, kann ihn nicht mit demselben Handy scannen)', value: qr, ...vis('discord') });
+  }
+  pos('discord', 'discord', 'Discord', 34, 91, 17, 89, 100, 100);
   add('abspannAn', { type: 'checkbox', label: 'Bei der Ende-Ansage die Top-Unterstützer als Abspann zeigen', value: true, ...vis('abspann') });
   add('abspannTitel', { type: 'input', label: 'Überschrift', value: '💖 Danke an eure Unterstützung', ...vis('abspann') });
   add('abspannAnzahl', { type: 'number', label: 'Wie viele Namen (max. 50)', value: 10, ...vis('abspann') });

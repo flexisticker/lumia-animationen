@@ -26,3 +26,5 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 `toptest.cjs`: Top-Listen (Rechnung, Wechsel, Pause, 10 Plätze, Schriftgröße). Startet alles selbst.
 
 `sicherungstest.cjs`: Sicherung laden, auf leerer Installation einspielen, zurückholen, kaputte Dateien, Passwörter, Absturz. Startet alles selbst.
+
+`discordtest.cjs`: Discord-Einblendung (Adresse, QR-Code, Einladung, Schalter, Abstand, zwei Namen). Startet alles selbst.

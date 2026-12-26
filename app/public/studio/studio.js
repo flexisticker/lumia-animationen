@@ -48,7 +48,7 @@ function renderNav() {
   if ((S.profile || []).length > 1) {
   const sel = h('select', { class: 'kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
   for (const p of S.profile || []) { const o = h('option', { value: p.id }, 'Kanal: ' + p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
-  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte (Banner, Slogans, Ansagen, Logo, Modus-Namen). Alles andere – Hintergrund, Musik, Licht – gilt für beide und kommt aus „Was läuft gerade“.')));
+  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte (Banner, Slogans, Ansagen, Logo, Discord-Adresse). Alles andere – Hintergrund, Musik, Licht – gilt für beide und kommt aus „Was läuft gerade“.')));
   }
   for (const [gruppe, liste] of [...NAV, ...(S.programm && S.programm.an ? [['Programm', [['programm', '⬆️', 'Programm & Updates']]]] : [])]) { const eintraege = navFuer(liste);
     nav.append(h('div', { class: 'gruppe' }, gruppe));
@@ -100,7 +100,7 @@ function start(m) {
   const fk = [['fenster', 1, '🪟 Spielfenster'], ['fenster2', 2, '🖨️ Drucker'], ['fenster3', 3, '🖥️ Schreibtisch']];
   fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: Drucker']);
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
-  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3']);
+  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3'], ['discord', 'discord', '🎧 Discord']);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
   fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']);
   fk.push(['ziel', 'ziel', '🎯 Tagesziel']);
@@ -530,7 +530,7 @@ function field(label, input, extra) { return h('div', { class: 'f' }, h('label',
 let pending = {}, timer = null;
 function queueSave(bereich, key, value) {
   (pending[bereich] ||= {})[key] = value; S[bereich][key] = value; $('#save').classList.add('show');
-  clearTimeout(timer); timer = setTimeout(async () => { const p = pending; pending = {}; const r = await post('/api/settings', p); $('#save').classList.remove('show'); toast(r.ok ? '✓ Gespeichert' : 'Speichern fehlgeschlagen', r.ok ? '' : 'warn'); }, 600);
+  clearTimeout(timer); timer = setTimeout(async () => { const p = pending; pending = {}; const r = await post('/api/settings', p); $('#save').classList.remove('show'); toast(r.ok ? '✓ Gespeichert' : 'Speichern fehlgeschlagen', r.ok ? '' : 'warn'); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); }, 600);
 }
 function control(bereich, key, f) {
   const v = S[bereich][key];
@@ -615,7 +615,8 @@ function settingsPage(bereich, title, hint) {
   // Lage und Größe gibt es nur noch an einer Stelle: in der Bildschirm-Ansicht (Fenster-Reiter behalten ihre Regler, beide ändern dieselben Werte)
   const mitLage = bereich === 'vorne' ? fields.some(([k]) => LAGE_FELD.test(k)) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(page.tab.hinten || '');
   if (bereich === 'vorne') fields = fields.filter(([k]) => !LAGE_FELD.test(k)); if (bereich === 'hinten') fields = fields.filter(([k]) => !/^monQ?(Ecken|Perspektive(Unten)?)$/.test(k));
-  if (mitLage || /^(glas|topq?)$/.test(page.tab[bereich] || '')) m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
+  if (mitLage || /^(glas|topq?|discord)$/.test(page.tab[bereich] || '')) m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
+  if (bereich === 'vorne' && page.tab.vorne === 'discord') m.append(discordKarte());
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const t = page.tab[bereich], quer = t.endsWith('q'), ql = (S.quellenListe || []).filter(q => q.rolle === 'hinten');
@@ -1042,7 +1043,18 @@ load();
 
 // ---------- Bildschirm-Ansicht: alle Einblendungen mit der Maus (oder dem Finger) schieben, drehen, vergrößern ----------
 // Gezeigt wird die echte Einblendungs-Seite (?ansicht=1) in Originalgröße, nur verkleinert; darüber liegen die Griffe.
-var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top)Q?(X|Y|Groesse))$/;
+// Discord: sagt, ob die Adresse gilt und wie lange noch (Discord lässt Einladungen von sich aus nach 7 Tagen ablaufen)
+function discordKarte() {
+  const k = h('div', { class: 'card info', id: 'dcKarte' }, 'Adresse wird geprüft …');
+  const pruefen = async () => {
+    const d = await post('/api/discord', {}).then(r => r.json()).catch(() => null); if (!k.isConnected) return; const i = d && d.info, z = v => Number(v).toLocaleString('de-DE'); k.classList.toggle('warn', !!d && (d.art === 'falsch' || (!!i && i.ok === false)));
+    const text = !d ? 'Prüfung hat nicht geklappt.' : d.art === 'leer' ? 'Trag unten die Adresse ein. In Discord: Server-Name antippen → „Leute einladen“ → „Einladungslink bearbeiten“ → „Läuft ab: Nie“ → Link kopieren.' : d.art === 'falsch' ? 'Das sieht nicht nach einer Adresse aus. Richtig ist zum Beispiel discord.gg/deincode.'
+      : d.art === 'eigen' ? 'Eigene Adresse: ' + d.text + '. Ob sie zu deinem Server führt, kann ich nicht prüfen, bitte einmal selbst öffnen.' : i.ok ? '✓ ' + (i.name || 'Server gefunden') + (i.mitglieder ? ' · ' + z(i.mitglieder) + ' Mitglieder' : '') + (i.bis ? ' · ⚠️ Die Einladung läuft am ' + new Date(i.bis).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' ab. Besser eine mit „Läuft ab: Nie“ nehmen.' : ' · läuft nicht ab') : i.grund;
+    k.replaceChildren(h('span', {}, text), ...(d && d.text ? [h('button', { class: 'b' + (d.an ? '' : ' p'), onclick: async () => { const r = await post('/api/aktion', { id: 'discord' }).then(x => x.json()).catch(() => ({})); toast(r.label || 'Hat nicht geklappt'); pruefen(); } }, d.an ? 'Ausblenden' : 'Einblenden'), h('button', { class: 'b', onclick: pruefen }, 'Neu prüfen')] : []), h('p', { class: 'hint' }, 'Kommt sie nur alle paar Minuten, stört sie nicht: Bildschirm-Ansicht → Discord → „Wann: in festem Abstand“.' + ((S.profile || []).length > 1 ? ' Die Adresse gilt für den gerade gewählten Namen, leer = die vom ersten Namen.' : '')));
+  };
+  k.pruefen = pruefen; setTimeout(pruefen, 0); return k;
+}
+var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top|discord)Q?(X|Y|Groesse))$/;
 const AN = { format: 'hoch', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true, eckenEinzeln: true, zusammen: true, kette: { hoch: [], quer: [] } };
 try { const k = JSON.parse(localStorage.anKette || '{}'); AN.zusammen = k.zusammen !== false; for (const f of ['hoch', 'quer']) if (Array.isArray(k[f])) AN.kette[f] = k[f].map(String).slice(0, 30); } catch {}
 const anKetteMerken = () => { try { localStorage.anKette = JSON.stringify({ ...AN.kette, zusammen: AN.zusammen }); } catch {} };

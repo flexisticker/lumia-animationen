@@ -823,16 +823,16 @@ const zielBox = document.getElementById('ziel'), zD = (k, d) => D[(FORMAT === 'q
 }
 const zielZahl = n => Math.round(Number(n) || 0).toLocaleString('de-DE');
 const zielFuellen = (t, z, ziel) => String(t || '').replace(/\{ZIEL\}/g, zielZahl(ziel ?? z.ziel)).replace(/\{EINHEIT\}/g, z.einheit || '').replace(/\{STUFE\}/g, String((z.stufe || 0) + 1));
-let zielListe = [], zielNr = 0, zielT = null, zielWZ = 0;
+let zielListe = [], zielNr = 0, zielT = null, zielWZ = 0, zielWT = null;
 function zielZeigen(info) {   // mehrere Ziele je Format laufen im Wechsel; ein geschafftes kommt sofort dran
   const z = info && info[FORMAT === 'quer' ? 'quer' : 'hoch']; if (!z || typeof z !== 'object') return;
   const art = (zielListe[zielNr] || {}).art, alle = Array.isArray(z.liste) && z.liste.length ? z.liste : [z]; zielListe = alle; zielNr = Math.max(0, alle.findIndex(x => x.art === art));
-  const fertig = alle.findIndex(x => x.feier); if (fertig >= 0) zielNr = fertig; zielMalen(alle[zielNr]); for (const x of alle) if (x.feier && x !== alle[zielNr]) zielFeiern(x);
+  const fertig = alle.findIndex(x => x.feier); if (fertig >= 0) { zielNr = fertig; clearTimeout(zielWT); zielBox.classList.remove('wechselt'); } zielMalen(alle[zielNr]); for (const x of alle) if (x.feier && x !== alle[zielNr]) zielFeiern(x);
   const w = z.an && alle.length > 1 ? (z.wechsel || 15) * 1000 : 0; if (w !== zielWZ || fertig >= 0) { zielWZ = w; clearInterval(zielT); zielT = w ? setInterval(zielWechseln, w) : null; }
 }
 function zielWechseln() {
-  if (zielListe.length < 2) return; zielBox.classList.add('wechselt');
-  setTimeout(() => { zielNr = (zielNr + 1) % zielListe.length; zielMalen({ ...zielListe[zielNr], feier: 0 }); zielBox.classList.remove('wechselt'); if (!LAGEN.ziel.huelle.classList.contains('zeitweg')) einfahren('ziel', true, aufVon('ziel').art); }, 420);
+  if (zielListe.length < 2) return; zielBox.classList.add('wechselt'); clearTimeout(zielWT);
+  zielWT = setTimeout(() => { zielNr = (zielNr + 1) % zielListe.length; zielMalen({ ...zielListe[zielNr], feier: 0 }); zielBox.classList.remove('wechselt'); if (!LAGEN.ziel.huelle.classList.contains('zeitweg')) einfahren('ziel', true, aufVon('ziel').art); }, 420);
 }
 function zielMalen(z) {
   zielBox.classList.toggle('show', !!z.an);
@@ -931,6 +931,7 @@ function extraZeigen(x) {
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
   if (x.typ === 'glas') return glasNeu(x);
   if (x.typ === 'top') return topNeu(x);
+  if (x.typ === 'discord') return discordNeu(x.stand);
   if (x.typ === 'bonleer') { bonReihe.length = 0; bonRolle.replaceChildren(); return; }
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
@@ -1197,6 +1198,27 @@ function topNeu(x) {
   if (topBox.classList.contains('show') && topJetzt) { if (topListen().includes(topJetzt)) topMalen(topJetzt); else topWeiter(); }
 }
 
+// ---------- Discord: Karte mit Adresse, Text, Mitgliederzahl und QR-Code (Code kommt fertig gerechnet vom Server) ----------
+var dcBox = document.getElementById('discord');
+const DC_LOGO = 'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z', dcD = (k, d) => D[(FORMAT === 'quer' ? 'discordQ' : 'discord') + k] ?? d;
+const dcMitte = FORMAT === 'quer' ? [17, 89] : [34, 91];
+dcBox.style.setProperty('--dcS', String(num(dcD('Groesse'), 100) / 100)); dcBox.style.setProperty('--dcF', /^#[0-9a-f]{3,8}$/i.test(D.discordFarbe || '') ? D.discordFarbe : '#5865f2');
+function dcPlatz() {   // Standardplatz unten links, aber je nach Aussehen so weit hereingerückt, dass die Karte ganz im Bild ist
+  const q = FORMAT === 'quer'; [[num(dcD('X'), q ? 17 : 34), dcBox.offsetWidth / innerWidth, 1.5], [num(dcD('Y'), q ? 89 : 91), dcBox.offsetHeight / innerHeight, 1.5]].forEach(([m, g, rand], i) => { const h = Math.min(50, g * 50 + rand); dcMitte[i] = Math.max(h, Math.min(100 - h, m)); });
+  dcBox.style.setProperty('--dcX', dcMitte[0] + '%'); dcBox.style.setProperty('--dcY', dcMitte[1] + '%'); if (LAGEN && LAGEN.discord.huelle) lageAnwenden('discord');
+}
+addEventListener('resize', dcPlatz); if (document.fonts && document.fonts.ready) document.fonts.ready.then(dcPlatz);
+function svgPfad(d, kasten, klasse) { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', kasten); s.setAttribute('class', klasse); p.setAttribute('d', d); s.append(p); return s; }
+function discordNeu(st) {
+  if (!st || !st.an || !st.text || !dcD('An', true)) { dcBox.classList.remove('show'); return; }
+  const art = dcD('Art', 'karte'), qr = Array.isArray(st.qr) && (art === 'qr' || (art !== 'leiste' && dcD('Qr', FORMAT === 'quer'))), logo = el('i', 'dc-logo'), t = el('div', 'dc-text'), z = v => Math.round(v).toLocaleString('de-DE'), titel = String(D.discordTitel || '').trim(), zeile = String(D.discordText || '').trim();
+  logo.append(svgPfad(DC_LOGO, '0 0 24 24', '')); if (titel) t.append(el('b', '', titel.replace('{SERVER}', st.name || 'unser Server'))); t.append(el('span', 'dc-adresse', st.text));
+  if (art !== 'leiste') { if (zeile) t.append(el('small', '', zeile.replace('{SERVER}', st.name || 'unser Server'))); if (D.discordZahl !== false && st.mitglieder) t.append(el('small', 'dc-zahl', '👥 ' + z(st.mitglieder) + (st.mitglieder === 1 ? ' Mitglied' : ' Mitglieder') + (st.online ? ' · ' + z(st.online) + ' online' : ''))); }
+  dcBox.className = 'discord art-' + (['karte', 'stapel', 'leiste', 'qr'].includes(art) ? art : 'karte') + (dcBox.classList.contains('show') ? ' show' : ''); dcBox.replaceChildren(logo, t);
+  if (qr) { const n = st.qr.length, b = el('div', 'dc-qr'); b.append(svgPfad(st.qr.map((r, y) => [...r].map((c, x) => (c === '1' ? `M${x + 3} ${y + 3}h1v1h-1z` : '')).join('')).join(''), `0 0 ${n + 6} ${n + 6}`, '')); dcBox.append(b); }
+  dcPlatz(); requestAnimationFrame(() => dcBox.classList.add('show'));
+}
+
 // ---------- Lage aus der Bildschirm-Ansicht (Studio): Mitte in %, Größe, Drehung; ohne Eintrag gelten die Standardwerte ----------
 function lageVon(id) { return ((window.MM_LAGEN || {})[FORMAT] || {})[id] || null; }
 const lgn = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d), qq = FORMAT === 'quer';
@@ -1210,6 +1232,7 @@ var LAGEN = {
   sp: { name: 'Bondrucker', ico: '🧾', el: '#sp', mess: '#sp', kasten: 'bh', anker: () => [num(spG('X'), 3) + num(spG('Breite'), 32) / 2, num(spG('Y'), 20) + num(spG('Hoehe'), 60) / 2], nach: () => spUpdate() },
   glas: { name: 'Danke-Glas', ico: '🫙', el: '#glas', mess: '#glas', anker: () => [qq ? 68 : 80, qq ? 78 : 85], nach: () => glasMalen() },
   top: { name: 'Top 3 (Unterstützer, Liker …)', ico: '🏆', el: '#top', mess: '#top', kasten: 'bh', anker: () => [num(topD('X'), qq ? 14 : 74), num(topD('Y'), qq ? 28 : 34)], nach: () => topGroesse() },
+  discord: { name: 'Discord', ico: '🎧', el: '#discord', mess: '#discord', anker: () => dcMitte },
   szene: { name: 'Ansagen (Pause, BRB …)', ico: '📣', el: '.scene-box', mess: '.scene-box', selten: 1, anker: () => [lgn('szeneX', 'szeneQX', 50), lgn('szeneY', 'szeneQY', 50)] },
   tafel: { name: 'Infotafel', ico: 'ℹ️', el: '#tafel', mess: '#tafel', selten: 1, anker: () => [num(D[qq ? 'tafelQX' : 'tafelX'], 50), num(D[qq ? 'tafelQY' : 'tafelY'], 50)] },
   rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
@@ -1247,7 +1270,7 @@ function aufWecken(id) { if (!IN_ANSICHT && aufVon(id).alle && LAGEN[id].huelle.
 function aufAlle() { for (const id of Object.keys(LAGEN)) { const n = JSON.stringify(aufVon(id)); if (LAGEN[id].aufStand === n) continue; LAGEN[id].aufStand = n; aufTakt(id); } }
 if (!IN_ANSICHT) {
   aufAlle(); if (window.Overlay) Overlay.on('auftritt', aufAlle);
-  for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
+  for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', discord: '#discord', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
     const e = document.querySelector(wahl); if (!e) continue; let da = e.classList.contains('show'); if (da) einfahren(id, true, aufVon(id).art);
     new MutationObserver(() => { const n = e.classList.contains('show'); if (n === da) return; da = n; if (n && aufVon(id).alle) { LAGEN[id].huelle.classList.add('zeitweg'); aufTakt(id); } else if (!LAGEN[id].huelle.classList.contains('zeitweg')) einfahren(id, n, aufVon(id).art); }).observe(e, { attributes: true, attributeFilter: ['class'] });
   }
@@ -1265,6 +1288,7 @@ if (/[?&]ansicht=1/.test(location.search)) {
   for (const [i, n, t] of [['🌹', 'Anna', '5× Rose'], ['💎', 'Ben', '100 Bits'], ['➕', 'Cleo', 'folgt jetzt']]) bonRolle.append(bonZettel({ icon: i, name: n, text: t, plattform: 'tiktok', at: Date.now(), gross: 1 }));
   glasNeu({ stand: { an: true, nr: 1, gesamt: 24, stuecke: Array.from({ length: 24 }, (_, i) => ({ id: i, i: ['🌹', '💎', '🎁', '❤️', '🍦', '💜'][i % 6], r: [6, 8, 9, 7, 6, 10][i % 6] })) } });
   topStand = { an: true, [FORMAT]: { unterstuetzer: [['Anna', '1.250 Münzen'], ['Ben', '2 Abos'], ['Cleo', '300 Bits'], ['Dennis', '250 Münzen'], ['Emma', '1 Abo'], ['Finn', '120 Bits'], ['Greta', '90 Münzen'], ['Hannes', '60 Bits'], ['Ida', '30 Münzen'], ['Jonas', '10 Bits']].slice(0, topZahl()).map(([name, text]) => ({ name, text, plattform: qq ? 'twitch' : 'tiktok' })) } }; topMalen('unterstuetzer'); zeig('#top');
+  discordNeu((window.MM_DISCORD && window.MM_DISCORD.text && { ...window.MM_DISCORD, an: true }) || { an: true, text: 'discord.gg/dein-server', name: 'Dein Server', mitglieder: 128, online: 17, qr: Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => ((x * 7 + y * 3 + x * y) % 5 < 2 ? '1' : '0')).join('')) });
   document.getElementById('sceneTitle').textContent = 'Kurze Pause'; document.getElementById('sceneSub').textContent = 'Bleib dran – gleich geht’s weiter'; zeig('#scene');
   tafelZeigen({ sek: 9e5, [FORMAT]: { pf: qq ? 'twitch' : 'tiktok', zeilen: [{ ico: '🌹', was: 'Rose', text: 'rotes Licht' }, { ico: '🫰', was: 'Finger Heart', text: 'Schneefall' }, { ico: '❤️', was: '500 Likes', text: 'Glücksrad' }] } });
   radMalen(['Trinken!', 'Witz', 'Schnee', '10 Liegestütze', 'Disco', 'Nochmal']); radBox.querySelector('.rad-kopf').replaceChildren(el('span', '', 'Anna dreht')); zeig('#rad'); zeig('#tafel');

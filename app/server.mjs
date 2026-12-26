@@ -2,6 +2,8 @@
 // Verwaltung (/studio), Aktionszentrale (/aktion), Browserquellen (/quelle/vorne, /quelle/hinten).
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
+import { discordAdresse, einladungHolen } from './discord.mjs';
+import { qrCode } from './qr.mjs';
 import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
 import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
 import { startklar } from './startklar.mjs';
@@ -72,7 +74,7 @@ const BEKANNT = {
 const PRESETS = {};   // Kennung → { name, Texte }, gefüllt aus saved.kanaele (kanaeleAnwenden)
 // 26.11.2026 (Wunsch Michael): Kanäle unterscheiden sich NUR in Texten. Alles andere (Bild, Musik, Fenster, Lage, Farben …) ist gemeinsam
 // und liegt im Profil „michamodus“; Hintergrund/Musik/Licht wechselt man über „Was läuft gerade“ (Spiele/Themen).
-const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText)$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
+const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText|discordAdresse)$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
 const istText = (k, key) => KANAL_TEXTE[k].test(key);
 const nurTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => istText(k, key)));
 const ohneTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => !istText(k, key)));
@@ -636,6 +638,24 @@ function rangStand() {
   const v = settingsFor('vorne'), alt = !saved.top.letzt || Date.now() - saved.top.letzt > streamPause(), nutzer = alt ? [] : Object.values(saved.top.nutzer).filter(u => !modAusgeblendet(u.plattform, u.name)), n = Math.max(1, Math.min(10, Math.round(Number(v.topAnzahl)) || 3));
   return { an: !!saved.rang.an, hoch: ranglisten(nutzer, n, v.topKanal === 'eigen' ? ['tiktok'] : null), quer: ranglisten(nutzer, n, v.topQKanal === 'eigen' ? ['twitch', 'youtube'] : null) };
 }
+// ---------- Discord-Einblendung: Adresse je Name (leer = die vom ersten Namen), QR-Code hier gerechnet ----------
+saved.discord ||= { an: true };
+const DISCORD_BASIS = process.env.NODE_ENV !== 'production' && process.env.DISCORD_TEST_BASIS ? process.env.DISCORD_TEST_BASIS : undefined;
+const dcEinladung = { code: '', at: 0, info: null, laeuft: null };
+const dcAdresse = () => discordAdresse(settingsFor('vorne').discordAdresse || (saved.profile.michamodus.vorne || {}).discordAdresse);
+function discordInfo() { const a = dcAdresse(), e = a && a.code && dcEinladung.code === a.code && dcEinladung.info && dcEinladung.info.ok ? dcEinladung.info : {}; return { an: !!saved.discord.an, text: a ? a.text : '', link: a ? a.link : '', qr: a ? qrCode(a.link) : null, name: e.name || '', mitglieder: e.mitglieder || 0, online: e.online || 0 }; }
+const discordSenden = () => broadcast('extra', { typ: 'discord', stand: discordInfo() }, ['vorne']);
+async function discordPruefen(frisch) {   // Einladung nachsehen: höchstens eine Anfrage gleichzeitig, sonst alle 5 min
+  const a = dcAdresse(); if (!a || !a.code) return null; const alt = dcEinladung.info, gleich = dcEinladung.code === a.code;
+  if (gleich && dcEinladung.laeuft) return dcEinladung.laeuft; if (gleich && Date.now() - dcEinladung.at < (frisch ? 5000 : 290000)) return alt;
+  Object.assign(dcEinladung, { code: a.code, at: Date.now(), info: gleich ? alt : null });
+  const lauf = einladungHolen(a.code, DISCORD_BASIS).then(i => {
+    if (dcEinladung.laeuft === lauf) dcEinladung.laeuft = null; if (dcEinladung.code !== a.code) return i; if (i.ok === null && alt && gleich) return i;   // kurz nicht erreichbar: alte Zahlen behalten
+    if (i.ok === false && !(alt && alt.ok === false && gleich)) remember({ art: 'fehler', quelle: 'discord', text: '⚠️ Discord ' + a.text + ': ' + i.grund }); dcEinladung.info = i; discordSenden(); return i; });
+  dcEinladung.laeuft = lauf; return lauf;
+}
+const dcZeigt = () => !!saved.discord.an && !!dcAdresse();
+if (!PROBE) { setTimeout(() => { if (dcZeigt()) discordPruefen(); }, 3000).unref(); setInterval(() => { if (dcZeigt() && [...clients].some(c => c.role === 'vorne')) discordPruefen(); }, 300000).unref(); }
 let rangTimer = null, rangLetzt = '';
 function rangSenden(immer) { const st = rangStand(), t = JSON.stringify(st); if (!immer && t === rangLetzt) return; rangLetzt = t; broadcast('extra', { typ: 'top', stand: st }, ['vorne']); }
 function rangMelden() { rangTimer ||= setTimeout(() => { rangTimer = null; rangSenden(); }, 1500); }   // höchstens alle 1,5 s, Likes kommen in Massen
@@ -1114,7 +1134,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -2378,7 +2398,7 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
@@ -2405,7 +2425,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') { saved.lagen = { hoch: {}, quer: {} }; saved.auftritt = { hoch: {}, quer: {} }; } cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
       if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
+      if (b.vorne && 'discordAdresse' in b.vorne) { fensterMelden(); if (dcZeigt()) discordPruefen(); }
       saveSettings(); return json(res, 200, { ok: true });
+    }
+    if (p === '/api/discord' && req.method === 'POST') {   // Studio: gilt die Adresse, und wie lange noch?
+      const roh = settingsFor('vorne').discordAdresse || (saved.profile.michamodus.vorne || {}).discordAdresse || '', a = dcAdresse(); fensterMelden();
+      if (!a) return json(res, 200, { ok: true, art: roh ? 'falsch' : 'leer' }); const i = a.code ? await discordPruefen(true) : null; return json(res, 200, { ok: true, art: a.code ? 'einladung' : 'eigen', text: a.text, an: !!saved.discord.an, info: i });
     }
     // Bildschirm-Ansicht: eine Einblendung verschoben, gedreht oder in der Größe geändert – gilt sofort, ohne dass die Quelle neu lädt
     if (p === '/api/auftritt' && req.method === 'POST') {
@@ -2645,6 +2670,11 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       if (a.id === 'top:zeigen') {
         const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length)); if (!da) return json(res, 200, { ok: true, label: 'Noch steht niemand in der Liste' });
         broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });
+      }
+      if (a.id === 'discord') {
+        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen: Studio → „Animationen & Einblendungen“ → „Discord“', an: false });
+        saved.discord.an = a.an === undefined || a.an === null ? !saved.discord.an : !!a.an; saveSettings(); discordSenden(); fensterMelden(); if (saved.discord.an) discordPruefen();
+        const label = 'Discord ' + (saved.discord.an ? 'an' : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.discord.an });
       }
       if (a.id === 'glas' || a.id === 'glas:leeren') {
         if (a.id === 'glas') saved.glas.an = a.an === undefined || a.an === null ? !saved.glas.an : !!a.an; else saved.glas = { ...leeresGlas(), an: saved.glas.an, naechste: saved.glas.naechste };
@@ -2919,7 +2949,7 @@ server.on('error', e => {
 });
 server.requestTimeout = 3600e3;   // große Sicherungen über WLAN hochladen dauert
 // Probestart einer Sicherung: einmal alles berechnen, ohne Verbindungen nach außen, dann Schluss
-if (PROBE) { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); console.log('PROBE OK'); process.exit(0); }
+if (PROBE) { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), discordInfo(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); console.log('PROBE OK'); process.exit(0); }
 sich.leeren(); sich.auto(); setInterval(() => sich.auto(), 3600e3).unref();
 let gestartet = false;
 server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });

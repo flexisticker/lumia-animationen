@@ -1,8 +1,8 @@
 // Bildschirm-Ansicht: geprüfte Lage je Einblendung und Format. x/y = Mitte in % des Bildes, s = Größe (1 = normal), r = Drehung in Grad, b/h = Breite/Höhe in %.
-export const TEILE = ['logo', 'banner', 'name', 'like', 'szene', 'chat', 'sp', 'ziel', 'wunsch', 'rad', 'tafel', 'abspann', 'silv', 'orakel', 'glas', 'top'], KASTEN = ['chat', 'sp', 'ziel', 'top'], FENSTER = ['f1', 'f2', 'f3', 'mon'];
+export const TEILE = ['logo', 'banner', 'name', 'like', 'szene', 'chat', 'sp', 'ziel', 'wunsch', 'rad', 'tafel', 'abspann', 'silv', 'orakel', 'glas', 'top', 'discord'], KASTEN = ['chat', 'sp', 'ziel', 'top'], FENSTER = ['f1', 'f2', 'f3', 'mon'];
 const zahl = (v, von, bis, stellen = 2) => { const n = typeof v === 'number' ? v : NaN; return Number.isFinite(n) ? Number(Math.max(von, Math.min(bis, n)).toFixed(stellen)) : null; };
 // Auftritt je Einblendung: wie sie erscheint, und bei Dauer-Einblendungen ein Takt (alle … Sekunden für … Sekunden; 0 = dauernd)
-export const ARTEN = ['blenden', 'links', 'rechts', 'oben', 'unten'], TAKT = ['logo', 'banner', 'chat', 'sp', 'ziel', 'glas'];
+export const ARTEN = ['blenden', 'links', 'rechts', 'oben', 'unten'], TAKT = ['logo', 'banner', 'chat', 'sp', 'ziel', 'glas', 'discord'];
 export function auftrittPruefen(id, a) {
   if (!TEILE.includes(id) || id === 'silv' || !a || typeof a !== 'object' || !ARTEN.includes(a.art)) return null; const o = { art: a.art, alle: 0, sek: 0 };
   if (a.alle && TAKT.includes(id)) { const alle = zahl(a.alle, 10, 300, 0), sek = zahl(a.sek, 3, 298, 0); if (alle === null || sek === null) return null; o.alle = alle; o.sek = Math.min(sek, alle - 2); }
