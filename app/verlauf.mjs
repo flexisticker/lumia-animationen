@@ -2,6 +2,11 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.10.0', datum: '2026-12-26', titel: 'Selbst erzeugen', punkte: [
+    ['neu', 'Neuer Menüpunkt „Selbst erzeugen“: Beschreib einen Hintergrund, eine Animation, einen Sound, Geräusche oder Musik und lass es über dein eigenes fal.ai-Konto erstellen.'],
+    ['neu', 'Vor jedem Erzeugen siehst du den Preis. Ein Monatslimit schützt vor Überraschungen.'],
+    ['neu', 'Alles landet in deiner Bibliothek und lässt sich dort mit einem Klick einsetzen. Eigene Sounds werden Knöpfe am Tablet.'],
+  ] },
   { version: '2.9.0', datum: '2026-12-26', titel: 'Version und „Was ist neu?“', punkte: [
     ['neu', 'Unten im Studio-Menü steht jetzt die Version. Antippen zeigt, was sich geändert hat.'],
     ['neu', 'Nach einem Update erscheint einmal ein Fenster mit den Neuerungen, nie während eines Streams.'],

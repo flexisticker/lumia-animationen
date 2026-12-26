@@ -69,6 +69,9 @@ const XMAS_SOUNDS = [['sound:hohoho', 'Ho ho ho!', '🎅'], ['sound:schlitten', 
 if (D.weihnachtAn === false) { document.getElementById('xmasTitel').style.display = 'none'; }
 else { const xb = document.getElementById('xmas'); [...(window.MM_LIST || []).filter(a => /^xmas-/.test(a.id)).map(a => [a.id, a.label, a.ico || '🎄']), ...XMAS_SOUNDS].forEach(([id, label, ico]) => button(xb, { id, label, ico })); }
 
+// Selbst erzeugte Sounds (Studio → Selbst erzeugen)
+if ((window.MM_EIGENE || []).length && document.getElementById('eigSounds')) { document.getElementById('eigTitel').style.display = ''; window.MM_EIGENE.forEach(x => button(document.getElementById('eigSounds'), { id: x.id, label: x.name, ico: '🔊' })); }
+
 // YouTube-Sounds (reine Sound-Knöpfe)
 const YT_SOUNDS = [['sound:yt-glocke', 'Glocke (Abo)', '🔔'], ['sound:yt-kasse', 'Kasse (Super Chat)', '💰'], ['sound:yt-fanfare', 'Fanfare (Mitglied)', '🎺'],
   ['sound:yt-sticker', 'Sticker-Plopp', '💟'], ['sound:yt-applaus', 'Applaus & Jubel', '👏']];

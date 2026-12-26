@@ -373,7 +373,7 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
   const emit = (ev, d) => (handlers[ev] || []).forEach(cb => { try { cb(d); } catch (e) { console.error(e); } });
   window.MM_START = async function (start) {
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
-    Overlay.data = s[BEREICH] || {}; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
+    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) Overlay.data.lautstaerke = 0;
     start(); if (ANSICHT) return;
@@ -392,6 +392,7 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
+      if (ROLE === 'aktion') es.addEventListener('eigene', () => location.reload());   // neuer eigener Sound oder eigene Musik
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));

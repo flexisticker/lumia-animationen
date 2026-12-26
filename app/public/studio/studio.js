@@ -68,7 +68,7 @@ const suchForm = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[
 let suchText = '', SUCHE = null;
 function suchListe() {
   if (SUCHE) return SUCHE; const l = [];
-  for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
+  for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'erzeugen' ? ' neu generieren ki fal hintergrund animation sound musik geräusche bibliothek' : id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
   l.push({ ico: '💬', name: 'Fragen? Discord öffnen', wo: 'Testen & Hilfe', los: () => { window.open(HILFE_DISCORD, '_blank', 'noopener'); renderNav(); }, t: 'fragen hilfe support problem kontakt discord', rang: 1 });
   for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => go(k.ziel[0], k.ziel[1]), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
   for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
@@ -110,7 +110,7 @@ function render() {
   if (THEMEN[page.id]) return themenSeite(m, page.id);
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten'),
-    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage, neu: neuPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage, neu: neuPage, erzeugen: erzeugenPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -500,6 +500,76 @@ async function protokollPage(haupt) {
   m.append(h('h1', {}, 'Alarm-Protokoll'), h('p', { class: 'hint' }, 'Die letzten 200 Ereignisse aus Lumia und was daraus wurde. Fehlt ein Geschenk hier ganz, hat Lumia es nicht geschickt. Likes stehen nicht drin, davon kommen zu viele.'),
     h('div', { class: 'card' }, h('div', { class: 'row' }, suche, h('label', { class: 'row', style: 'gap:6px' }, tests, 'Tests zeigen'), h('button', { class: 'b', onclick: () => render() }, '↻ Aktualisieren'))), h('div', { class: 'card', style: 'overflow-x:auto' }, L ? t : 'Keine Antwort vom Programm.'));
 }
+// ---------- Selbst erzeugen (eigenes fal.ai-Konto) ----------
+const KI_ART = { hintergrund: ['🖼️', 'Hintergrund', 'z. B. gemütliche Waldhütte bei Nacht, Laternen, leichter Schneefall vor dem Fenster', 'Ein bewegter Hintergrund, 8 Sekunden als Schleife.'], animation: ['🎬', 'Animation', 'z. B. ein goldener Drache fliegt durchs Bild und speit Konfetti', '5 Sekunden mit Ton. Der schwarze Rand verschwindet im Stream von selbst.'],
+  sound: ['🔊', 'Sound', 'z. B. kurze Fanfare mit Trompeten, danach Jubel', 'Kurzer Ton für Ansagen oder als eigener Knopf am Tablet.'], atmo: ['🌲', 'Geräusche', 'z. B. knisterndes Lagerfeuer im Wald, leiser Wind, Grillen', '30 Sekunden als Schleife, passend zu einem Hintergrund.'], musik: ['🎵', 'Musik', 'Wünsche dazu, am besten auf Englisch, z. B. with accordion (darf leer bleiben)', 'Ohne Gesang. Fertige Titel landen in der Playlist „Eigene Musik“.'] };
+const kiForm = { art: 'hintergrund', text: '', formate: ['hoch', 'quer'], scharf: false, sekunden: { sound: 4, musik: 150 }, stil: 'lofi', stimmung: 'entspannt', tempo: 'mittel', ziel: null }; let KI = null, kiPreis = null, kiFilter = '';
+const dollar = x => (x > 0 && x < 0.01 ? 'unter 0,01 $' : Number(x || 0).toFixed(2).replace('.', ',') + ' $');
+const kiKnopf = (art, ziel, formate) => h('button', { class: 'b', onclick: () => { Object.assign(kiForm, { art, ziel, text: '', formate: formate || ['hoch', 'quer'] }); kiPreis = null; go('erzeugen'); } }, '🪄 Neu generieren');
+const kiZielName = z => (!z ? '' : z.typ === 'thema' ? (S.spiele.find(x => x.id === z.id) || {}).name : z.typ === 'animation' ? (LIST.find(x => x.id === z.id) || {}).label : (((SCHEMA.vorne[z.id] || {}).label || '').replace(/^Sound: /, ''))) || '';
+async function kiPost(was, d) { try { const r = await post('/api/ki/' + was, d), j = await r.json(); if (!r.ok) { toast(j.fehler || 'Das hat nicht geklappt', 'warn'); return { fehler: j.fehler || 'Das hat nicht geklappt' }; } return j; } catch { toast('Keine Verbindung zum Programm', 'warn'); return { fehler: 'Keine Verbindung zum Programm' }; } }
+function erzeugenPage(m) {
+  m.append(h('h1', {}, 'Selbst erzeugen'), h('p', { class: 'hint' }, 'Beschreib, was du haben möchtest. Erzeugt wird es bei fal.ai über dein eigenes Konto. Du siehst vorher immer den Preis.'), h('div', { id: 'ki-form' }), h('div', { id: 'ki-lauf' }), h('div', { id: 'ki-bib' }), h('div', { id: 'ki-konto' })); kiZeichnen(true);
+}
+async function kiZeichnen(alles) {
+  let d; try { d = await (await fetch('/api/ki', { cache: 'no-store' })).json(); } catch { return; } const vorher = KI; KI = d; if (page.id !== 'erzeugen' || !$('#ki-form')) return;
+  if (alles || !vorher || vorher.schluessel !== KI.schluessel) { kiFormular(); kiKonto(); } else if ($('#ki-stand')) $('#ki-stand').textContent = kiStandText();
+  kiLauf(); const b = $('#ki-bib'); if (alles || !b.contains(document.activeElement) || !document.activeElement.matches('input,select')) kiBib();
+}
+const kiStandText = () => 'Diesen Monat verbraucht: ' + dollar(KI.summe) + ' von ' + dollar(KI.limit);
+function kiFormular() {
+  const box = $('#ki-form'); box.innerHTML = '';
+  if (!KI.schluessel) {
+    const key = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Schlüssel hier einfügen', id: 'ki-key' }), los = h('button', { class: 'b p', onclick: async () => { los.disabled = true; const r = await kiPost('schluessel', { schluessel: key.value }); los.disabled = false; if (r.fehler) meld.textContent = r.fehler; else { toast('✓ Verbunden'); kiZeichnen(true); } } }, 'Verbinden'), meld = h('p', { class: 'hint warntext' });
+    const link = (t, u) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t);
+    return box.append(h('div', { class: 'card' }, h('h2', {}, 'Zuerst dein fal.ai-Konto verbinden'), h('ol', {}, h('li', {}, 'Leg dir bei ', link('fal.ai', 'https://fal.ai'), ' ein Konto an.'), h('li', {}, 'Lade unter ', link('Billing', 'https://fal.ai/dashboard/billing'), ' etwas Guthaben auf. Bezahlt wird nur, was du erzeugst.'), h('li', {}, 'Erstell unter ', link('Keys', 'https://fal.ai/dashboard/keys'), ' einen Schlüssel mit der Berechtigung „API“ und füg ihn hier ein.')),
+      field('fal.ai-Schlüssel', key), h('div', { class: 'row' }, los), meld, h('p', { class: 'hint' }, 'Der Schlüssel bleibt auf deinem Gerät und wird hier nie wieder angezeigt. Deine Beschreibungen gehen zum Erzeugen an fal.ai.')));
+  }
+  const F = kiForm, A = KI_ART[F.art], film = F.art === 'hintergrund' || F.art === 'animation', neu = () => { kiPreis = null; preis(); };
+  const wahl = (k, l) => h('select', { 'aria-label': l, onchange: e => { F[k] = e.target.value; neu(); } }, ...Object.entries(KI.stile[k]).map(([v, t]) => h('option', { value: v, ...(F[k] === v ? { selected: '' } : {}) }, t)));
+  const text = h('textarea', { id: 'ki-text', rows: 3, maxlength: F.art === 'sound' || F.art === 'atmo' ? 300 : 600, placeholder: A[2], style: 'width:100%;box-sizing:border-box', oninput: e => { F.text = e.target.value; neu(); } }); text.value = F.text;
+  const format = f => { const i = h('input', { type: 'checkbox', 'data-format': f, onchange: () => { F.formate = ['hoch', 'quer'].filter(x => x === f ? i.checked : F.formate.includes(x)); neu(); } }); i.checked = F.formate.includes(f); return h('label', { class: 'row', style: 'gap:6px' }, i, f === 'hoch' ? 'hochkant (TikTok)' : 'quer (Twitch)'); };
+  const scharf = h('input', { type: 'checkbox', onchange: () => { F.scharf = scharf.checked; neu(); } }); scharf.checked = F.scharf;
+  const dauer = (von, bis, st) => { const v = h('span', { class: 'val' }, F.sekunden[F.art] + ' s'); return h('span', {}, h('input', { type: 'range', min: von, max: bis, step: st, value: F.sekunden[F.art], oninput: e => { F.sekunden[F.art] = Number(e.target.value); v.textContent = e.target.value + ' s'; neu(); } }), v); };
+  const unten = h('div', { id: 'ki-preis' }), daten = () => ({ art: F.art, text: F.text, formate: F.formate, scharf: F.scharf, sekunden: F.sekunden[F.art], stil: F.stil, stimmung: F.stimmung, tempo: F.tempo, ziel: F.ziel });
+  let nr = 0; function preis() {
+    nr++; unten.innerHTML = ''; const P = kiPreis;
+    if (!P) { const k = h('button', { class: 'b p', id: 'ki-preis-knopf', onclick: async () => { const n = nr; k.disabled = true; k.textContent = '⏳ Preis wird geholt …'; const r = await kiPost('preis', daten()); if (n !== nr) return; if (r.fehler) { preis(); return unten.append(h('p', { class: 'hint warntext' }, r.fehler)); } kiPreis = r; preis(); } }, 'Preis ansehen'); return unten.append(h('div', { class: 'row' }, k, h('span', { class: 'hint' }, 'kostet noch nichts'))); }
+    if (P.fehler || !P.passt) return unten.append(h('p', { class: 'hint warntext' }, `Das kostet ${dollar(P.preis)} und geht über dein Monatslimit (${dollar(P.summe)} von ${dollar(P.limit)} verbraucht). Unten kannst du das Limit ändern.`));
+    const k = h('button', { class: 'b p', id: 'ki-start', onclick: async () => { k.disabled = true; const r = await kiPost('start', { angebot: P.angebot }); kiPreis = null; preis(); if (r.fehler) return unten.append(h('p', { class: 'hint warntext' }, r.fehler)); toast('Wird erzeugt'); F.ziel = null; F.text = ''; kiZeichnen(true); } }, 'Für ' + dollar(P.preis) + ' erzeugen');
+    unten.append(h('div', { class: 'row' }, k, h('button', { class: 'b', onclick: () => { kiPreis = null; preis(); } }, 'Doch nicht')));
+  }
+  const zn = kiZielName(F.ziel);
+  box.append(h('div', { class: 'tabs' }, ...Object.entries(KI_ART).map(([id, a]) => h('button', { class: id === F.art ? 'on' : '', 'data-ki': id, onclick: () => { F.art = id; F.ziel = null; kiPreis = null; kiFormular(); } }, a[0] + ' ' + a[1]))),
+    h('div', { class: 'card' }, zn ? h('p', {}, 'Für: ', h('b', {}, zn)) : null, h('p', { class: 'hint' }, A[3]), F.art === 'musik' ? h('div', { class: 'row' }, wahl('stil', 'Stil'), wahl('stimmung', 'Stimmung'), wahl('tempo', 'Tempo')) : null, field(F.art === 'musik' ? 'Wünsche dazu' : 'Beschreibung', text),
+      film ? field('Format', h('div', { class: 'row' }, format('hoch'), format('quer'))) : null, film ? field('Schärfer (Full HD, etwa doppelter Preis)', scharf) : null, F.art === 'sound' ? field('Länge', dauer(1, 15, 1)) : F.art === 'musik' ? field('Länge', dauer(30, 180, 10)) : null, unten, h('p', { class: 'hint', id: 'ki-stand' }, kiStandText())));
+  preis();
+}
+function kiLauf() {
+  const box = $('#ki-lauf'); box.innerHTML = ''; if (KI.fehler) box.append(h('div', { class: 'card info' }, '⚠️ ' + KI.fehler));
+  if (KI.auftraege.length) box.append(h('div', { class: 'card' }, h('h2', {}, 'Wird gerade erzeugt'), ...KI.auftraege.map(a => h('p', { class: 'ki-auf' }, '⏳ ' + KI_ART[a.art][1] + (a.text ? ': ' + a.text.slice(0, 90) : '') + ' · Schritt ' + Math.min(a.fertig + 1, a.gesamt) + ' von ' + a.gesamt)), h('p', { class: 'hint' }, 'Das dauert von einigen Sekunden bis zu ein paar Minuten. Du kannst die Seite verlassen.')));
+}
+function kiBib() {
+  const box = $('#ki-bib'); box.innerHTML = ''; if (!KI.liste.length) return;
+  const arten = [...new Set(KI.liste.map(x => x.art))], tun = async (x, d) => { const r = await kiPost('bibliothek', { id: x.id, ...d }); if (!r.fehler) { KI = r; if (d.aktion === 'verwenden') { toast('✓ Eingesetzt'); S = await fetch('/api/settings', { cache: 'no-store' }).then(y => y.json()); } kiBib(); } };
+  if (!arten.includes(kiFilter)) kiFilter = '';
+  const einsetzen = x => {
+    const l = x.art === 'animation' ? LIST.filter(a => 'v_' + a.id in SCHEMA.vorne).map(a => [a.id, a.label]) : x.art === 'sound' ? Object.entries(SCHEMA.vorne).filter(([, f]) => f.type === 'soundupload').map(([k, f]) => [k, f.label.replace(/^Sound: /, '')]) : x.art === 'musik' ? null : S.spiele.map(s => [s.id, s.name]); if (!l) return null;
+    const sel = h('select', { 'aria-label': 'Wo einsetzen?' }, h('option', { value: '' }, x.art === 'animation' ? 'Welche Animation ersetzen?' : x.art === 'sound' ? 'Bei welcher Ansage?' : 'Bei welchem Hintergrund?'), x.art === 'hintergrund' ? h('option', { value: '+' }, '+ als neuen Hintergrund anlegen') : null, ...l.map(([v, t]) => h('option', { value: v }, t))); const z = (x.p || {}).ziel; if (z && l.some(([v]) => v === z.id)) sel.value = z.id;
+    return h('div', { class: 'row' }, sel, h('button', { class: 'b p', onclick: () => (sel.value ? tun(x, { aktion: 'verwenden', ziel: sel.value === '+' ? { neu: true } : { id: sel.value } }) : toast('Wähl zuerst aus, wo es hin soll.', 'warn')) }, 'Einsetzen')); };
+  const schalter = x => { if (!('an' in x)) return null; const i = h('input', { type: 'checkbox', onchange: () => tun(x, { an: i.checked }) }); i.checked = !!x.an; return h('label', { class: 'row', style: 'gap:6px' }, i, x.art === 'musik' ? 'in der Playlist „Eigene Musik“' : 'als Knopf am Tablet'); };
+  box.append(h('h2', {}, 'Meine Bibliothek'), arten.length > 1 ? h('div', { class: 'tabs' }, ...['', ...arten].map(a => h('button', { class: a === kiFilter ? 'on' : '', onclick: () => { kiFilter = a; kiBib(); } }, a ? KI_ART[a][0] + ' ' + KI_ART[a][1] : 'Alles'))) : null,
+    h('div', { class: 'ki-liste' }, ...KI.liste.filter(x => !kiFilter || x.art === kiFilter).map(x => h('div', { class: 'card ki-x', 'data-id': x.id },
+      x.datei ? h('audio', { src: x.datei, controls: '', preload: 'none' }) : h('div', { class: 'ki-filme' }, ...['hoch', 'quer'].filter(f => x[f]).map(f => h('video', { src: vorschau(x[f]), class: f, controls: '', loop: '', preload: 'metadata' }))),
+      h('input', { type: 'text', value: x.name, 'aria-label': 'Name', maxlength: 60, onchange: e => tun(x, { name: e.target.value }) }), h('small', { class: 'hint' }, KI_ART[x.art][1] + ' · ' + new Date(x.at).toLocaleDateString('de-DE') + ' · ' + dollar(x.preis)), einsetzen(x), schalter(x),
+      h('div', { class: 'row' }, h('button', { class: 'b', onclick: () => { const p = x.p || {}; Object.assign(kiForm, { art: x.art, text: p.text || '', formate: p.formate || ['hoch', 'quer'], scharf: !!p.scharf, stil: p.stil || kiForm.stil, stimmung: p.stimmung || kiForm.stimmung, tempo: p.tempo || kiForm.tempo, ziel: p.ziel || null }); if (p.sekunden) kiForm.sekunden[x.art] = p.sekunden; kiPreis = null; kiFormular(); scrollTo(0, 0); } }, '🪄 Neu generieren'),
+        h('button', { class: 'b', onclick: () => { if (confirm('„' + x.name + '“ löschen? Das geht nicht rückgängig.')) tun(x, { aktion: 'loeschen' }); } }, 'Löschen'))))));
+}
+function kiKonto() {
+  const box = $('#ki-konto'); box.innerHTML = ''; if (!KI.schluessel) return; const l = h('input', { type: 'number', min: 0, max: 200, step: 1, value: KI.limit, id: 'ki-limit', style: 'width:110px', onchange: async () => { const r = await kiPost('limit', { limit: l.value === '' ? NaN : Number(l.value) }); if (r.fehler) l.value = KI.limit; else { toast('✓ Gespeichert'); kiPreis = null; kiZeichnen(true); } } });
+  box.append(h('div', { class: 'card' }, h('h2', {}, 'Konto und Limit'), field('Höchstens im Monat ausgeben ($)', l), h('p', { class: 'hint' }, 'Ist das Limit erreicht, wird nichts mehr erzeugt. Gezählt wird, was dieses Programm erzeugt. Abgebrochene Aufträge zählen vorsichtshalber mit.'),
+    h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { if (confirm('fal.ai-Schlüssel entfernen? Deine Bibliothek bleibt.') && !(await kiPost('schluessel', { loeschen: true })).fehler) kiZeichnen(true); } }, 'Schlüssel entfernen'))));
+}
 // ---------- Version und „Was ist neu?“ ----------
 const NEU_ART = { neu: 'Neu', besser: 'Besser', behoben: 'Behoben' };
 const neuEintrag = x => h('section', { class: 'neu-v' }, h('h3', {}, x.titel, h('small', {}, 'Version ' + x.version + ' · ' + x.datum.split('-').reverse().join('.'))), h('ul', {}, ...x.punkte.map(([a, t]) => h('li', {}, h('i', { class: 'neu-art ' + a }, NEU_ART[a] || a), h('span', {}, t)))));
@@ -638,7 +708,8 @@ function mediaControl(bereich, key, f, v) {
   file.onchange = async () => { const fl = file.files[0]; if (!fl) return; info.textContent = 'lädt hoch …';
     const r = await post(`/api/upload/${bereich}/${key}?name=${encodeURIComponent(fl.name)}`, fl, true);
     if (r.ok) { await reload(); } else info.textContent = 'Fehler beim Hochladen'; };
-  return h('div', { class: 'media' }, prev, info, h('button', { class: 'b', onclick: () => file.click() }, 'Eigene Datei …'),
+  const neuBei = bereich !== 'vorne' ? null : isVideo && /^vq?_/.test(key) ? kiKnopf('animation', { typ: 'animation', id: key.replace(/^vq?_/, '') }, [key.startsWith('vq_') ? 'quer' : 'hoch']) : f.type === 'soundupload' ? kiKnopf('sound', { typ: 'sound', id: key }) : null;
+  return h('div', { class: 'media' }, prev, info, h('button', { class: 'b', onclick: () => file.click() }, 'Eigene Datei …'), neuBei,
     v ? h('button', { class: 'b', onclick: async () => { await post('/api/settings', { [bereich]: { [key]: '' } }); await reload(); } }, 'Standard') : null, file);
 }
 // Glücksrad & Mitmachen: Zeilen zusammenklicken (gespeichert als Text in den Einstellungen „vorne“)
@@ -856,7 +927,7 @@ function spielePage(m) {
         file.onchange = async () => { const fl = file.files[0]; if (!fl) return; await save(); info.textContent = 'lädt hoch …';
           const r = await post(`/api/upload-spiel/${S.spiele[i].id}/${key}?name=${encodeURIComponent(fl.name)}`, fl, true);
           if (r.ok) { g[key] = (await r.json()).adresse; info.textContent = g[key]; } else info.textContent = 'Fehler'; };
-        return h('div', { class: 'media' }, g[key] ? h('video', { src: vorschau(g[key]), muted: '', preload: 'metadata' }) : null, info, h('button', { class: 'b', onclick: () => file.click() }, 'Video …'), file,
+        return h('div', { class: 'media' }, g[key] ? h('video', { src: vorschau(g[key]), muted: '', preload: 'metadata' }) : null, info, h('button', { class: 'b', onclick: () => file.click() }, 'Video …'), file, kiKnopf('hintergrund', { typ: 'thema', id: S.spiele[i].id }, [key === 'video' ? 'hoch' : 'quer']),
           g[key] ? h('button', { class: 'b', onclick: async () => { g[key] = ''; await save(); draw(); } }, 'Standard') : null);
       };
       const auf = h('details', { class: 'card spiel', ...(offen === i ? { open: '' } : {}) },
@@ -882,7 +953,7 @@ function spielePage(m) {
           file.onchange = async () => { const fl = file.files[0]; if (!fl) return; await save(); info.textContent = 'lädt hoch …';
             const r = await post(`/api/upload-spiel/${S.spiele[i].id}/atmo?name=${encodeURIComponent(fl.name)}`, fl, true);
             if (r.ok) { g.atmo = (await r.json()).adresse; info.textContent = g.atmo; probe.src = g.atmo; toast('Geräusche gespeichert'); } else info.textContent = 'Fehler'; };
-          return h('div', { class: 'media' }, probe, info, h('button', { class: 'b', onclick: () => file.click() }, 'Eigene Datei …'), file,
+          return h('div', { class: 'media' }, probe, info, h('button', { class: 'b', onclick: () => file.click() }, 'Eigene Datei …'), file, kiKnopf('atmo', { typ: 'thema', id: S.spiele[i].id }),
             g.atmo ? h('button', { class: 'b', onclick: async () => { g.atmo = ''; await save(); draw(); } }, 'Standard') : null); })()),
         field('Eigene OBS-Szene (optional)', sceneSelect(g.szene, async v => { g.szene = v; await save(); }, '– Gaming-Szene –')),
         field('Start-Ansage für dieses Spiel (optional, Titel | Unterzeile)', h('input', { type: 'text', value: g.start || '', placeholder: 'z. B. Raid-Abend in Azeroth! | Gleich geht\'s los', onchange: async e => { g.start = e.target.value; await save(); } })),
@@ -1127,6 +1198,7 @@ es.addEventListener('quellen', e => { if (!S) return; S.quellenListe = JSON.pars
 es.addEventListener('obs', e => { if (!S) return; S.obsStatus = JSON.parse(e.data); renderNavRuhig(); if (['obs', 'start'].includes(page.id) && !document.activeElement.matches('input,select')) render(); });
 es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'start' || page.id === 'obs' || THEMEN[page.id]) { if (!document.activeElement.matches('input,select,textarea')) render(); } });
 es.addEventListener('programm', e => { if (!S) return; S.programm = JSON.parse(e.data); if (page.id === 'programm') render(); });
+es.addEventListener('ki', () => { if (S && page.id === 'erzeugen') kiZeichnen(); });
 es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); renderNavRuhig(); if (page.id === 'start' || (page.id === 'licht' && !document.activeElement.matches('input,select'))) render(); });
 es.addEventListener('dienste', e => { DIENSTE = JSON.parse(e.data); if (!S) return; renderNavRuhig(); if (page.id === 'dienste' && !document.activeElement.matches('input,select,textarea')) render(); });
 es.addEventListener('geschenke', e => { if (!S) return; GESCHENKE = JSON.parse(e.data); if (page.id === 'geschenke' && !document.activeElement.matches('input,select')) render(); });

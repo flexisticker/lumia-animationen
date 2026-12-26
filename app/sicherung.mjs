@@ -71,7 +71,7 @@ async function holen(datei, e, ziel) {
 export const ZUGAENGE = {
   obsPasswort: ['OBS-Passwort', s => s.obs?.host + ':' + s.obs?.port], slToken: ['Streamlabs-Zugang', s => s.obs?.host + ':' + s.obs?.port], lumiaToken: ['Lumia-Zugang', s => s.lumia?.host + ':' + s.lumia?.port],
   sbPasswort: ['Streamer.bot-Passwort', s => s.streamerbot?.host + ':' + s.streamerbot?.port], renderPasswort: ['Render-Server-Passwort', s => s.render?.host + ':' + s.render?.port], hueUser: ['Kopplung mit der Hue-Bridge', s => s.hue?.ip],
-  elevenlabsKey: ['ElevenLabs-Schlüssel', null], mod: ['Moderation (PIN, Twitch- und YouTube-Anmeldung)', null], deckHash: ['Freigabe-Code fürs Stream Deck', null] };
+  elevenlabsKey: ['ElevenLabs-Schlüssel', null], falKey: ['fal.ai-Schlüssel', null], mod: ['Moderation (PIN, Twitch- und YouTube-Anmeldung)', null], deckHash: ['Freigabe-Code fürs Stream Deck', null] };
 export const verlieren = (alt, neu, geheim) => Object.entries(ZUGAENGE).filter(([k, [, adr]]) => geheim[k] && adr && adr(alt || {}) !== adr(neu || {})).map(([k]) => k);
 const orte = d => ({ marke: path.join(d, 'einspielen.json'), stufe: path.join(d, '.einspielen'), vorher: path.join(d, 'vorher'), auto: path.join(d, 'sicherungen') });
 

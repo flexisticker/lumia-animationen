@@ -2,7 +2,7 @@
 // Neuer Reiter in den Einstellungen (build.mjs, „bereich“) = hier eine Kachel ergänzen, sonst findet ihn niemand (Test: menuetest.cjs).
 const MENUE = [
   ['start', '🏠', 'Übersicht'], ['spiele', '🎮', 'Hintergründe & Spiele'], ['alarme', '🎉', 'Alarme & Danke'], ['einblendungen', '✨', 'Einblendungen'], ['spass', '🎡', 'Mitmachen & Effekte'],
-  ['bild', '🖼️', 'Kameras & Fenster'], ['ansicht', '📐', 'Bildschirm-Ansicht'], ['verbindungen', '🔌', 'Verbindungen & Geräte'], ['hilfe', '🧪', 'Testen & Hilfe'],
+  ['erzeugen', '🪄', 'Selbst erzeugen'], ['bild', '🖼️', 'Kameras & Fenster'], ['ansicht', '📐', 'Bildschirm-Ansicht'], ['verbindungen', '🔌', 'Verbindungen & Geräte'], ['hilfe', '🧪', 'Testen & Hilfe'],
 ];
 // Kachel: ziel = [Seite, Reiter, Reiter quer], an = Schalter (Einstellung in „vorne“), knopf = Schalter wie am Tablet, wort = weitere Suchwörter
 const THEMEN = {

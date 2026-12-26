@@ -13,6 +13,7 @@ import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
 import { ranglisten, gewaehlt as rangGewaehlt, ARTEN as RANG_ARTEN } from './rangliste.mjs';
 import * as BL from './bestenliste.mjs';
+import { erzeugen, KiFehler } from './erzeugen.mjs';
 import { VERLAUF, VERSION, seit as neuSeit } from './verlauf.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
@@ -157,6 +158,12 @@ for (const x of MUSIK) {
   for (let i = 2; i <= 30; i++) { const f = `${base}-${i}.mp3`; if (fs.existsSync(path.join(MEDIA, f))) x.dateien.push(f); }
 }
 saved.musik ||= { titel: 'standard', lautstaerke: null, vonSpiel: false };
+// Selbst erzeugte Titel als eigene Playlist, nur solange es welche gibt
+function eigeneMusik() {
+  const l = ((saved.ki || {}).liste || []).filter(x => x.art === 'musik' && x.an && x.datei).map(x => x.datei), i = MUSIK.findIndex(x => x.id === 'eigene');
+  if (!l.length) { if (i >= 0) MUSIK.splice(i, 1); } else if (i >= 0) MUSIK[i].dateien = l; else MUSIK.push({ id: 'eigene', name: 'Eigene Musik', datei: l[0], dateien: l });
+}
+eigeneMusik();
 // Hintergrund-Geräusche (Atmo) per Tablet: an/aus + Lautstärke (null = Wert aus den Hintergrund-Einstellungen)
 saved.atmo ||= { an: null, lautstaerke: null };
 // Vorgabe-Spiele (22.11.2026): werden einmalig ergänzt, gelöschte kommen nicht wieder
@@ -2402,6 +2409,48 @@ const htmlEsc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&
 
 // ---------- Sicherung (app/sicherung.mjs) ----------
 const istLiveJetzt = () => obsAusgabe.stream || Date.now() - gaesteAktivitaet < 20 * 60e3;
+// ---------- Selbst erzeugen (eigenes fal.ai-Konto) ----------
+const eigeneSounds = () => ((saved.ki || {}).liste || []).filter(x => x.art === 'sound' && x.an && x.datei).map(x => ({ id: 'sound:ki-' + x.id, name: x.name }));
+let eigenStand = '';
+const eigenKurz = () => JSON.stringify([eigeneSounds(), MUSIK.some(x => x.id === 'eigene')]);
+const ki = erzeugen({ saved: () => saved, geheim: () => secret, sichern: saveSettings, geheimSichern: () => writeJson(SECRET_FILE, secret), uploads: UPLOADS, melden: () => broadcast('ki', {}, ['studio']), protokoll: text => remember({ art: 'info', quelle: 'fal.ai', text }),
+  fertig: () => { eigeneMusik(); if (saved.musik.titel === 'eigene') { if (MUSIK.some(x => x.id === 'eigene')) broadcast('musik', musikInfo()); else setMusik({ titel: 'standard' }); }
+    const n = eigenKurz(); if (n !== eigenStand) { eigenStand = n; broadcast('eigene', {}, ['aktion']); } } });
+eigenStand = eigenKurz(); if (!PROBE) setTimeout(() => ki.weiter(), 1500).unref();
+const MM_IDS = new Map(((readJson(path.join(PUBLIC, 'schema/schema.json'), {}) || {}).liste || []).map(x => [x.id, x.label]));
+// Wo wird eine Datei gerade benutzt? (vor dem Löschen)
+function kiBenutzt(f) {
+  for (const s of saved.spiele) if ([s.video, s.videoQuer, s.atmo, s.jingle].includes(f)) return 'im Hintergrund „' + s.name + '“';
+  for (const b of Object.values(saved.profile || {})) for (const t of ['vorne', 'hinten']) for (const [k, v] of Object.entries((b && b[t]) || {})) if (v === f) return k.startsWith('v') && MM_IDS.has(k.replace(/^vq?_/, '')) ? 'bei der Animation „' + (MM_IDS.get(k.replace(/^vq?_/, '')) || k) + '“' : 'bei den Sounds';
+  return '';
+}
+function kiVerwenden(x, z) {
+  const weg = t => { throw new KiFehler(t); }, feld = (k, v) => { zielProfil('vorne', k).vorne[k] = v; };
+  if (x.art === 'animation') { if (!MM_IDS.has(z.id) || !('v_' + z.id in DEFAULTS.vorne)) weg('Diese Animation gibt es nicht.'); if (x.hoch) feld('v_' + z.id, x.hoch); if (x.quer && 'vq_' + z.id in DEFAULTS.vorne) feld('vq_' + z.id, x.quer); }
+  else if (x.art === 'sound') { if (!/^(sound_[a-z]+|likeSound)$/.test(z.id) || !(z.id in DEFAULTS.vorne)) weg('Diesen Sound gibt es nicht.'); feld(z.id, x.datei); }
+  else if (x.art === 'hintergrund' || x.art === 'atmo') {
+    let sp = saved.spiele.find(s => s.id === z.id);
+    if (!sp && z.neu === true && x.art === 'hintergrund') { if (saved.spiele.length >= 50) weg('Mehr als 50 Hintergründe gehen nicht.'); sp = { id: 'ki-' + x.id, name: x.name, kategorie: saved.kategorien[0].id, video: '', videoQuer: '', szene: '', musik: '', atmo: '', jingle: '', start: '', ende: '' }; while (saved.spiele.some(s => s.id === sp.id)) sp.id += '-2'; saved.spiele.push(sp); }
+    if (!sp) weg('Diesen Hintergrund gibt es nicht.'); if (x.art === 'atmo') sp.atmo = x.datei; else { if (x.hoch) sp.video = x.hoch; if (x.quer) sp.videoQuer = x.quer; }
+    saveSettings(); broadcast('spiele', { spiele: saved.spiele, kategorien: saved.kategorien }); if (saved.modus === 'zocken' && saved.spiel === sp.id) broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); return;
+  } else weg('Das lässt sich hier nicht einsetzen.');
+  saveSettings(); broadcast('settings', { bereich: 'vorne', werte: settingsFor('vorne') }, ['vorne']);
+}
+async function kiApi(p, req, res) {
+  if (p === '/api/ki' && req.method === 'GET') return json(res, 200, ki.stand());
+  if (req.method !== 'POST') return json(res, 404, { fehler: 'unbekannt' });
+  let b; try { b = JSON.parse((await body(req, 8000)).toString() || '{}'); } catch { b = null; } if (!b || typeof b !== 'object') return json(res, 400, { fehler: 'ungültig' });
+  try {
+    if (p === '/api/ki/schluessel') await ki.schluessel(b); else if (p === '/api/ki/limit') ki.limit(b.limit);
+    else if (p === '/api/ki/preis') return json(res, 200, await ki.angebot(b)); else if (p === '/api/ki/start') ki.start(b.angebot);
+    else if (p === '/api/ki/bibliothek') { const x = ki.eintrag(b.id); if (!x) throw new KiFehler('Das gibt es nicht mehr.', 404);
+      if (b.aktion === 'verwenden') kiVerwenden(x, b.ziel && typeof b.ziel === 'object' ? b.ziel : {});
+      else if (b.aktion === 'loeschen') { for (const f of [x.hoch, x.quer, x.datei]) { const wo = f && kiBenutzt(f); if (wo) throw new KiFehler('Wird noch benutzt: ' + wo + '. Stell dort erst etwas anderes ein.', 409); } ki.loeschen(x); }
+      else ki.aendern(x, b); }
+    else return json(res, 404, { fehler: 'unbekannt' });
+    return json(res, 200, ki.stand());
+  } catch (e) { if (e instanceof KiFehler) return json(res, e.code, { fehler: e.message }); throw e; }
+}
 const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, bestenliste: () => besten, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
 async function sichAntwort(res, f) {
   try { const x = await f(); if (!res.headersSent) json(res, 200, { ok: true, ...(x || {}) }); }
@@ -2444,11 +2493,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
+    if (p === '/api/ki' || p.startsWith('/api/ki/')) return await kiApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
-      version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
+      eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
@@ -2966,7 +3016,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const data = await body(req, 300e6);
       const file = `spiel-${id}-${key}-${crypto.randomBytes(4).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(UPLOADS, file), data);
-      if (sp[key] && sp[key].startsWith('/uploads/')) fs.rm(path.join(UPLOADS, path.basename(sp[key])), () => {});
+      if (sp[key] && /^\/uploads\/(?!ki-)/.test(sp[key])) fs.rm(path.join(UPLOADS, path.basename(sp[key])), () => {});
       sp[key] = '/uploads/' + file; saveSettings();
       if (saved.modus === 'zocken' && saved.spiel === id) broadcast('modus', { modus: saved.modus, spiel: spielInfo() });
       return json(res, 200, { ok: true, adresse: sp[key] });
@@ -2981,7 +3031,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       fs.writeFileSync(path.join(UPLOADS, file), data);
       const zp = zielProfil(bereich, key)[bereich], old = zp[key];
       zp[key] = '/uploads/' + file; saveSettings();
-      if (old && old.startsWith('/uploads/')) fs.rm(path.join(UPLOADS, path.basename(old)), () => {});
+      if (old && /^\/uploads\/(?!ki-)/.test(old)) fs.rm(path.join(UPLOADS, path.basename(old)), () => {});
       broadcast('settings', { bereich, werte: settingsFor(bereich) }, [bereich]);
       return json(res, 200, { ok: true, adresse: zp[key] });
     }
@@ -2997,6 +3047,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       return res.end(`<!doctype html><meta charset="utf-8"><body style="font:28px system-ui;color:#fff;background:#3a1020;padding:40px"><h1>Adresse unbekannt: ${htmlEsc(p)}</h1><p>Richtige Adressen für die Browserquelle:</p><ul>${liste}</ul></body>`);
     }
     if (p.startsWith('/uploads/')) { const f = safeJoin(UPLOADS, p.slice(9)); return f ? sendFile(req, res, f) : json(res, 400, {}); }
+    { const m = p.match(/^\/sounds\/ki-([0-9a-f]{12})\.mp3$/), x = m && ki.eintrag(m[1]); if (x && x.art === 'sound' && x.datei) return sendFile(req, res, path.join(UPLOADS, path.basename(x.datei))); }   // eigener Sound-Knopf am Tablet
     const pub = safeJoin(PUBLIC, p.slice(1));
     if (pub && fs.existsSync(pub) && fs.statSync(pub).isFile()) return sendFile(req, res, pub);
     const med = safeJoin(MEDIA, p.slice(1));
