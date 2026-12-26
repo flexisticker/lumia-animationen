@@ -1,5 +1,5 @@
 import http from 'node:http'; import crypto from 'node:crypto';
-let cur = 'Just Chatting', live = false; const szenen = ['Just Chatting', 'Gaming', 'BRB', 'Vertikal'];
+let cur = 'Just Chatting', live = false, puffer = false, clips = 0; const szenen = ['Just Chatting', 'Gaming', 'BRB', 'Vertikal'];
 const alle = []; const srv = http.createServer((req, res) => { const u = new URL(req.url, 'http://x'); if (u.pathname === '/stream') { live = u.searchParams.get('an') === '1'; for (const s of alle) s({ op: 5, d: { eventType: 'StreamStateChanged', eventData: { outputActive: live, outputState: live ? 'OBS_WEBSOCKET_OUTPUT_STARTED' : 'OBS_WEBSOCKET_OUTPUT_STOPPED' } } }); return res.end('stream ' + live); }
   if (u.pathname === '/wechsel') { cur = u.searchParams.get('name'); for (const s of alle) s({ op: 5, d: { eventType: 'CurrentProgramSceneChanged', eventData: { sceneName: cur } } }); } res.end(cur); }); srv.on('upgrade', (req, sock) => {
   const key = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -21,8 +21,15 @@ const alle = []; const srv = http.createServer((req, res) => { const u = new URL
         else if (r.requestType === 'GetSceneList' && (r.requestData || {}).canvasUuid === 'v') ok({ scenes: [{ sceneName: 'V-Gaming', sceneUuid: 'u-vg' }] });
         else if (r.requestType === 'GetSceneItemList' && (r.requestData || {}).sceneUuid === 'u-vg') ok({ sceneItems: [{ sourceName: 'Spiel-Vertikal', sceneItemId: 11 }, { sourceName: 'Drucker-Cam-Vertikal', sceneItemId: 12 }, { sourceName: 'NDI-Quer_Front', sceneItemId: 13 }] });
         else if (r.requestType === 'GetStreamStatus') ok({ outputActive: live });
+        // Wiederholungspuffer (Clip-Knopf); OBS_OHNE_PUFFER=1 = in OBS nicht eingeschaltet
+        else if (/ReplayBuffer/.test(r.requestType) && (process.env.OBS_OHNE_PUFFER || (r.requestType === 'SaveReplayBuffer' && !puffer))) send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: false, code: process.env.OBS_OHNE_PUFFER ? 604 : 501, comment: 'Replay buffer is not available.' } } });
+        else if (r.requestType === 'GetReplayBufferStatus') ok({ outputActive: puffer });
+        else if (/^(Start|Stop)ReplayBuffer$/.test(r.requestType)) { puffer = r.requestType === 'StartReplayBuffer'; ok({}); send({ op: 5, d: { eventType: 'ReplayBufferStateChanged', eventData: { outputActive: puffer } } }); }
+        else if (r.requestType === 'SaveReplayBuffer') { ok({}); setTimeout(() => send({ op: 5, d: { eventType: 'ReplayBufferSaved', eventData: { savedReplayPath: 'D:/Videos/Replay ' + ++clips + '.mkv' } } }), 200); }
+        else if (r.requestType === 'GetStats') ok({ availableDiskSpace: 512000 });
         else if (r.requestType === 'GetVirtualCamStatus') ok({ outputActive: false });
         else if (r.requestType === 'GetSceneList') send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: true, code: 100 }, responseData: { currentProgramSceneName: cur, scenes: szenen.map(sceneName => ({ sceneName })) } } });
+        else if (r.requestType === 'GetInputList' && (r.requestData || {}).inputKind === 'browser_source') ok({ inputs: [{ inputName: 'Animationen hoch' }] });
         else if (r.requestType === 'GetInputList') send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: true, code: 100 }, responseData: { inputs: [{ inputName: 'Drucker-Cam' }, { inputName: 'Schreibtisch-Cam' }, { inputName: 'Spiel-Capture' }, { inputName: 'Spiel-Vertikal' }, { inputName: 'Drucker-Cam-Vertikal' }] } } });
         else if (r.requestType === 'GetSceneItemList') { const items = { 'Just Chatting': [['Drucker-Cam', 1], ['Schreibtisch-Cam', 2], ['NDI-Hoch_Front', 21], ['LS vorne-hoch', 22], ['Animationen hoch', 23]], 'Gaming': [['Spiel-Capture', 3], ['Drucker-Cam', 4], ['Hochkant-Gruppe', 5, true]], 'BRB': [], 'Vertikal': [['Drucker-Cam-Vertikal', 7]] }[r.requestData.sceneName] || [];
           send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: true, code: 100 }, responseData: { sceneItems: items.map(([sourceName, sceneItemId, isGroup]) => ({ sourceName, sceneItemId, isGroup: !!isGroup })) } } }); }

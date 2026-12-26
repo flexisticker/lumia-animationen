@@ -343,6 +343,8 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('clip', e => emit('clip', JSON.parse(e.data)));
+      es.addEventListener('startklar', e => emit('startklar', JSON.parse(e.data)));
       es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
       es.addEventListener('mod', () => emit('mod'));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
@@ -512,6 +514,12 @@ function diag(text) {
 }
 
 // ---------- Warteschlange ----------
+// Rückmeldung fürs Alarm-Protokoll im Studio: was ist aus einem echten Ereignis geworden?
+let alarmPid = '', ausgang = '';
+function alarmMelden(pid, was) {
+  if (!pid || !window.MM_START) return;
+  try { fetch('/api/alarme', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ pid, format: FORMAT, was }) }).catch(() => {}); } catch (e) {}
+}
 const queue = [];
 let playing = null;
 // Nur für den automatischen Test (Adresse mit ?probe=1): Protokoll der Alarme, Warteschlange leeren
@@ -557,7 +565,8 @@ setTimeout(vorladen, 2000);
 function enabled(a) { return on('an_' + a.id, true); }
 
 function enqueue(item) {
-  if (!item.anim || !enabled(item.anim)) return;
+  if (!item.anim || !enabled(item.anim)) { ausgang = item.anim ? 'Animation „' + (item.anim.label || item.anim.id) + '“ ist im Studio ausgeschaltet' : 'Keine Animation zugeordnet'; return; }
+  item.pid = alarmPid; ausgang = 'wartet in der Reihe';
   // Aktionsknöpfe: nicht stapeln, sondern laufende Knopf-Animation abbrechen und neu starten
   const km = D.knopfModus || 'knopf';
   if (item.knopf && km !== 'anstellen') {
@@ -569,13 +578,13 @@ function enqueue(item) {
   }
   // Gleicher Spender + gleiches Geschenk: nur hochzählen
   if (item.key && on('comboZusammen')) {
-    if (playing && playing.key === item.key && playing.card) { playing.amount += item.amount; updateCount(playing); return; }
+    if (playing && playing.key === item.key && playing.card) { playing.amount += item.amount; updateCount(playing); ausgang = 'zur laufenden Animation dazugezählt'; return; }
     const w = queue.find(q => q.key === item.key);
-    if (w) { w.amount += item.amount; return; }
+    if (w) { w.amount += item.amount; ausgang = 'zum wartenden Alarm dazugezählt'; return; }
   }
   if (queue.length >= num(D.maxWarteschlange, 30)) { // voll: das Unwichtigste fliegt raus, nicht einfach das Älteste
     let k = 0; queue.forEach((q, i) => { if ((q.prio || 0) < (queue[k].prio || 0)) k = i; });
-    if ((queue[k].prio || 0) > (item.prio || 0)) return; queue.splice(k, 1);
+    if ((queue[k].prio || 0) > (item.prio || 0)) { ausgang = 'Warteschlange war voll'; return; } const [raus] = queue.splice(k, 1); alarmMelden(raus.pid, 'Warteschlange war voll');
   }
   let platz = queue.length; while (platz > 0 && (queue[platz - 1].prio || 0) < (item.prio || 0)) platz--;   // große Alarme zuerst
   queue.splice(platz, 0, item); stimmeVorbereiten(item);
@@ -586,7 +595,7 @@ function next() {
   if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
   playing = queue.shift() || null;
   if (!playing) return;
-  const item = playing;
+  const item = playing; if (item.pid) { if (item.pid === alarmPid) ausgang = 'gezeigt'; else alarmMelden(item.pid, 'gezeigt'); }
   if (PROBE) PROBE.gespielt.push({ a: item.anim.id, u: item.user, t: item.text, tts: item.alert || item.ttsEigen ? ttsText(item) : '', st: item.stimme || 'gut', ef: item.effekt && item.effekt[0] });
   const src = videoFor(item.anim);
   if (item.anim.hype !== false) bannerHype();
@@ -760,11 +769,11 @@ const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 function giftAnim(giftName, coinsTotal) {
   const n = norm(giftName);
   const extra = norm(D.eigeneZuordnung).split('\n'); // Format: "geschenkname = animations-id"
-  for (const line of extra) { const [g, id] = line.split('=').map(s => s && s.trim()); if (g && id && g === n && entryById(id)) return entryById(id); }
+  for (const line of extra) { const [g, id] = line.split('=').map(s => s && s.trim()); if (g && id && g === n && entryById(id) && enabled(entryById(id))) return entryById(id); }
   const direct = LIST.find(a => a.gruppe === 'geschenk' && (a.match || []).some(m => norm(m) === n));
   if (direct && enabled(direct)) return direct;
   const tiers = LIST.filter(a => a.gruppe === 'stufe').map(a => ({ a, ab: num(D['ab_' + a.id], a.ab) })).sort((x, y) => y.ab - x.ab);
-  const t = tiers.find(t => coinsTotal >= t.ab);
+  const an = tiers.filter(t => enabled(t.a)), t = an.find(t => coinsTotal >= t.ab) || an[an.length - 1];   // Geschenk nie stumm: passt keine Stufe, läuft die kleinste eingeschaltete
   return t ? t.a : null;
 }
 
@@ -914,6 +923,11 @@ function youtubeAlert(data, s) {
   return { ...base, anim: entryById(t), text, ...wucht(b.n, [num(D.ytScMittel, 5), num(D.ytScGross, 20), num(D.ytScEpisch, 100)]) };
 }
 function handleAlert(data) {
+  alarmPid = data.pid || ''; ausgang = 'Für dieses Ereignis gibt es keine Animation';
+  try { alarmAuswerten(data); } catch (e) { ausgang = 'Fehler: ' + String(e.message || e).slice(0, 60); console.warn(e); }
+  const pid = alarmPid; alarmPid = ''; alarmMelden(pid, ausgang);
+}
+function alarmAuswerten(data) {
   const s = data.extraSettings || {};
   if (data.alert === 'mm-like-stufe') return likeStufe(data, s);
   if (data.alert === 'mm-community') return communityAlarm(data, s);
@@ -925,7 +939,7 @@ function handleAlert(data) {
   if (data.alert === 'tiktok-gift') {
     const amount = Number(s.giftAmount) || 1;
     const coins = (Number(s.coins) || Number(s.value) || 1) * amount;
-    if (coins < num(D.minMuenzen, 1)) return;
+    if (coins < num(D.minMuenzen, 1)) { ausgang = 'unter der Mindestzahl an Münzen (' + num(D.minMuenzen, 1) + ')'; return; }
     alarm({ anim: giftAnim(s.giftName, coins), ...wucht(coins, [100, 1000, 10000]), user: s.username, avatar: s.avatar, amount, key: (s.username || '') + '|' + (s.giftName || ''), plattform: 'tiktok', alert: data.alert, geschenk: data.geschenk, roh: { geschenk: s.giftName || 'Geschenk', muenzen: coins },
       text: (D.geschenkText || 'schickt {GESCHENK}').replace('{GESCHENK}', s.giftName || 'ein Geschenk') }, data);
     return;

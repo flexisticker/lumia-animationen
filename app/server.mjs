@@ -2,6 +2,7 @@
 // Verwaltung (/studio), Aktionszentrale (/aktion), Browserquellen (/quelle/vorne, /quelle/hinten).
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
+import { startklar } from './startklar.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
@@ -275,8 +276,10 @@ function broadcastAll() { for (const k of BEREICHE) broadcast('settings', { bere
 const clients = new Set();
 function broadcast(type, data, roles) {
   const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const c of clients) if (!roles || roles.includes(c.role)) c.res.write(msg);
+  for (const c of clients) if (c.role !== 'deck' && (!roles || roles.includes(c.role))) c.res.write(msg);
+  if (clients.size && !DECK_EGAL.includes(type) && (!roles || roles.includes('aktion'))) deckMelden();   // Stream Deck bekommt nur einen kleinen Gesamtstand
 }
+const DECK_EGAL = ['chat', 'letzte', 'gaeste', 'log', 'deck', 'alert', 'aktion', 'rad'];
 setInterval(() => { for (const c of clients) c.res.write(': ping\n\n'); }, 20000);
 const log = [];
 function remember(entry) { log.unshift({ at: new Date().toISOString(), ...entry }); log.length = Math.min(log.length, 50); broadcast('log', log[0], ['studio']); }
@@ -350,7 +353,7 @@ const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => 
   basen: process.env.NODE_ENV !== 'production' && process.env.MOD_TEST_BASIS ? { twAuth: process.env.MOD_TEST_BASIS + '/twauth', twApi: process.env.MOD_TEST_BASIS + '/twapi', gAuth: process.env.MOD_TEST_BASIS + '/gauth', ytApi: process.env.MOD_TEST_BASIS + '/ytapi' } : {} });
 setTimeout(() => mod.pflegen(), 5000); setInterval(() => mod.pflegen(), 3600e3);
 // Ohne geöffnete Sitzung nur, was die Knöpfe zum Anzeigen brauchen
-const modInfo = frei => ({ pinDa: modPin.da(), frei, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
+const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
 const modMelden = () => broadcast('mod', {}, ['studio', 'aktion']);   // nur „es hat sich etwas geändert“, die Seite holt sich den Stand mit ihrer Sitzung
 function chatEntfernen(passt) { for (let i = chatLog.length - 1; i >= 0; i--) if (passt(chatLog[i])) broadcast('chat', { entfernen: chatLog.splice(i, 1)[0].id }, ['vorne', 'studio', 'aktion']); }
 const selbePerson = m => c => c.plattform === m.plattform && (m.login && c.login ? modName(c.login) === modName(m.login) : modName(c.name) === modName(m.name));
@@ -384,8 +387,9 @@ async function modApi(p, req, res) {
     if (p === '/api/mod/pin') { cookie(await modPin.pruefen(b.pin)); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/pin-setzen') { if (modPin.da() && !frei) return json(res, 401, { fehler: 'Bitte erst die bisherige PIN eingeben' }); cookie(await modPin.setzen(b.pin)); modMelden(); return json(res, 200, { ok: true }); }
     // PIN vergessen: löscht PIN und beide Anmeldungen. Danach kommt niemand an Twitch/YouTube, bis neu angemeldet wird.
-    if (p === '/api/mod/zuruecksetzen') { mod.twitch.trennen(); mod.youtube.trennen(); delete secret.mod; modSpeichern(); modPin.alleAus(); modMelden(); return json(res, 200, { ok: true }); }
-    if (!frei) return json(res, 401, { fehler: 'PIN fehlt' });
+    if (p === '/api/mod/zuruecksetzen') { mod.twitch.trennen(); mod.youtube.trennen(); delete secret.mod; delete secret.deckHash; modSpeichern(); modPin.alleAus(); modMelden(); return json(res, 200, { ok: true }); }
+    if (!frei && !(p === '/api/mod/aktion' && deckFrei(req, b))) return json(res, 401, { fehler: 'PIN fehlt' });
+    if (p === '/api/mod/deck') { let code = ''; if (b.an === true) { code = crypto.randomBytes(32).toString('base64url'); secret.deckHash = deckHash(code); } else delete secret.deckHash; modSpeichern(); modMelden(); return json(res, 200, { ok: true, code }); }   // der Code wird genau einmal gezeigt
     const k = b.dienst === 'twitch' ? mod.twitch : b.dienst === 'youtube' ? mod.youtube : null;
     if (p === '/api/mod/verbinden' && k) { await k.verbinden(b.clientId, b.clientSecret); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/trennen' && k) { k.trennen(); return json(res, 200, { ok: true }); }
@@ -732,7 +736,7 @@ function zuschauerMarken() {
   if (v.zuMarkenAn !== false) for (const x of neu) fireAlert({ alert: 'mm-zuschauer', extraSettings: { username: '', kanal: x.kanal, stufe: x.marke } }, 'lumia');
 }
 async function zuschauerHolen() {
-  if (zuLaeuft || !zuschauerAn() || lumia.status !== 'verbunden' || !secret.lumiaToken || ![...clients].some(c => c.role === 'aktion' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
+  if (zuLaeuft || !zuschauerAn() || lumia.status !== 'verbunden' || !secret.lumiaToken || ![...clients].some(c => c.role === 'aktion' || c.role === 'deck' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
   zuLaeuft = true;
   try { zuStand = await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); }
   catch (e) { if (e.message !== zuFehler) remember({ art: 'info', quelle: 'zuschauer', text: '⚠️ Zuschauerzahl: ' + e.message }); zuFehler = e.message; }
@@ -747,9 +751,19 @@ const twitchLesen = twitchLeser({ url: process.env.NODE_ENV !== 'production' && 
 function twitchPruefen() { const modAn = mod.twitch.daten().status === 'verbunden'; twitchLesen.setzen((gaesteAn() || modAn) && (obsAusgabe.stream || Date.now() - gaesteAktivitaet < GAESTE_WACH) ? twKanaele() : []); }
 setInterval(() => { twitchPruefen(); if ([...clients].some(c => c.role === 'aktion')) gaesteSenden(); }, 20000);
 
+// Alarm-Protokoll (übersteht Neustarts): was kam an, was hat die Animationsquelle daraus gemacht? Likes und Summen nicht, die würden alles verdrängen.
+const ALARM_FILE = path.join(DATA, 'alarme.json'), alarmLog = (x => (Array.isArray(x) ? x : []))(readJson(ALARM_FILE, [])); let alarmTimer = null, alarmZahl = 0;
+const alarmSpeichern = () => { alarmTimer ||= setTimeout(() => { alarmTimer = null; try { writeJson(ALARM_FILE, alarmLog); } catch {} }, 1500); };
+const kurz = (v, n = 60) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+function alarmMerken(a, source) {
+  if (/-like$|-session|-totalLikes$|goal/i.test(a.alert)) return;
+  const s = a.extraSettings || {}; a.pid = Date.now().toString(36) + '-' + (++alarmZahl);
+  alarmLog.unshift({ pid: a.pid, at: Date.now(), alert: kurz(a.alert), test: source === 'test', name: kurz(s.displayname || s.username || s.name), geschenk: kurz(s.giftName), muenzen: kurz(s.coins ?? s.value, 12), anzahl: kurz(s.giftAmount ?? s.amount, 12), felder: Object.keys(s).slice(0, 40).map(k => kurz(k, 30)), aus: {} });
+  alarmLog.length = Math.min(alarmLog.length, 200); alarmSpeichern();
+}
 function fireAlert(alert, source) {
   if (!alert || typeof alert.alert !== 'string') return;
-  if (source !== 'test' && alert.extraSettings && modAusgeblendet((/^(tiktok|twitch|youtube|kick)-/.exec(alert.alert) || [])[1] || (alert.alert === 'mm-like-stufe' ? 'tiktok' : ''), alert.extraSettings.username, alert.extraSettings.displayname)) return;   // ausgeblendete Person: kein Name im Bild, keine Ansage
+  if (source !== 'test' && alert.extraSettings && modAusgeblendet((/^(tiktok|twitch|youtube|kick)-/.exec(alert.alert) || [])[1] || (alert.alert === 'mm-like-stufe' ? 'tiktok' : ''), alert.extraSettings.username, alert.extraSettings.displayname)) { alarmMerken(alert, source); if (alert.pid) alarmLog[0].grund = 'Person ist im Stream ausgeblendet'; return; }   // ausgeblendete Person: kein Name im Bild, keine Ansage
   if (EINTRITT.test(alert.alert)) {   // Zuschauer kommt rein: nur für die Liste, löst keine Animation aus
     if (!eintrittProbe && source !== 'test') { eintrittProbe = true; remember({ art: 'info', quelle: 'zuschauer', text: alert.alert + ' kommt an, Felder: ' + Object.keys(alert.extraSettings || {}).join(', ').slice(0, 200) }); }
     if (source !== 'test') pfMerken(plattformVon(alert.alert)); return gastAlarm(alert, source);
@@ -757,6 +771,7 @@ function fireAlert(alert, source) {
   alert.nr = variantenNr(alert);
   if (alert.alert === 'tiktok-gift') { const g = geschenkBild(alert.extraSettings), n = (alert.extraSettings || {}).giftName; alert.geschenk = { bild: g, ico: n ? symbol(n) : '' }; }
   likesPruefen(alert, source);
+  alarmMerken(alert, source);
   broadcast('alert', alert, ['vorne']);
   monitorEintrag(alert, source);
   forwardStreamPrint(alert, source);
@@ -1210,7 +1225,95 @@ function obsScene(name) {
   if (saved.obs.szeneParty && name === saved.obs.szeneParty) return setModus('party', undefined, 'obs', true);
 }
 const obsAusgabe = { stream: false, vcam: false };
-const obsLiveMelden = () => { broadcast('obskurz', obsKurz(), ['aktion']); return diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam)); };
+const obsLiveMelden = () => { clipStreamWechsel(); broadcast('obskurz', obsKurz(), ['aktion']); return diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam)); };
+// Clip-Knopf: OBS hält mit dem Wiederholungspuffer die letzten Sekunden bereit, der Knopf speichert sie als Video auf dem PC.
+// Einschalten muss Michael den Puffer in OBS selbst (Einstellungen → Ausgabe); am OBS-Profil ändern wir nichts.
+saved.clips ||= [];
+const clip = { moeglich: null, laeuft: false, vonUns: false, fehler: '', streamSeit: 0, stream: false, wartet: null, job: null };
+const CLIP_HILFE = 'In OBS fehlt der Wiederholungspuffer: Einstellungen → Ausgabe → „Wiederholungspuffer aktivieren“ anhaken.';
+const clipInfo = () => ({ moeglich: clip.moeglich !== false, laeuft: clip.laeuft, auto: saved.obs.clipAuto !== false, fehler: clip.fehler, liste: saved.clips, letzter: (saved.clips[0] || {}).at || 0 });
+const clipMelden = () => broadcast('clip', clipInfo(), ['aktion', 'studio']);
+const clipBereit = () => (istStreamlabs() ? 'Clips gehen nur mit OBS, nicht mit Streamlabs' : !saved.obs.an || obs.status !== 'verbunden' ? 'OBS ist nicht verbunden' : '');
+async function clipPuffer(an) {
+  const f = clipBereit(); if (f) return { ok: false, fehler: f };
+  const st = await obsRequest('GetReplayBufferStatus', {}); if (!st.ok) { clip.moeglich = false; clip.laeuft = false; clip.fehler = CLIP_HILFE; clipMelden(); return { ok: false, fehler: CLIP_HILFE }; }
+  clip.moeglich = true; clip.fehler = '';
+  if (!!st.data.outputActive !== an) { const r = await obsRequest(an ? 'StartReplayBuffer' : 'StopReplayBuffer', {}); if (!r.ok) { clip.fehler = r.fehler; clipMelden(); return { ok: false, fehler: r.fehler }; } clip.vonUns = an; }
+  clip.laeuft = an; clipMelden(); return { ok: true };
+}
+async function clipNachVerbinden() {   // nach dem (Neu-)Verbinden: Stand holen, bei laufendem Stream gleich einschalten
+  if (istStreamlabs()) return; const st = await obsRequest('GetReplayBufferStatus', {});
+  clip.moeglich = st.ok; clip.laeuft = !!(st.ok && st.data.outputActive); clip.fehler = st.ok ? '' : CLIP_HILFE;
+  if (st.ok && !clip.laeuft && obsAusgabe.stream && saved.obs.clipAuto !== false) await clipPuffer(true); else clipMelden();
+}
+function clipStreamWechsel() {
+  if (obsAusgabe.stream === clip.stream) return; clip.stream = obsAusgabe.stream;
+  if (clip.stream) { clip.streamSeit = Date.now(); if (saved.obs.clipAuto !== false && !istStreamlabs()) clipPuffer(true); }
+  else { clip.streamSeit = 0; if (clip.vonUns && clip.laeuft && obs.status === 'verbunden') clipPuffer(false); }
+}
+function clipEreignis(art, d) {
+  if (art === 'ReplayBufferStateChanged') { clip.laeuft = !!d.outputActive; if (!clip.laeuft) clip.vonUns = false; return clipMelden(); }
+  const datei = kurz(String(d.savedReplayPath || '').split(/[\\/]/).pop(), 160), vorher = letzte.find(x => Date.now() - (x.at || 0) < 120000);
+  saved.clips.unshift({ at: Date.now(), datei, streamMin: clip.streamSeit ? Math.floor((Date.now() - clip.streamSeit) / 60000) : null, anlass: vorher ? kurz([vorher.name, vorher.text].filter(Boolean).join(' '), 90) : '' });
+  saved.clips.length = Math.min(saved.clips.length, 60); saveSettings(); clipMelden(); remember({ art: 'aktion', quelle: 'clip', text: '🎬 Clip gespeichert: ' + (datei || 'auf dem PC') });
+  if (clip.wartet) clip.wartet(true);
+}
+function clipSpeichern() {   // zwei schnelle Tipper = ein Clip
+  clip.job ||= (async () => {
+    const f = clipBereit(); if (f) return { ok: false, label: 'Clip: ' + f };
+    const war = await obsRequest('GetReplayBufferStatus', {});
+    if (!war.ok || !war.data.outputActive) { const r = await clipPuffer(true); return { ok: false, label: r.ok ? 'Clip-Puffer war aus und läuft jetzt. Beim nächsten Tipp wird gespeichert.' : 'Clip: ' + r.fehler }; }
+    clip.laeuft = true; const da = new Promise(res => { clip.wartet = res; setTimeout(() => res(false), 10000); });
+    const r = await obsRequest('SaveReplayBuffer', {}); if (!r.ok) return { ok: false, label: 'Clip nicht gespeichert – ' + r.fehler };
+    return (await da) ? { ok: true, label: '🎬 Clip gespeichert' + (saved.clips[0] && saved.clips[0].datei ? ': ' + saved.clips[0].datei : '') } : { ok: false, label: 'OBS hat den Clip noch nicht bestätigt – bitte im Aufnahme-Ordner nachsehen' };
+  })().finally(() => { clip.job = null; clip.wartet = null; });
+  return clip.job;
+}
+// Startklar-Prüfung: trägt den Stand zusammen, bewertet wird in app/startklar.mjs
+let startklarStand = null, startklarJob = null;
+async function elevenRest() {   // Kontingent nur, wenn der Schlüssel das Recht dazu hat; sonst unbekannt
+  if (!secret.elevenlabsKey || !saved.tts.stimme) return {};
+  try { const r = await fetch(TTS_BASE + '/v1/user/subscription', { headers: { 'xi-api-key': secret.elevenlabsKey }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) { const f = await elFehler(r); return /Berechtigung/.test(f) ? {} : { fehler: f }; }
+    const j = await r.json(), rest = Number(j.character_limit) - Number(j.character_count); return Number.isFinite(rest) ? { rest: Math.max(0, rest) } : {};
+  } catch { return { fehler: 'ElevenLabs ist gerade nicht erreichbar.' }; }
+}
+function startklarPruefen() {
+  startklarJob ||= (async () => {
+    const da = !!saved.obs.an && obs.status === 'verbunden', echt = da && !istStreamlabs(), hueAn = !!(saved.hue.an && secret.hueUser);
+    const ton = async () => { if (!echt) return null; const l = await obsRequest('GetInputList', { inputKind: 'browser_source' }); if (!l.ok) return null; const stumm = []; let n = 0;
+      await Promise.all((l.data.inputs || []).slice(0, 60).map(async x => { const e = await obsRequest('GetInputSettings', { inputName: x.inputName }); if (!e.ok || !/\/quelle\/vorne/i.test(String((e.data.inputSettings || {}).url || ''))) return;
+        const m = await obsRequest('GetInputMute', { inputName: x.inputName }); if (!m.ok) return; n++; if (m.data.inputMuted) stumm.push(x.inputName); })); return { stumm, n }; };
+    const [t, stats, el] = await Promise.all([ton(), echt ? obsRequest('GetStats', {}) : null, elevenRest(), hueAn ? hueLampenLaden() : null, echt ? clipNachVerbinden() : null]);
+    const v = settingsFor('vorne'), gewaehlt = hue.lampen.filter(x => saved.hue.lampen.includes(x.id)), tw = mod.twitch.daten(), yt = mod.youtube.daten(), F = fensterSicht();
+    startklarStand = startklar({ at: Date.now(), lumia: { an: saved.lumia.an, status: lumia.status, fehler: lumia.fehler, ereignisse: lumia.ereignisse }, obs: { an: !!saved.obs.an, app: appName(), status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream },
+      quellen: quellenListe(), stumm: t && t.stumm, tonGeprueft: !!(t && t.n), stimme: { elevenlabs: !!(secret.elevenlabsKey && saved.tts.stimme), lokal: saved.tts.lokal !== false && lokalDa(), ...el },
+      licht: { an: hueAn && saved.hue.lampen.length > 0, live: saved.hue.live, fehler: hue.status === 'fehler' ? hue.fehler : '', lampen: saved.hue.lampen.length, weg: gewaehlt.filter(x => !x.erreichbar).map(x => x.name) },
+      mod: { twitch: tw.status === 'verbunden', youtube: yt.status === 'verbunden', fehler: [tw, yt].filter(x => x.status === 'abgelaufen').map(x => x.fehler).join(' ') }, clip: { ...clipInfo(), moeglich: clip.moeglich === true },
+      plattePcGB: stats && stats.ok && Number.isFinite(stats.data.availableDiskSpace) ? stats.data.availableDiskSpace / 1024 : null, dauerhaft: datenDauerhaft, aus: [musikInfo().titel === 'aus' && 'Musik', saved.ziel.aus && 'Tagesziel', v.logoBild && !F.logo && 'Logo'].filter(Boolean) });
+    broadcast('startklar', startklarStand, ['aktion', 'studio']); return startklarStand;
+  })().finally(() => { startklarJob = null; });
+  return startklarJob;
+}
+// Stream Deck: ein kleiner Gesamtstand statt vieler Einzelmeldungen, nur bei Änderung gesendet
+function deckStand() {
+  const m = musikInfo(), z = zielInfo(), zf = x => (x ? { wert: x.wert, ziel: x.ziel, einheit: x.einheit, plattform: x.plattform } : null), zu = zuschauerInfo(), r = mod.regeln() || {};
+  return { fenster: fensterSicht(), musik: m.titel !== 'aus', atmo: !!m.atmoAn, spiel: saved.spiel, kanal: PRESETS[saved.profil].name,
+    obs: { verbunden: obs.status === 'verbunden', stream: obsAusgabe.stream }, lumia: lumia.status === 'verbunden', zuschauer: zu.an ? zu.gesamt ?? null : null,
+    ziel: { an: z.an, hoch: zf(z.hoch), quer: zf(z.quer) }, clip: { laeuft: clip.laeuft, letzter: (saved.clips[0] || {}).at || 0 }, startklar: startklarStand ? { stand: startklarStand.stand, text: startklarStand.text } : null,
+    mod: { an: mod.twitch.daten().status === 'verbunden' && !!secret.deckHash, langsam: !!r.langsam, schild: !!r.schild },
+    looks: saved.spiele.map(x => ({ id: x.id, name: x.name, kategorie: x.kategorie || '', bild: (/^\/hintergrund\/([\w/-]+)\.mp4$/.exec(x.video || '') || [])[1] || '' })), favoriten: saved.favoriten || [], musikListe: m.liste.map(({ id, name }) => ({ id, name })), titel: m.titel,
+    knoepfe: String(settingsFor('aktion').knoepfe || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(l => l[0]).slice(0, 60).map(([id, name]) => ({ id, name: name || id })) };
+}
+let deckTimer = null, deckLetzt = '';
+function deckMelden() {
+  if (deckTimer || ![...clients].some(c => c.role === 'deck')) return;
+  deckTimer = setTimeout(() => { deckTimer = null; const t = JSON.stringify(deckStand()); if (t === deckLetzt) return; deckLetzt = t; for (const c of clients) if (c.role === 'deck') c.res.write(`event: deck\ndata: ${t}\n\n`); }, 80);
+}
+setInterval(() => { if (mod.twitch.daten().status === 'verbunden' && [...clients].some(c => c.role === 'deck')) mod.regelnLaden().then(deckMelden).catch(() => {}); }, 60000);
+// Freigabe fürs Stream Deck: eigener Zufallsschlüssel, nur als Hash gespeichert, darf ausschließlich „langsam“ und „Schutzschild“ schalten
+const deckHash = t => crypto.createHash('sha256').update('live-studio-deck:' + t).digest('hex');
+const deckFrei = (req, b) => { const t = String(req.headers['x-deck'] || ''); return !!secret.deckHash && /^[\w-]{43}$/.test(t) && gleich(deckHash(t), secret.deckHash) && b.art === 'regel' && ['langsam', 'schild'].includes(b.regel) && typeof b.an === 'boolean'; };
 // Streamlabs Desktop statt OBS: gleiche Funktionen über die Streamlabs-Fernsteuerung (app/streamlabs.mjs)
 const istStreamlabs = () => saved.obs.app === 'streamlabs';
 const appName = () => (istStreamlabs() ? 'Streamlabs' : 'OBS');
@@ -1273,11 +1376,13 @@ function obsConnect() {
       obsSend(6, { requestType: 'GetSceneList', requestId: 'szenen' });
       // Läuft schon ein Stream / die virtuelle Kamera? (für die Stream-Pause der Server-Dienste)
       setTimeout(async () => { const a = await obsRequest('GetStreamStatus', {}), b = await obsRequest('GetVirtualCamStatus', {});
-        obsAusgabe.stream = !!(a.ok && a.data.outputActive); obsAusgabe.vcam = !!(b.ok && b.data.outputActive); obsLiveMelden(); }, 800);
+        obsAusgabe.stream = !!(a.ok && a.data.outputActive); obsAusgabe.vcam = !!(b.ok && b.data.outputActive); obsLiveMelden(); clipNachVerbinden(); }, 800);
       // Quellen-Liste fürs Studio + Fenster-Quellen einmal angleichen
       setTimeout(async () => { const r = await obsRequest('GetInputList', {}); if (r.ok) { obs.quellen = (r.data.inputs || []).map(x => x.inputName).sort(); obsStatus(); } quellenStand = {}; obsQuellenSync(); lageStand = ''; obsLageSync(); }, 500);
     } else if (msg.op === 5 && msg.d && /^(Stream|Virtualcam)StateChanged$/.test(msg.d.eventType)) {
       obsAusgabe[msg.d.eventType.startsWith('Stream') ? 'stream' : 'vcam'] = !!(msg.d.eventData || {}).outputActive; obsLiveMelden();
+    } else if (msg.op === 5 && msg.d && /^ReplayBuffer(StateChanged|Saved)$/.test(msg.d.eventType)) {
+      clipEreignis(msg.d.eventType, msg.d.eventData || {});
     } else if (msg.op === 5 && msg.d && msg.d.eventType === 'CurrentProgramSceneChanged') {
       obsScene(msg.d.eventData.sceneName);
     } else if (msg.op === 5 && msg.d && /^Input(Created|Removed|NameChanged)$/.test(msg.d.eventType)) {
@@ -2020,7 +2125,7 @@ function body(req, limit = 1e6) {
     req.on('end', () => ok(Buffer.concat(parts))); req.on('error', fail); });
 }
 const json = (res, code, v) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)); };
-const ROLES = ['vorne', 'hinten', 'studio', 'aktion'];
+const ROLES = ['vorne', 'hinten', 'studio', 'aktion', 'deck'];
 const PAGES = { '/': 'studio/index.html', '/studio': 'studio/index.html', '/aktion': 'aktion/index.html', '/quelle/vorne': 'quelle/vorne.html', '/quelle/hinten': 'quelle/hinten.html',
   '/quelle/vorne-hoch': 'quelle/vorne.html', '/quelle/hinten-hoch': 'quelle/hinten.html', '/quelle/vorne-quer': 'quelle/vorne.html', '/quelle/hinten-quer': 'quelle/hinten.html' };
 const UPLOAD_EXT = /^\.(mp4|webm|mp3|ogg|wav|png|jpg|jpeg|webp)$/i;
@@ -2090,12 +2195,13 @@ const server = http.createServer(async (req, res) => {
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
       res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), stand: STAND })}\n\n`);
+      if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
@@ -2135,6 +2241,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/test-chat' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}'); chatIn({ origin: b.plattform, type: 'chat', data: { extraSettings: { username: b.name, message: b.text, userColor: b.farbe } } }, 'test'); return json(res, 200, { ok: true }); }
     if (p === '/api/chat' && req.method === 'GET') return json(res, 200, { chat: chatLog });
+    if (p === '/api/alarme' && req.method === 'GET') return json(res, 200, alarmLog);
+    if (p === '/api/alarme' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}'), e = alarmLog.find(x => x.pid === b.pid); if (e && ['hoch', 'quer'].includes(b.format)) { e.aus[b.format] = kurz(b.was, 80); alarmSpeichern(); } return json(res, 200, { ok: !!e }); }
+    if (p === '/api/startklar' && req.method === 'POST') return json(res, 200, await startklarPruefen());
+    if (p === '/api/startklar' && req.method === 'GET') return json(res, 200, startklarStand || {});
+    if (p === '/api/clip' && req.method === 'GET') return json(res, 200, clipInfo());
+    if (p === '/api/clip' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}');
+      if (typeof b.auto === 'boolean') { saved.obs.clipAuto = b.auto; saveSettings(); clipMelden(); if (b.auto && obsAusgabe.stream) await clipPuffer(true); return json(res, 200, { ok: true, ...clipInfo() }); }
+      if (typeof b.puffer === 'boolean') { const r = await clipPuffer(b.puffer); return json(res, 200, { ok: r.ok, label: r.ok ? 'Clip-Puffer ' + (b.puffer ? 'läuft' : 'ist aus') : r.fehler, ...clipInfo() }); }
+      if (b.leeren === true) { saved.clips = []; saveSettings(); clipMelden(); return json(res, 200, { ok: true, ...clipInfo() }); }
+      return json(res, 400, { fehler: 'ungültig' }); }
+    if (p === '/api/deck' && req.method === 'GET') return json(res, 200, deckStand());
     if (p === '/api/diag' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}'); remember({ art: 'fehler', quelle: 'animation ' + String(b.format || '').slice(0, 5), text: String(b.text || '').slice(0, 200) + (b.anim ? ' [' + String(b.anim).slice(0, 40) + ']' : '') }); return json(res, 200, { ok: true }); }
     if (p === '/api/test' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}'); fireAlert(b, 'test'); return json(res, 200, { ok: true }); }
     if (p === '/api/render' && req.method === 'GET') return json(res, 200, { ...saved.render, passwort: !!secret.renderPasswort, basis: 'http://' + (req.headers.host || '') });
@@ -2213,6 +2330,8 @@ const server = http.createServer(async (req, res) => {
         const label = an ? await diensteAnhalten('knopf') : await diensteFortsetzen('knopf');
         return json(res, 200, { ok: true, label: 'Server-Dienste · ' + label, an: dienste.pause });
       }
+      if (a.id === 'clip') { const r = await clipSpeichern(); return json(res, 200, { ok: r.ok, label: r.label }); }
+      if (a.id === 'startklar') { const r = await startklarPruefen(); return json(res, 200, { ok: true, label: 'Startklar: ' + r.text }); }
       if (a.id === 'rad') { const f = radDrehen({ name: a.name, grund: 'von Hand' }); return json(res, 200, { ok: !f, label: f || 'Glücksrad dreht' + (a.name ? ' für ' + String(a.name).slice(0, 40) : '') }); }
       if (a.id === 'rad:erledigt') { saved.rad.liste = saved.rad.liste.filter(x => (a.nr ? x.id !== a.nr : false)); saveSettings(); radMelden(); return json(res, 200, { ok: true, label: 'Erledigt' }); }
       if (a.id === 'gast:gegruesst' || a.id === 'gast:alle') {   // Mod-Ansicht: abhaken (an: false = zurücknehmen)
@@ -2326,7 +2445,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         leinwandQuer: wxh(b.leinwandQuer ?? saved.obs.leinwandQuer), leinwandHoch: wxh(b.leinwandHoch ?? saved.obs.leinwandHoch),
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
-        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false };
+        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, clipAuto: saved.obs.clipAuto !== false };
       quellenStand = {};
       // Geheimnis je Programm: OBS-Passwort bzw. Streamlabs-API-Token. Neue Adresse ohne neues Geheimnis → altes verwerfen (kein Abfluss an fremde Adresse)
       const gk = app === 'streamlabs' ? 'slToken' : 'obsPasswort';

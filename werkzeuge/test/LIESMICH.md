@@ -15,3 +15,4 @@ Mit frischem DATA_DIR starten (der Test verändert Einstellungen).
 
 `SL_DUAL=1 node werkzeuge/test/streamlabs-nachbau.mjs` (Port 59651, Token `test-token`, mit Dual Output 1920×1080 + 720×1280).
 Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream?an=1`, `/wechsel?name=Gaming`, `/zustand` (Szenen, Knoten, Quellen).
+- `decktest.cjs` – Stream-Deck-Plugin (spielt die Stream-Deck-App nach), Clip-Knopf (OBS-Nachbau mit Wiederholungspuffer, `OBS_OHNE_PUFFER=1` = in OBS nicht eingeschaltet), Startklar-Prüfung, Alarm-Protokoll. Startet alles selbst, `BILDER=<Ordner>` legt Bilder aller Ordner ab.

@@ -70,7 +70,7 @@ h2 { font-size: 15px; letter-spacing: 0; text-transform: none; margin: 20px 0 10
 .fenster .btn { min-height: 92px; } .gross .btn { min-height: 112px; font-size: 19px; } .gross .ico { font-size: 40px !important; }
 .kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 #spiele .btn.fav::before { content: '★'; position: absolute; top: 6px; right: 10px; color: var(--c3); font-size: 15px; } #spiele:not(.waehlen) .btn.fav::before { display: none; } #spiele.waehlen .btn { border-style: dashed; }
-.tabs, .notfall { flex: none; display: grid; gap: 8px; padding: 8px 16px; background: #171026; } .tabs { grid-template-columns: repeat(6, 1fr); border-top: 1px solid var(--line); padding-bottom: 0; } .notfall { grid-template-columns: repeat(5, 1fr) 1.4fr; }
+.tabs, .notfall { flex: none; display: grid; gap: 8px; padding: 8px 16px; background: #171026; } .tabs { grid-template-columns: repeat(6, 1fr); border-top: 1px solid var(--line); padding-bottom: 0; } .notfall { grid-template-columns: repeat(6, 1fr) 1.4fr; }
 .tabs button, .nf { font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; border-radius: 12px; min-height: 52px; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; touch-action: manipulation; position: relative; }
 .tabs .ico, .nf .ico { font-size: 21px; } .tabs button.active { color: #fff; background: #33235c; } .zahl { font-style: normal; font-size: 13px; background: var(--c1); color: #fff; border-radius: 99px; padding: 1px 7px; } .zahl:empty { display: none; }
 .nf { background: #2a1f45; color: #fff; border: 1px solid var(--line); min-height: 56px; } .nf.szene-weiter { background: #12503a; border-color: #2f8f68; } .nf.stopp { background: #a3152a; border-color: #ff5b70; font-size: 19px; } .nf:active, .nf.hit { transform: scale(.97); }
@@ -115,14 +115,26 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .mb.rot { background: #6d1526; border-color: #c23a52; } .mb.frage { background: #ffb020; border-color: #ffb020; color: #1a1020; } .mb.an { background: #12503a; border-color: #2ee08a; } .mb.an::after { content: ' ● an'; color: #7dffb8; font-size: 13px; } .mb.zu { min-height: 44px; min-width: 48px; background: none; } .mb.klein, .so { min-height: 40px; font-size: 15px; padding: 6px 12px; flex: none; }
 .modhinweis, .modfehler { margin: 8px 0 0; font-size: 15px; color: #cfc2ee; } .modhinweis:empty, .modfehler:empty { display: none; } .modhinweis a { color: #9fd0ff; font-weight: 700; } .modfehler { color: #ffb3ba; font-weight: 700; } .modfeld > :first-child { margin-top: 0; }
 .modpin { display: flex; gap: 8px; } .modpin input { font: inherit; font-size: 20px; flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid #5a4690; background: #140e24; color: #fff; padding: 6px 14px; } .modlog { margin-top: 8px; } .modlog .zeile { align-items: center; font-size: 16px !important; padding: 4px 0; }
+
+/* Startklar-Prüfung + Clips */
+.az { position: relative; }
+.sk { flex: none; white-space: nowrap; } .sk.ok { background: #1f7a46; border-color: #3ddc84; color: #fff; } .sk.gelb { background: #7a5410; border-color: #ffb020; color: #fff; } .sk.rot { background: #8a1f2b; border-color: #ff4d5e; color: #fff; }
+.skfeld { position: absolute; z-index: 40; top: 66px; left: 16px; width: min(640px, calc(100% - 32px)); max-height: calc(100% - 210px); overflow: auto; background: #1d1433; border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.skfeld[hidden] { display: none; } .skfeld.laeuft { opacity: .6; } .skfeld .kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .skfeld h2 { margin: 0; } .skknoepfe { display: flex; gap: 8px; }
+.skz { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 10px; } .skz + .skz { margin-top: 0; } .skz > div { display: grid; gap: 2px; } .skz span { color: var(--muted); font-size: 15px; line-height: 1.35; }
+.skz i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; background: #4a3f66; color: #fff; } .skz.ok i { background: #1f9d57; } .skz.gelb i { background: #ffb020; color: #1b1200; } .skz.rot i { background: #ff4d5e; }
+.nf.clip.bereit { box-shadow: inset 0 0 0 2px #3ddc84; } .cliplist { display: grid; gap: 6px; }
+@media (max-width: 640px) { .skfeld { top: 110px; left: 8px; width: calc(100% - 16px); } }
 </style></head>
 <body><main class="az" id="az" data-tab="looks">
   <header>
     <div class="ampeln"><span class="ampel" id="aObs">OBS</span><span class="ampel" id="aLumia">Alarme</span><span class="ampel" id="aQuellen">Quellen</span></div>
+    <button id="skKnopf" class="quick sk" aria-expanded="false">Startklar?</button>
     <div class="jetzt"><small id="titel">Steuerung</small><b id="jetzt">–</b></div>
     <div id="status" class="status" role="status">bereit</div>
     <a id="admin" class="admin" href="/studio" style="display:none">⚙️ Studio</a>
   </header>
+  <div class="skfeld" id="skFeld" role="dialog" aria-label="Startklar-Prüfung" hidden></div>
   <div class="zuschauer" id="zuschauer" aria-label="Aktuelle Zuschauer"></div>
   <div class="inhalt">
     <section class="tab" data-t="live">
@@ -163,6 +175,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
     <section class="tab" data-t="mehr">
       <h2 id="kanalTitel" style="display:none">Kanal</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
       <h2>Schalter</h2><div class="grid scenes fenster" id="schalter"></div>
+      <h2>Gespeicherte Clips</h2><p class="hint" id="clipInfo"></p><div class="cliplist" id="clipListe"></div>
       <h2 id="testTitle">Test: Geschenke & Ereignisse</h2><div class="grid small" id="tests"></div>
     </section>
   </div>
@@ -211,6 +224,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('clip', e => emit('clip', JSON.parse(e.data)));
+      es.addEventListener('startklar', e => emit('startklar', JSON.parse(e.data)));
       es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
       es.addEventListener('mod', () => emit('mod'));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));
@@ -258,7 +273,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -500,11 +515,32 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
 
   // Notfall-Leiste: auf jedem Reiter an derselben Stelle
   const n = document.getElementById('notfall');
-  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['stopp', 'STOPP', '⛔']]) {
+  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['clip', 'Clip', '🎬'], ['stopp', 'STOPP', '⛔']]) {
     const b = el('button', 'nf ' + id.replace(':', '-')); b.append(el('span', 'ico', ico), el('span', '', label)); n.append(b);
     b.onclick = () => (id === 'musik' ? document.getElementById('musikSchnell').onclick() : send({ id, label }, b));
     if (id === 'musik') { const q = document.getElementById('musikSchnell'), zeig = () => { const aus = q.dataset.t === 'aus'; b.children[0].textContent = aus ? '🔊' : '🔇'; b.children[1].textContent = aus ? 'Musik an' : 'Musik aus'; }; zeig(); new MutationObserver(zeig).observe(q, { attributes: true }); }
   }
+
+  // Clip-Knopf: speichert die letzten Sekunden aus OBS; Liste unter „Mehr“
+  const clipZeigen = c => {
+    const b = n.querySelector('.clip'); if (!c) { b.hidden = !window.MM_START; return; }
+    b.classList.toggle('bereit', !!c.laeuft); b.title = c.laeuft ? 'Speichert die letzten Sekunden als Video' : c.fehler || 'Puffer ist aus, der erste Tipp startet ihn';
+    document.getElementById('clipInfo').textContent = c.laeuft ? 'Der Puffer läuft. „Clip“ unten speichert die letzten Sekunden auf deinem Stream-PC, im Aufnahme-Ordner von OBS.' : c.fehler || 'Der Puffer ist gerade aus. Er startet mit dem Stream oder mit dem ersten Tipp auf „Clip“.';
+    const l = document.getElementById('clipListe'); l.replaceChildren(); for (const x of (c.liste || []).slice(0, 20)) { const z = el('div', 'zeile'); z.append(el('time', '', uhr(x.at)), el('b', '', x.streamMin === null ? 'Clip' : 'Minute ' + x.streamMin), el('span', 'txt', [x.anlass, x.datei].filter(Boolean).join(' · '))); l.append(z); }
+    if (!l.children.length) l.append(el('p', 'leer', 'Noch keine Clips.'));
+  };
+  // Startklar-Prüfung vor dem Stream
+  const skK = document.getElementById('skKnopf'), skF = document.getElementById('skFeld'), SK = { ok: '✓', gelb: '!', rot: '✕', aus: '–' };
+  const skZeigen = s => {
+    if (!s || !s.punkte) return; skK.className = 'quick sk ' + s.stand; skK.textContent = s.stand === 'ok' ? 'Startklar ✓' : s.text;
+    const kopf = el('div', 'kopf'), zu = el('button', 'quick aus', 'Schließen'), neu = el('button', 'quick', 'Neu prüfen'); zu.onclick = () => skAuf(false); neu.onclick = () => skPruefen(); const kn = el('div', 'skknoepfe'); kn.append(neu, zu); kopf.append(el('h2', '', s.text), kn); skF.replaceChildren(kopf);
+    const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 }; for (const p of [...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand])) { const z = el('div', 'skz ' + p.stand), t = el('div'); t.append(el('b', '', p.name), el('span', '', p.text)); z.append(el('i', '', SK[p.stand]), t); skF.append(z); }
+  };
+  const skAuf = an => { skF.hidden = !an; skK.setAttribute('aria-expanded', an); };
+  async function skPruefen() { skAuf(true); if (!skF.children.length) skF.append(el('p', 'leer', 'Prüfe Lumia, OBS, Quellen, Stimme und Licht …')); skF.classList.add('laeuft');
+    try { const r = await fetch('/api/startklar', { method: 'POST', headers: { 'x-mm': '1' } }); if (!r.ok) throw 0; skZeigen(await r.json()); } catch (e) { skF.replaceChildren(el('p', 'leer', 'Prüfung nicht möglich – das Live-Studio antwortet nicht.')); skK.className = 'quick sk rot'; } skF.classList.remove('laeuft'); }
+  if (window.MM_START) { skK.onclick = () => (skF.hidden ? skPruefen() : skAuf(false)); addEventListener('keydown', e => { if (e.key === 'Escape') skAuf(false); }); Overlay.on('clip', clipZeigen); Overlay.on('startklar', skZeigen); fetch('/api/clip').then(r => r.json()).then(clipZeigen).catch(() => {}); } else skK.hidden = true;
+  clipZeigen(null);
 
   const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : 'err'); };
   const obs = o => { o = o || {}; ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };

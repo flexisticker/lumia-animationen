@@ -18,6 +18,7 @@ COPY app/gaeste.mjs ./gaeste.mjs
 COPY app/zuschauer.mjs ./zuschauer.mjs
 COPY app/mod.mjs ./mod.mjs
 COPY app/silvester.mjs ./silvester.mjs
+COPY app/startklar.mjs ./startklar.mjs
 COPY app/stimme.mjs ./stimme.mjs
 COPY --from=stimme /stimme ./stimme
 COPY app/public ./public

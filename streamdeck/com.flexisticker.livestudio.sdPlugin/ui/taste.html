@@ -1,0 +1,9 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Live-Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src ws://127.0.0.1:* ws://localhost:*">
+<style>body{margin:0;padding:10px 12px;background:#2d2d2d;color:#d8d8d8;font:12px/1.45 "Segoe UI",system-ui,sans-serif}label{display:block;margin:10px 0 4px}input,select{box-sizing:border-box;width:100%;padding:6px 8px;background:#3d3d3d;color:#fff;border:1px solid #555;border-radius:3px;font:inherit}#stand{padding:7px 10px;border-radius:4px;background:#5a2a2f}#stand.ok{background:#1f5a3a}small{color:#a8a8a8}button{margin-top:10px;padding:7px 14px;background:#6a4cff;color:#fff;border:0;border-radius:4px;font:inherit;cursor:pointer}</style></head>
+<body><div id="stand">Verbinde …</div>
+<div id="wahl" hidden><label for="funktion">Funktion dieser Taste</label><select id="funktion"></select></div>
+<label for="adresse">Adresse vom Live-Studio</label><input id="adresse" placeholder="http://192.168.1.10:8120" spellcheck="false">
+<label for="freigabe">Freigabe-Code für Moderation (optional)</label><input id="freigabe" type="password" autocomplete="off"><small>Studio → Stream Deck &amp; Clips → Code erzeugen</small>
+<label for="pin">Studio-PIN (nur falls eingerichtet)</label><input id="pin" type="password" autocomplete="off">
+<div><button id="speichern">Speichern</button></div><script src="taste.js"></script></body></html>

@@ -12,9 +12,9 @@ async function load() {
   LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Live-Studio'; renderNav(); render();
 }
 const NAV = [
-  ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['galerie', '🎬', 'Animationen ansehen']]],
+  ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
-  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
+  ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
@@ -57,7 +57,7 @@ function render() {
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
   ({ start, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
     galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
-    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -73,6 +73,7 @@ function start(m) {
     kachel('licht', '💡', 'Licht (Hue)', !H.gekoppelt ? 'Noch nicht gekoppelt.' : !H.an ? 'Gekoppelt, aber aus.' : H.status === 'fehler' ? H.fehler : (H.lampen || []).length + ' Lampe(n) · ' + (H.live ? 'folgt dem Stream' : 'pausiert')),
     kachel('sprache', '🗣️', 'Sprachausgabe', !(S.tts && S.tts.schluessel) ? 'Kein ElevenLabs-Schlüssel – Danke-Stimme ist aus.' : S.tts.stimme ? 'Stimme: ' + (S.tts.stimmeName || S.tts.stimme) : 'Schlüssel da, aber keine Stimme gewählt.'),
     kachel('quellen', '🔗', 'Browserquellen', 'Vorne: ' + zahl('vorne', 'hoch') + ' hoch / ' + zahl('vorne', 'quer') + ' quer · Hinten: ' + zahl('hinten', 'hoch') + ' hoch / ' + zahl('hinten', 'quer') + ' quer · Tablet: ' + zahl('aktion'))));
+  startklarKarte(m);
   // Was läuft gerade (ersetzt den alten Modus): Schnellwahl nach Kategorien
   m.append(h('h2', {}, 'Was läuft gerade'));
   for (const k of [...(S.kategorien || []), { id: null, name: 'Sonstiges', ico: '✨' }]) {
@@ -300,6 +301,43 @@ async function modPage(haupt) {
       pinKarte('PIN ändern', 'Alle anderen Geräte müssen die neue PIN eingeben.', 'Neue PIN speichern', '/pin-setzen'));
   }
   m.replaceChildren(...teile);
+}
+// ---------- Startklar, Alarm-Protokoll, Clips, Stream Deck ----------
+const SK_ART = { ok: ['ok', 'bereit'], gelb: ['warn', 'Hinweis'], rot: ['err', 'Problem'], aus: ['', 'nicht genutzt'] };
+function startklarKarte(m) {
+  const liste = h('div'), titel = h('b', {}, 'Startklar für den Stream?'), knopf = h('button', { class: 'b p' }, 'Jetzt prüfen');
+  const zeig = s => { if (!s || !s.punkte) return; titel.textContent = s.text; const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 };
+    liste.replaceChildren(h('table', { class: 'tab', style: 'width:100%;margin-top:10px' }, ...[...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand]).map(p => h('tr', {}, h('td', { style: 'white-space:nowrap;padding:5px 12px 5px 0;vertical-align:top' }, h('i', { class: 'dot ' + SK_ART[p.stand][0], title: SK_ART[p.stand][1] }), ' ', p.name), h('td', { style: 'padding:5px 0' }, p.text, ' ', p.seite !== 'start' && ['rot', 'gelb'].includes(p.stand) ? h('a', { href: '#' + p.seite, onclick: e => { e.preventDefault(); go(p.seite); } }, 'Öffnen →') : null))))); };
+  knopf.onclick = async () => { knopf.disabled = true; knopf.textContent = 'Prüfe …'; try { S.startklar = await (await post('/api/startklar', {})).json(); zeig(S.startklar); } catch { toast('Prüfung nicht möglich', 'warn'); } knopf.disabled = false; knopf.textContent = 'Neu prüfen'; };
+  zeig(S.startklar); m.append(h('div', { class: 'card' }, h('div', { class: 'row' }, titel, knopf), h('p', { class: 'hint' }, 'Prüft vor dem Start Lumia, OBS, alle Browserquellen, Ton, Stimme, Licht, Moderation, Clip-Knopf und Speicherplatz.'), liste));
+}
+async function protokollPage(haupt) {
+  const m = h('div'); haupt.append(m); let L; try { L = await (await fetch('/api/alarme', { cache: 'no-store' })).json(); } catch { L = null; } if (page.id !== 'protokoll') return;
+  const suche = h('input', { type: 'text', placeholder: 'Name oder Geschenk suchen, z. B. heart me' }), tests = h('input', { type: 'checkbox' }), t = h('table', { class: 'tab', style: 'width:100%;border-spacing:0' });
+  const ergebnis = e => { if (e.grund) return ['err', e.grund]; const a = Object.entries(e.aus || {}); if (!a.length) return Date.now() - e.at < 4000 ? ['warn', 'läuft …'] : ['err', 'Keine Animationsquelle hat geantwortet. War die Browserquelle in OBS offen?'];
+    const gut = a.some(([, w]) => /^gezeigt|dazugezählt/.test(w)); return [gut ? 'ok' : /wartet/.test(a[0][1]) ? 'warn' : 'err', a.map(([f, w]) => (f === 'hoch' ? 'Hochkant: ' : 'Quer: ') + w).join(' · ')]; };
+  const zeichnen = () => { const w = suche.value.trim().toLowerCase(), z = (L || []).filter(e => (tests.checked || !e.test) && (!w || [e.name, e.geschenk, e.alert].join(' ').toLowerCase().includes(w)));
+    t.replaceChildren(h('tr', {}, ...['Zeit', 'Wer', 'Was', 'Ergebnis'].map(x => h('th', { style: 'text-align:left;padding:6px 10px 6px 0' }, x))), ...z.map(e => { const [a, text] = ergebnis(e), c = { style: 'padding:7px 10px 7px 0;border-top:1px solid #2a2045;vertical-align:top' };
+      return h('tr', {}, h('td', { ...c, title: new Date(e.at).toLocaleString('de-DE') }, new Date(e.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })), h('td', c, e.name || '–'), h('td', c, (e.geschenk ? e.geschenk + (Number(e.anzahl) > 1 ? ' × ' + e.anzahl : '') + (e.muenzen ? ' (' + e.muenzen + (e.muenzen === '1' ? ' Münze)' : ' Münzen)') : '') : e.alert) + (e.test ? ' · Test' : ''), h('br'), h('small', { class: 'hint', title: 'Felder: ' + (e.felder || []).join(', ') }, e.alert)), h('td', c, h('i', { class: 'dot ' + a }), ' ', text)); }));
+    if (!z.length) t.append(h('tr', {}, h('td', { colspan: 4, class: 'hint', style: 'padding:12px 0' }, w ? 'Nichts gefunden. Dann hat Lumia dieses Ereignis nicht geschickt (oder es ist älter als die letzten 200).' : 'Noch nichts angekommen.'))); };
+  suche.oninput = tests.onchange = zeichnen; zeichnen();
+  m.append(h('h1', {}, 'Alarm-Protokoll'), h('p', { class: 'hint' }, 'Die letzten 200 Ereignisse aus Lumia und was daraus wurde. Fehlt ein Geschenk hier ganz, hat Lumia es nicht geschickt. Likes stehen nicht drin, davon kommen zu viele.'),
+    h('div', { class: 'card' }, h('div', { class: 'row' }, suche, h('label', { class: 'row', style: 'gap:6px' }, tests, 'Tests zeigen'), h('button', { class: 'b', onclick: () => render() }, '↻ Aktualisieren'))), h('div', { class: 'card', style: 'overflow-x:auto' }, L ? t : 'Keine Antwort vom Programm.'));
+}
+async function deckPage(haupt) {
+  const m = h('div'); haupt.append(m); let D = {}, C = {}; try { [D, C] = await Promise.all(['/api/mod', '/api/clip'].map(u => fetch(u, { cache: 'no-store' }).then(r => r.json()))); } catch {} if (page.id !== 'deck') return;
+  const auto = h('input', { type: 'checkbox' }); auto.checked = C.auto !== false; auto.onchange = async () => { await post('/api/clip', { auto: auto.checked }); toast('✓ Gespeichert'); };
+  const code = h('div'), holen = async an => { const r = await post('/api/mod/deck', { an }), j = await r.json().catch(() => ({})); if (!r.ok) return toast(j.fehler === 'PIN fehlt' ? 'Bitte erst unter „Moderation“ die PIN eingeben' : j.fehler || 'Das hat nicht geklappt', 'warn'); if (!an) { toast('✓ Freigabe gelöscht'); return render(); }
+    const i = h('input', { type: 'text', readonly: '', value: j.code, onclick: e => e.target.select() }); code.replaceChildren(h('p', {}, 'Dieser Code erscheint nur einmal. Trage ihn in der Stream-Deck-App bei einer Live-Studio-Taste unter „Freigabe-Code“ ein:'), i); i.select(); };
+  m.append(h('h1', {}, 'Stream Deck & Clips'), h('div', { class: 'card' }, h('b', {}, 'Stream-Deck-Plugin'), h('p', { class: 'hint' }, 'Für das Stream Deck mit 15 Tasten, braucht die Stream-Deck-App ab Version 7.1.'),
+      h('ol', {}, h('li', {}, 'Diese Seite am Stream-PC öffnen, Datei laden und doppelklicken, dann „Installieren“.'), h('li', {}, 'In der Stream-Deck-App ein neues, leeres Profil anlegen.'), h('li', {}, 'Rechts unter „Live-Studio“ die Aktion „Tastenfeld“ auf alle 15 Tasten ziehen. Belegung, Symbole und Ordner erscheinen von selbst.'), h('li', {}, 'Bleibt alles grau: eine Taste anklicken und unten die Adresse prüfen: ', h('b', {}, location.origin))),
+      h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => h('a', { href: '/streamdeck/Live-Studio.streamDeckPlugin', download: 'Live-Studio.streamDeckPlugin' }).click() }, '⬇ Plugin laden')), h('p', { class: 'hint' }, 'Lieber selbst sortieren? Die Aktion „Einzelne Funktion“ legt genau eine Funktion auf eine beliebige Taste.')),
+    h('div', { class: 'card' }, h('b', {}, 'Moderation auf dem Stream Deck'), h('p', { class: 'hint' }, 'Schutzschild und langsamer Chat bei Twitch brauchen eine eigene Freigabe, damit nicht jedes Gerät im Heimnetz moderieren kann. Der Code kann nur diese beiden Schalter bedienen, niemanden sperren.'),
+      h('p', {}, h('span', { class: 'pill ' + (D.deck ? 'ok' : '') }, D.deck ? 'Freigabe erteilt' : 'keine Freigabe')), h('div', { class: 'row' }, D.frei ? h('button', { class: 'b' + (D.deck ? '' : ' p'), onclick: () => holen(true) }, D.deck ? 'Neuen Code erzeugen' : 'Code erzeugen') : h('button', { class: 'b', onclick: () => go('moderation') }, 'Erst PIN eingeben →'), D.deck && D.frei ? h('button', { class: 'b', onclick: () => holen(false) }, 'Freigabe löschen') : null), code),
+    h('div', { class: 'card' }, h('b', {}, 'Clip-Knopf'), h('p', { class: 'hint' }, 'Speichert die letzten Sekunden aus OBS als Video auf dem Stream-PC, im Aufnahme-Ordner von OBS. Gespeichert wird das Hauptbild von OBS.'),
+      C.fehler ? h('p', { class: 'warntext' }, C.fehler) : null, h('ol', {}, h('li', {}, 'In OBS: Einstellungen → Ausgabe → „Wiederholungspuffer aktivieren“ anhaken.'), h('li', {}, 'Als Länge 60 Sekunden eintragen, dann OK.')),
+      h('label', { class: 'row', style: 'gap:8px' }, auto, 'Puffer mit dem Stream automatisch starten'), h('div', { class: 'row', style: 'margin-top:10px' }, h('span', { class: 'pill ' + (C.laeuft ? 'ok' : '') }, C.laeuft ? 'Puffer läuft' : 'Puffer ist aus'), h('button', { class: 'b', onclick: async () => { const j = await (await post('/api/clip', { puffer: !C.laeuft })).json(); toast(j.label, j.ok ? '' : 'warn'); render(); } }, C.laeuft ? 'Puffer stoppen' : 'Puffer starten'), h('button', { class: 'b p', onclick: async () => { const j = await (await post('/api/aktion', { id: 'clip' })).json(); toast(j.label, j.ok ? '' : 'warn'); render(); } }, '🎬 Clip speichern'))),
+    h('div', { class: 'card log' }, h('b', {}, 'Gespeicherte Clips'), ...((C.liste || []).length ? C.liste.map(x => h('div', {}, new Date(x.at).toLocaleString('de-DE') + (x.streamMin === null ? '' : ' · Minute ' + x.streamMin) + (x.anlass ? ' · ' + x.anlass : '') + (x.datei ? ' · ' + x.datei : ''))) : [h('div', {}, 'Noch keine.')])));
 }
 // ---------- Einstellungsseiten aus dem Schema ----------
 function field(label, input, extra) { return h('div', { class: 'f' }, h('label', {}, label), h('div', {}, input, extra || null)); }

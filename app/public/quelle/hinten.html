@@ -113,6 +113,8 @@ body.leicht .frame, body.leicht .frame-glow { animation: none; }
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
+      es.addEventListener('clip', e => emit('clip', JSON.parse(e.data)));
+      es.addEventListener('startklar', e => emit('startklar', JSON.parse(e.data)));
       es.addEventListener('zuschauer', e => emit('zuschauer', JSON.parse(e.data)));
       es.addEventListener('mod', () => emit('mod'));
       es.addEventListener('gaeste', e => emit('gaeste', JSON.parse(e.data)));

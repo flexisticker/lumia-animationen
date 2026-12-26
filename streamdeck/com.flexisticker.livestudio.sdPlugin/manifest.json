@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Live-Studio",
+  "Version": "1.0.0.0",
+  "Author": "Flexisticker",
+  "Description": "Steuert das Live-Studio: Notfall-Tasten, Kameras, Looks, Musik, Effekte, Clips und Moderation.",
+  "UUID": "com.flexisticker.livestudio",
+  "Category": "Live-Studio",
+  "CategoryIcon": "imgs/kategorie",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "Name": "Tastenfeld",
+      "UUID": "com.flexisticker.livestudio.feld",
+      "Icon": "imgs/feld",
+      "Tooltip": "Auf alle Tasten ziehen: fertige Belegung mit Ordnern",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "imgs/start",
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "FontStyle": "Bold",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "Name": "Einzelne Funktion",
+      "UUID": "com.flexisticker.livestudio.taste",
+      "Icon": "imgs/einzeln",
+      "Tooltip": "Eine Funktion nach Wahl auf eine Taste legen",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/start",
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "FontStyle": "Bold",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    }
+  ]
+}

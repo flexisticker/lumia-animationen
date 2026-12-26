@@ -1,10 +1,12 @@
 <main class="az" id="az" data-tab="looks">
   <header>
     <div class="ampeln"><span class="ampel" id="aObs">OBS</span><span class="ampel" id="aLumia">Alarme</span><span class="ampel" id="aQuellen">Quellen</span></div>
+    <button id="skKnopf" class="quick sk" aria-expanded="false">Startklar?</button>
     <div class="jetzt"><small id="titel">Steuerung</small><b id="jetzt">–</b></div>
     <div id="status" class="status" role="status">bereit</div>
     <a id="admin" class="admin" href="/studio" style="display:none">⚙️ Studio</a>
   </header>
+  <div class="skfeld" id="skFeld" role="dialog" aria-label="Startklar-Prüfung" hidden></div>
   <div class="zuschauer" id="zuschauer" aria-label="Aktuelle Zuschauer"></div>
   <div class="inhalt">
     <section class="tab" data-t="live">
@@ -45,6 +47,7 @@
     <section class="tab" data-t="mehr">
       <h2 id="kanalTitel" style="display:none">Kanal</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
       <h2>Schalter</h2><div class="grid scenes fenster" id="schalter"></div>
+      <h2>Gespeicherte Clips</h2><p class="hint" id="clipInfo"></p><div class="cliplist" id="clipListe"></div>
       <h2 id="testTitle">Test: Geschenke & Ereignisse</h2><div class="grid small" id="tests"></div>
     </section>
   </div>

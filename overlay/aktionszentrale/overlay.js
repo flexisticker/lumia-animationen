@@ -18,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -260,11 +260,32 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
 
   // Notfall-Leiste: auf jedem Reiter an derselben Stelle
   const n = document.getElementById('notfall');
-  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['stopp', 'STOPP', '⛔']]) {
+  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['clip', 'Clip', '🎬'], ['stopp', 'STOPP', '⛔']]) {
     const b = el('button', 'nf ' + id.replace(':', '-')); b.append(el('span', 'ico', ico), el('span', '', label)); n.append(b);
     b.onclick = () => (id === 'musik' ? document.getElementById('musikSchnell').onclick() : send({ id, label }, b));
     if (id === 'musik') { const q = document.getElementById('musikSchnell'), zeig = () => { const aus = q.dataset.t === 'aus'; b.children[0].textContent = aus ? '🔊' : '🔇'; b.children[1].textContent = aus ? 'Musik an' : 'Musik aus'; }; zeig(); new MutationObserver(zeig).observe(q, { attributes: true }); }
   }
+
+  // Clip-Knopf: speichert die letzten Sekunden aus OBS; Liste unter „Mehr“
+  const clipZeigen = c => {
+    const b = n.querySelector('.clip'); if (!c) { b.hidden = !window.MM_START; return; }
+    b.classList.toggle('bereit', !!c.laeuft); b.title = c.laeuft ? 'Speichert die letzten Sekunden als Video' : c.fehler || 'Puffer ist aus, der erste Tipp startet ihn';
+    document.getElementById('clipInfo').textContent = c.laeuft ? 'Der Puffer läuft. „Clip“ unten speichert die letzten Sekunden auf deinem Stream-PC, im Aufnahme-Ordner von OBS.' : c.fehler || 'Der Puffer ist gerade aus. Er startet mit dem Stream oder mit dem ersten Tipp auf „Clip“.';
+    const l = document.getElementById('clipListe'); l.replaceChildren(); for (const x of (c.liste || []).slice(0, 20)) { const z = el('div', 'zeile'); z.append(el('time', '', uhr(x.at)), el('b', '', x.streamMin === null ? 'Clip' : 'Minute ' + x.streamMin), el('span', 'txt', [x.anlass, x.datei].filter(Boolean).join(' · '))); l.append(z); }
+    if (!l.children.length) l.append(el('p', 'leer', 'Noch keine Clips.'));
+  };
+  // Startklar-Prüfung vor dem Stream
+  const skK = document.getElementById('skKnopf'), skF = document.getElementById('skFeld'), SK = { ok: '✓', gelb: '!', rot: '✕', aus: '–' };
+  const skZeigen = s => {
+    if (!s || !s.punkte) return; skK.className = 'quick sk ' + s.stand; skK.textContent = s.stand === 'ok' ? 'Startklar ✓' : s.text;
+    const kopf = el('div', 'kopf'), zu = el('button', 'quick aus', 'Schließen'), neu = el('button', 'quick', 'Neu prüfen'); zu.onclick = () => skAuf(false); neu.onclick = () => skPruefen(); const kn = el('div', 'skknoepfe'); kn.append(neu, zu); kopf.append(el('h2', '', s.text), kn); skF.replaceChildren(kopf);
+    const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 }; for (const p of [...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand])) { const z = el('div', 'skz ' + p.stand), t = el('div'); t.append(el('b', '', p.name), el('span', '', p.text)); z.append(el('i', '', SK[p.stand]), t); skF.append(z); }
+  };
+  const skAuf = an => { skF.hidden = !an; skK.setAttribute('aria-expanded', an); };
+  async function skPruefen() { skAuf(true); if (!skF.children.length) skF.append(el('p', 'leer', 'Prüfe Lumia, OBS, Quellen, Stimme und Licht …')); skF.classList.add('laeuft');
+    try { const r = await fetch('/api/startklar', { method: 'POST', headers: { 'x-mm': '1' } }); if (!r.ok) throw 0; skZeigen(await r.json()); } catch (e) { skF.replaceChildren(el('p', 'leer', 'Prüfung nicht möglich – das Live-Studio antwortet nicht.')); skK.className = 'quick sk rot'; } skF.classList.remove('laeuft'); }
+  if (window.MM_START) { skK.onclick = () => (skF.hidden ? skPruefen() : skAuf(false)); addEventListener('keydown', e => { if (e.key === 'Escape') skAuf(false); }); Overlay.on('clip', clipZeigen); Overlay.on('startklar', skZeigen); fetch('/api/clip').then(r => r.json()).then(clipZeigen).catch(() => {}); } else skK.hidden = true;
+  clipZeigen(null);
 
   const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : 'err'); };
   const obs = o => { o = o || {}; ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };
