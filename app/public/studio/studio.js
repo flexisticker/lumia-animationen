@@ -10,13 +10,14 @@ const page = { id: location.hash.slice(1) || 'start', tab: {} };
 async function load() {
   [S, SCHEMA] = await Promise.all([fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()), fetch('/schema/schema.json').then(r => r.json())]);
   LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Live-Studio';
-  if (!S.kanalNamen.length || (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash)) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
+  if ((!S.kanalNamen.length && page.id !== 'sicherung') || (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash)) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
   renderNav(); render();
 }
 const NAV = [
   ['Live', [['start', '🏠', 'Übersicht'], ['anleitung', '🧭', 'Geführte Einrichtung'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
   ['Aussehen', [['ansicht', '📐', 'Bildschirm-Ansicht'], ['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
   ['Verbindungen', [['lumia', '🔌', 'Alarme & Chat (Quellen)'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
+  ['Daten', [['sicherung', '💾', 'Sicherung']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
@@ -60,13 +61,13 @@ function status(st) {
   const [c, t] = map[st.status] || ['', st.status]; return h('span', { class: 'pill ' + c }, (st.namen || 'Lumia') + ': ' + t);
 }
 function render() {
-  if (S.kanalNamen && !S.kanalNamen.length && page.id !== 'anleitung') { page.id = 'anleitung'; renderNav(); toast('Trag zuerst deinen Namen ein, dann geht es hier weiter.', 'warn'); }
+  if (S.kanalNamen && !S.kanalNamen.length && page.id !== 'anleitung' && page.id !== 'sicherung') { page.id = 'anleitung'; renderNav(); toast('Trag zuerst deinen Namen ein, dann geht es hier weiter.', 'warn'); }
   const m = $('#main'); m.innerHTML = '';
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
-    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, sicherung: sicherungPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -338,7 +339,7 @@ async function anleitungPage(haupt) {
       const art1 = (zwei, t) => { const c = h('input', { type: 'radio', name: 'einr-namen', 'data-namen': zwei ? '2' : '1', onchange: () => { N.zwei = zwei; neu(); } }); c.checked = N.zwei === zwei; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, t); };
       k.append(h('p', {}, 'Unter wie vielen Namen streamst du?'), art1(false, 'Unter einem Namen'), art1(true, 'Unter zwei Namen (dann kannst du links und am Tablet zwischen ihnen umschalten)'), field(N.zwei ? 'Erster Name' : 'Dein Name', feld(0)), N.zwei ? field('Zweiter Name', feld(1)) : null,
         h('div', { class: 'row', style: 'margin:12px 0 22px' }, h('button', { class: 'b' + (S.kanalNamen.length ? '' : ' p'), id: 'einr-namen-ok', onclick: async e => { e.currentTarget.disabled = true; const btn = e.currentTarget, a = await post('/api/kanaele', { namen: N.zwei ? N.namen : [N.namen[0]] }), j = await a.json().catch(() => ({})); btn.disabled = false;
-          if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Namen ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanalNamen.join(' + ')) : null, meld));
+          if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Namen ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanalNamen.join(' + ')) : null, meld), S.kanalNamen.length ? '' : h('p', { class: 'hint' }, 'Du hast schon eine Sicherung von einem anderen PC oder Server? ', h('button', { class: 'b', id: 'einr-sicherung', onclick: () => go('sicherung') }, '💾 Sicherung einspielen')));
       const box = f => { const c = h('input', { type: 'checkbox', 'data-wahl': f, onchange: async e => { await merke({ wahl: { [f]: e.target.checked } }); neu(); } }); c.checked = W[f]; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, fName[f]); };
       k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
     { name: 'Programme & Plugins', fertig: pflicht.every(p => erkannt(p) || E.hak[p.id] || (p.id === 'vertikal' && E.hak.restream)), bau: k => {
@@ -476,6 +477,38 @@ function programmPage(m) {
       L.ok && L.gueltigBis && L.art === 'vip' ? h('p', { class: 'hint' }, 'Gültig bis ' + datum(L.gueltigBis)) : '',
       h('button', { class: 'b', onclick: e => { if (confirm('Diesen PC abmelden? Danach läuft Live-Studio hier erst wieder nach Eingabe des Lizenzcodes. Einstellungen bleiben erhalten.')) tun({ aktion: 'abmelden' }, e.target); } }, 'Diesen PC abmelden'),
       h('p', { class: 'hint' }, 'Zum Umziehen auf einen neuen PC: hier abmelden, dort mit demselben Code freischalten.')));
+}
+// ---------- Sicherung ----------
+async function sicherungPage(haupt) {
+  const m = h('div', { id: 'sicherung' }); haupt.append(m); let D = null; try { D = await (await fetch('/api/sicherung', { cache: 'no-store' })).json(); } catch {} if (page.id !== 'sicherung' || !m.isConnected) return;
+  if (!D) { m.append(h('p', {}, 'Keine Antwort vom Programm.')); return; }
+  const gr = b => (b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'), zeit = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), tag = t => t.split('-').reverse().join('.'), neu = () => { if (page.id === 'sicherung') render(); };
+  const tun = async d => { try { const r = await post('/api/sicherung', d), j = await r.json(); if (!r.ok) toast(j.fehler || 'Das hat nicht geklappt', 'warn'); return r.ok ? j : null; } catch { toast('Keine Verbindung zum Programm', 'warn'); return null; } };
+  const gesperrt = D.live ? 'Gerade läuft ein Stream (oder es kamen in den letzten 20 Minuten noch Ereignisse). Einspielen startet Live-Studio neu und geht erst danach.' : '';
+  const neustart = async (d, frage) => { if (!confirm(frage)) return; const alt = D.start, j = await tun(d); if (!j) return;
+    if (!j.neustart) { m.replaceChildren(h('div', { class: 'card' }, h('b', {}, 'Bitte Live-Studio jetzt einmal neu starten.'), h('p', {}, 'Beim Start wird der neue Stand eingesetzt.'))); return; }
+    m.replaceChildren(h('div', { class: 'card', id: 'sich-warten' }, h('b', {}, '⏳ Live-Studio startet neu …'), h('p', { class: 'hint' }, 'Das dauert ein paar Sekunden. Die Seite lädt sich danach selbst.')));
+    for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 1000)); try { const x = await (await fetch('/api/sicherung', { cache: 'no-store' })).json(); if (x.start !== alt) { location.hash = 'sicherung'; location.reload(); return; } } catch {} }
+    m.replaceChildren(h('div', { class: 'card warnbox' }, h('b', {}, 'Live-Studio antwortet nicht.'), h('p', {}, 'Bitte einmal von Hand neu starten.'))); };
+  m.append(h('h1', {}, 'Sicherung'), h('p', { class: 'hint' }, 'Eine Datei mit allen Einstellungen, der Zuschauerliste und deinen eigenen Videos, Bildern und Tönen. Damit holst du alles zurück oder ziehst auf einen anderen PC oder Server um.'));
+  if (D.letztes) m.append(h('div', { class: 'card' + (D.letztes.ok && !D.letztes.warn ? '' : ' warnbox'), id: 'sich-ergebnis' }, h('b', {}, (D.letztes.ok && !D.letztes.warn ? '✓ ' : '⚠ ') + D.letztes.text)));
+  const laden = h('button', { class: 'b p', id: 'sich-laden', onclick: () => { h('a', { href: '/api/sicherung/datei', download: '' }).click(); toast('Sicherung wird zusammengestellt …'); } }, '⬇ Sicherung herunterladen');
+  m.append(h('div', { class: 'card' }, h('h2', {}, 'Sichern'), h('p', {}, D.dateien ? `Einstellungen und ${D.dateien === 1 ? 'eine eigene Datei' : D.dateien + ' eigene Dateien'} (${gr(D.bytes)}).` : 'Einstellungen (eigene Dateien hast du noch keine hochgeladen).'), h('div', { class: 'row' }, laden),
+    h('p', { class: 'hint' }, 'Passwörter, Schlüssel und Anmeldungen sind nie dabei. Die trägst du nach einem Umzug neu ein. Die Datei enthält Namen deiner Zuschauer, gib sie deshalb nicht weiter. Mitgelieferte Animationen und Musik fehlen absichtlich, die bringt das Programm selbst mit.')));
+  const B = D.bereit, ein = h('div', { class: 'card', id: 'sich-ein' }, h('h2', {}, 'Einspielen')); m.append(ein);
+  if (B) { const z = [`Stand vom ${B.art === 'kopie' ? new Date(B.at).toLocaleDateString('de-DE') : zeit(B.at)}` + (B.namen.length ? ` (${B.namen.join(' + ')})` : ''), B.dateien === null ? 'Nur Einstellungen. Eigene Dateien und Zuschauerliste bleiben, wie sie sind.' : `Ersetzt werden: Einstellungen${B.gaeste ? ', Zuschauerliste' : ''} und alle eigenen Dateien (${B.dateien} in der Sicherung).`];
+    ein.append(h('p', {}, h('b', {}, '✓ Geprüft und bereit. Noch ist nichts geändert.')), h('ul', {}, ...z.map(x => h('li', {}, x)), B.fehlen ? h('li', { class: 'warntext' }, B.fehlen === 1 ? 'Eine eigene Datei fehlt dort und muss danach neu gewählt werden.' : B.fehlen + ' eigene Dateien fehlen dort und müssen danach neu gewählt werden.') : null, B.neuEintragen.length ? h('li', { class: 'warntext' }, 'Danach neu eintragen: ' + B.neuEintragen.join(', ') + '.') : null),
+      gesperrt ? h('p', { class: 'warntext' }, gesperrt) : '', h('div', { class: 'row' }, h('button', { class: 'b p', id: 'sich-einspielen', ...(gesperrt ? { disabled: '' } : {}), onclick: () => neustart({ aktion: 'einspielen', id: B.id }, 'Diesen Stand jetzt einspielen? Live-Studio startet dabei neu. Der jetzige Stand bleibt als „vorheriger Stand“ erhalten.') }, 'Jetzt einspielen'), h('button', { class: 'b', id: 'sich-verwerfen', onclick: async () => { await tun({ aktion: 'verwerfen' }); neu(); } }, 'Abbrechen'))); }
+  else { const meld = h('p', { class: 'hint warntext', id: 'sich-fehler' }), balken = h('progress', { max: 100, value: 0, style: 'width:100%;display:none' }), datei = h('input', { type: 'file', accept: '.zip,application/zip', id: 'sich-datei', style: 'display:none' });
+    const waehlen = h('button', { class: 'b', id: 'sich-waehlen', onclick: () => datei.click() }, '📂 Sicherung auswählen …');
+    datei.onchange = () => { const f = datei.files[0]; if (!f) return; meld.textContent = ''; waehlen.disabled = true; balken.style.display = ''; waehlen.textContent = '⏳ wird geladen und geprüft …'; const x = new XMLHttpRequest(); x.open('POST', '/api/sicherung/pruefen'); x.setRequestHeader('x-mm', '1'); x.upload.onprogress = e => (balken.value = e.loaded / e.total * 100);
+      const ende = t => { waehlen.disabled = false; waehlen.textContent = '📂 Sicherung auswählen …'; balken.style.display = 'none'; datei.value = ''; meld.textContent = t; };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (x.status === 200) neu(); else ende(j.fehler || 'Das hat nicht geklappt.'); }; x.onerror = () => ende('Die Übertragung wurde abgebrochen.'); x.send(f); };
+    ein.append(h('p', {}, 'Die Datei wird zuerst geprüft. Geändert wird erst, wenn du danach „Jetzt einspielen“ drückst.'), h('div', { class: 'row' }, waehlen, datei), balken, meld); }
+  if (D.vorher) m.append(h('div', { class: 'card', id: 'sich-vorher' }, h('h2', {}, 'Vorheriger Stand'), h('p', {}, `So war es vor dem letzten Einspielen (${zeit(D.vorher.at)}, ${gr(D.vorher.bytes)}).`), gesperrt ? h('p', { class: 'warntext' }, gesperrt) : null, h('div', { class: 'row' },
+    h('button', { class: 'b', id: 'sich-zurueck', ...(gesperrt ? { disabled: '' } : {}), onclick: () => neustart({ aktion: 'zurueck' }, 'Zum vorherigen Stand zurückgehen? Live-Studio startet dabei neu.') }, '↩ Zurückholen'), h('button', { class: 'b', onclick: async () => { if (!confirm('Den vorherigen Stand endgültig löschen?')) return; await tun({ aktion: 'vorher-loeschen' }); neu(); } }, 'Löschen (Platz frei machen)'))));
+  m.append(h('div', { class: 'card', id: 'sich-auto' }, h('h2', {}, 'Tägliche Kopien'), h('p', {}, 'Live-Studio legt jeden Tag von selbst eine Kopie der Einstellungen an und behält die letzten 14. Praktisch, wenn du dich verstellt hast.'), D.auto.length ? h('div', { class: 'row' }, ...D.auto.map(t => h('button', { class: 'b', 'data-tag': t, onclick: async e => { e.currentTarget.disabled = true; await tun({ aktion: 'kopie', tag: t }); neu(); scrollTo(0, 0); } }, tag(t)))) : h('p', { class: 'hint' }, 'Noch keine vorhanden.'),
+    h('p', { class: 'hint' }, 'Diese Kopien liegen auf demselben Gerät. Gegen einen Defekt hilft nur eine heruntergeladene Sicherung an einem anderen Ort.')));
 }
 async function deckPage(haupt) {
   const m = h('div'); haupt.append(m); let D = {}, C = {}; try { [D, C] = await Promise.all(['/api/mod', '/api/clip'].map(u => fetch(u, { cache: 'no-store' }).then(r => r.json()))); } catch {} if (page.id !== 'deck') return;

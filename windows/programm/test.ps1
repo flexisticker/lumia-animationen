@@ -50,6 +50,12 @@ Post '/api/programm' @{ aktion = 'suchen' } | Out-Null; Ok ((Hol "$A/api/program
 
 $n = Get-Process node | Where-Object { $_.Path -like "$app*" }; Ok ($n.Count -eq 1 -or $n) 'genau ein Server'; $n | Stop-Process -Force
 Bis 'nach Absturz von selbst neu gestartet' 60 { Start-Sleep 1; (Hol "$A/api/programm").an -and (Get-Process node | Where-Object { $_.Path -like "$app*" }).Id -ne $n.Id }
+# Sicherung: laden, etwas verstellen, einspielen (Neustart über das Startprogramm), Stand von vorher wieder da
+Invoke-WebRequest "$A/api/sicherung/datei" -UseBasicParsing -OutFile "$T\s.zip"; Post '/api/settings' @{ vorne = @{ lautstaerke = 12 } } | Out-Null; $start = (Hol "$A/api/sicherung").start
+$b = Invoke-RestMethod "$A/api/sicherung/pruefen" -Method Post -InFile "$T\s.zip" -ContentType 'application/zip' -Headers @{ 'x-mm' = '1' } -TimeoutSec 60; Ok ($b.ok -and $b.id) 'Sicherung geprüft'
+Post '/api/sicherung' @{ aktion = 'einspielen'; id = $b.id } | Out-Null; Bis 'Sicherung eingespielt, neu gestartet' 60 { $q = Hol "$A/api/sicherung"; $q.start -ne $start -and $q.letztes.ok }
+Ok ((Hol "$A/api/settings").vorne.lautstaerke -eq 41) 'Einstellungen aus der Sicherung'
+
 $p = Start-Process "$app\Live-Studio.exe" -ArgumentList '--beenden' -Wait -PassThru; Ok ($p.ExitCode -eq 0) 'Beenden'
 Start-Sleep 2; Ok (-not (Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" })) 'Server mit beendet'
 

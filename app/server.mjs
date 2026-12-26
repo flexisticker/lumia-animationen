@@ -19,7 +19,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import { fileURLToPath } from 'node:url';
-import { programm } from './programm.mjs';
+import { programm, NEUSTART } from './programm.mjs';
+import { sicherung, einsetzen, heilen, bewaehren } from './sicherung.mjs';
 import { streamerbot, tikfinity } from './quellen.mjs';
 import { FORMAT as EINR_FORMAT, szenenJeFormat, quellenAnlegen, plugins as obsPlugins } from './obs-einrichten.mjs';
 import { OHNE_NAME, schluessel, namenPruefen, kennungen, neutral, texteUmziehen } from './kanaele.mjs';
@@ -35,6 +36,13 @@ const MEDIA = process.env.MEDIA_DIR || path.join(ROOT, 'medien');
 const DATA = process.env.DATA_DIR || '/data';
 const UPLOADS = path.join(DATA, 'uploads');
 const PORT = Number(process.env.PORT || 8080);
+// Bereitgelegte Sicherung einsetzen, bevor irgendetwas gelesen wird (app/sicherung.mjs)
+const PROBE = process.env.LS_PROBE === '1', sichErgebnis = PROBE ? null : einsetzen(DATA) || heilen(DATA);
+if (sichErgebnis) console.log('Sicherung: ' + sichErgebnis.text);
+// Neu starten: Windows über das Startprogramm, Docker im selben Prozess (sonst wäre der Container beendet)
+const kannNeustarten = programm.an || (process.platform !== 'win32' && typeof process.execve === 'function');
+const neustart = () => { if (programm.an) process.exit(NEUSTART); if (kannNeustarten) { console.log('Neustart …'); process.execve(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env); } };
+if (sichErgebnis?.ok && sichErgebnis.neu) bewaehren(DATA, neustart);
 fs.mkdirSync(UPLOADS, { recursive: true });
 const TTS_DIR = path.join(DATA, 'tts'); fs.mkdirSync(TTS_DIR, { recursive: true });
 
@@ -2332,6 +2340,14 @@ const gleich = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Str
 const pinCookie = req => (String(req.headers.cookie || '').match(/(?:^|;\s*)ls_pin=([0-9a-f]{64})/) || [])[1] || '';
 const htmlEsc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// ---------- Sicherung (app/sicherung.mjs) ----------
+const istLiveJetzt = () => obsAusgabe.stream || Date.now() - gaesteAktivitaet < 20 * 60e3;
+const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
+async function sichAntwort(res, f) {
+  try { const x = await f(); if (!res.headersSent) json(res, 200, { ok: true, ...(x || {}) }); }
+  catch (e) { if (!e.code || typeof e.code !== 'number') console.error('Sicherung:', e); if (!res.headersSent) { res.setHeader('connection', 'close'); json(res, typeof e.code === 'number' ? e.code : 500, { fehler: typeof e.code === 'number' ? e.message : 'Das hat nicht geklappt. Ist auf dem Datenträger noch Platz?' }); } else res.destroy(); }
+}
+
 const server = http.createServer(async (req, res) => {
   if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Live-Studio über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
   let url, p;
@@ -2362,7 +2378,7 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), stand: STAND })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
@@ -2449,6 +2465,14 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/chat' && req.method === 'GET') return json(res, 200, { chat: chatLog });
     if (p === '/api/alarme' && req.method === 'GET') return json(res, 200, alarmLog);
     if (p === '/api/alarme' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}'), e = alarmLog.find(x => x.pid === b.pid); if (e && ['hoch', 'quer'].includes(b.format)) { e.aus[b.format] = kurz(b.was, 80); alarmSpeichern(); } return json(res, 200, { ok: !!e }); }
+    if (p === '/api/sicherung' && req.method === 'GET') return json(res, 200, sich.stand());
+    if (p === '/api/sicherung/datei' && req.method === 'GET') { if (fremdeHerkunft(req)) return json(res, 403, { fehler: 'Anfrage von fremder Seite abgelehnt' }); return await sichAntwort(res, () => sich.senden(res)); }
+    if (p === '/api/sicherung/pruefen' && req.method === 'POST') return await sichAntwort(res, () => sich.pruefen(req));
+    if (p === '/api/sicherung' && req.method === 'POST') {
+      const b = JSON.parse(String(await body(req, 4000)) || '{}');
+      return await sichAntwort(res, () => { if (b.aktion === 'kopie') return sich.kopie(String(b.tag)); if (b.aktion === 'einspielen') { sich.einspielen(b.id); return { neustart: kannNeustarten }; } if (b.aktion === 'zurueck') { sich.zurueck(); return { neustart: kannNeustarten }; }
+        if (b.aktion === 'verwerfen') { sich.leeren(); return {}; } if (b.aktion === 'vorher-loeschen') { sich.vorherLoeschen(); return {}; } throw Object.assign(new Error('unbekannt'), { code: 400 }); });
+    }
     if (p === '/api/programm' && req.method === 'GET') return json(res, 200, programm.info());
     if (p === '/api/programm' && req.method === 'POST') {
       const b = JSON.parse((await body(req, 5000)).toString() || '{}');
@@ -2893,7 +2917,11 @@ server.on('error', e => {
   if (e.code === 'EADDRINUSE' && portVersuch !== 8120) { console.log(`Port ${portVersuch} ist belegt – weiche auf 8120 aus`); portVersuch = 8120; setTimeout(() => server.listen(8120), 200); return; }
   console.error('Server-Fehler:', e.message); process.exit(1);
 });
+server.requestTimeout = 3600e3;   // große Sicherungen über WLAN hochladen dauert
+// Probestart einer Sicherung: einmal alles berechnen, ohne Verbindungen nach außen, dann Schluss
+if (PROBE) { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); console.log('PROBE OK'); process.exit(0); }
+sich.leeren(); sich.auto(); setInterval(() => sich.auto(), 3600e3).unref();
 let gestartet = false;
 server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
 // Windows-Fassung: Lizenz und Updates im Hintergrund. „Live“ = OBS streamt oder in den letzten 20 Minuten kam ein echtes Ereignis (LIVE Studio meldet sich nicht bei uns)
-programm.starten(() => obsAusgabe.stream || Date.now() - gaesteAktivitaet < 20 * 60e3, () => broadcast('programm', programm.info(), ['studio']));
+programm.starten(istLiveJetzt, () => broadcast('programm', programm.info(), ['studio']));
