@@ -7,6 +7,7 @@
 .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
 aside{background:var(--side);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{display:flex;gap:10px;align-items:center;margin-bottom:18px}.brand img{width:52px;height:52px;border-radius:10px}
+.recht{display:flex;flex-wrap:wrap;gap:4px 14px;margin:18px 12px 8px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}.recht a{color:var(--muted);padding:4px 0}.recht a:hover{color:var(--text)}
 .brand small{display:block;margin-top:4px;font-size:12px;color:#c9b8f5}
 .brand b{font-size:19px;line-height:1.15;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;background-clip:text;color:transparent}
 nav button{width:100%;text-align:left;margin:2px 0;padding:9px 12px;border-radius:10px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
@@ -98,7 +99,7 @@ main:has(.an-raum){max-width:1500px}.an-tempo{display:flex;align-items:center;ga
 @media(max-width:1000px){.an-raum,.an-raum.quer{grid-template-columns:minmax(0,1fr)}.an-buehne.hoch{max-width:460px;margin:auto}}
 a.b{display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:#2a2045;color:#fff;text-decoration:none}a.b.p{background:linear-gradient(90deg,#ff3d81,#7c4dff);border:0;font-weight:600}
 </style></head><body>
-<div class="app"><aside><div class="brand"><img src="/icon-klein.png" alt=""><div><b>Micha’s Saugut Live</b><small>Was Streamer brauchen</small></div></div><nav id="nav"></nav></aside>
+<div class="app"><aside><div class="brand"><img src="/icon-klein.png" alt=""><div><b>Micha’s Saugut Live</b><small>Was Streamer brauchen</small></div></div><nav id="nav"></nav><footer class="recht"><a href="https://lizenz.vedly.de/live-studio/datenschutz" target="_blank" rel="noopener noreferrer">Datenschutz</a><a href="https://lizenz.vedly.de/live-studio/nutzungsbedingungen" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a><a href="https://www.vedly.de/impressum.html" target="_blank" rel="noopener noreferrer">Impressum</a></footer></aside>
 <main id="main"></main></div>
 <div class="save" id="save"><span>Änderungen werden gespeichert …</span></div>
 <script src="/studio/studio.js"></script>
