@@ -19,7 +19,7 @@ Copy-Item "$M\sounds\start.mp3" "$M\sounds\neu-zwei.mp3"
 & "$PSScriptRoot\build.ps1" -Build 3 -Aus "$T\b3" -Test "$T\test.json" -Medien $M -OhneSetup -Kaputt
 Paket 1
 
-$p = Start-Process "$T\b1\Live-Studio-Setup-2.0.1.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=autostart', "/LOG=$T\setup.log" -Wait -PassThru
+$p = Start-Process (Get-ChildItem "$T\b1" -Filter 'Live-Studio-Setup-*.exe').FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=autostart', "/LOG=$T\setup.log" -Wait -PassThru
 Ok ($p.ExitCode -eq 0 -and (Test-Path "$app\Live-Studio.exe")) 'Setup installiert ohne Adminfrage'
 Ok ((Get-Content "$app\aktuell.txt") -eq '1') 'Fassung 1 eingetragen'
 Ok ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'Live-Studio' -like '*--autostart*') 'Autostart eingetragen'

@@ -91,6 +91,7 @@ const THEMEN = {
       { ziel: ['protokoll'], ico: '📋', name: 'Alarm-Protokoll', text: 'Was kam an und was wurde gezeigt?', wort: 'fehler log' },
       { ziel: ['galerie'], ico: '🎬', name: 'Animationen ansehen', text: 'Alle Animationen auf einen Blick.', wort: 'vorschau galerie' },
       { ziel: ['sicherung'], ico: '💾', name: 'Sicherung', text: 'Einstellungen herunterladen oder zurückholen.', wort: 'backup' },
+      { ziel: ['neu'], ico: '🎁', name: 'Was ist neu?', text: 'Version und alle Änderungen.', wort: 'version changelog verlauf aenderungen update' },
       { ziel: ['programm'], ico: '⬆️', name: 'Programm & Updates', text: 'Version, Update, Lizenz.', wort: 'lizenz' },
     ]]] },
 };

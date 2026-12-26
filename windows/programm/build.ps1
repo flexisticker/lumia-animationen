@@ -1,7 +1,7 @@
 ﻿# Baut die Windows-Fassung (GitHub Action, windows-latest).  Ergebnis: <Aus>\Live-Studio-Setup-<Version>.exe und <Aus>\paket\oci (Dateien für die Updates)
 param([Parameter(Mandatory)][int]$Build, [Parameter(Mandatory)][string]$Aus, [string]$Test = '', [string]$Medien = '', [switch]$Kaputt, [switch]$OhneSetup)
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path "$PSScriptRoot\..\..").Path; $version = "2.0.$Build"; $teile = Join-Path $root 'windows-teile'
+$root = (Resolve-Path "$PSScriptRoot\..\..").Path; $version = "$((& node "$root\app\verlauf.mjs" --version).Trim()).$Build"; if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Version nicht lesbar: $version" } $teile = Join-Path $root 'windows-teile'
 New-Item -ItemType Directory -Force $Aus, $teile | Out-Null; $Aus = (Resolve-Path $Aus).Path
 
 # Node.js wie im Docker-Image (Version 22), Mindestversion wegen Sicherheitskorrekturen

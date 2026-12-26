@@ -1,0 +1,88 @@
+// Version und Änderungsverlauf. Der oberste Eintrag ist die laufende Version (Studio, Docker und Windows).
+// Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
+// Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
+export const VERLAUF = [
+  { version: '2.9.0', datum: '2026-12-26', titel: 'Version und „Was ist neu?“', punkte: [
+    ['neu', 'Unten im Studio-Menü steht jetzt die Version. Antippen zeigt, was sich geändert hat.'],
+    ['neu', 'Nach einem Update erscheint einmal ein Fenster mit den Neuerungen, nie während eines Streams.'],
+  ] },
+  { version: '2.8.1', datum: '2026-12-26', titel: 'Hintergründe ohne dunkle Kästen', punkte: [
+    ['behoben', 'Bei Skerrion, RPG, Sci-Fi, Jump & Run und Strategie war mitten im Bild ein dunkler Kasten oder Rahmen. Er ist weg.'],
+    ['besser', 'Überarbeitete Hintergründe erscheinen in OBS sofort statt erst nach einem Tag.'],
+  ] },
+  { version: '2.8.0', datum: '2026-12-26', titel: 'Top-Listen über längere Zeit', punkte: [
+    ['neu', 'Zeitraum der Top-Listen wählbar, für hochkant und quer getrennt: dieser Stream, heute, 7 Tage, 30 Tage, dieser Monat oder insgesamt.'],
+    ['neu', 'Knopf „Top-Listen leeren“ auf der Seite der Top-Listen.'],
+  ] },
+  { version: '2.7.1', datum: '2026-12-26', titel: 'Discord je Kanal', punkte: [
+    ['besser', 'Jeder Kanal hat seine eigene Discord-Adresse. Ohne Adresse zeigt der Kanal kein Discord.'],
+    ['neu', 'Bei Fragen kommst du aus dem Menü direkt auf unseren Discord.'],
+  ] },
+  { version: '2.7.0', datum: '2026-12-26', titel: 'Studio neu aufgebaut', punkte: [
+    ['neu', 'Neun Menüpunkte statt zwanzig, dahinter Kacheln mit Schaltern.'],
+    ['neu', 'Suche über alle Einstellungen.'],
+    ['besser', 'Hochkant und quer schaltest du auf derselben Seite um.'],
+    ['neu', 'Datenschutz, Nutzungsbedingungen und Impressum sind im Programm verlinkt.'],
+  ] },
+  { version: '2.6.0', datum: '2026-12-26', titel: 'Micha’s Saugut Live', punkte: [
+    ['neu', 'Neuer Name und neues Logo.'],
+    ['neu', 'Szenen-Übergänge für OBS zum Herunterladen, hochkant und quer, mit Ton.'],
+    ['neu', 'Lage der Fenster je OBS-Szene einstellbar.'],
+    ['neu', 'Geschwindigkeit je Einblendung einstellbar.'],
+    ['neu', 'Fenster schließen sich gegenseitig, welche, stellst du ein.'],
+    ['besser', 'Silvester-Hintergrund hochkant bewegt sich jetzt richtig.'],
+  ] },
+  { version: '2.5.0', datum: '2026-12-26', titel: 'Discord-Einblendung und Sicherung', punkte: [
+    ['neu', 'Discord-Einblendung mit QR-Code und Mitgliederzahl.'],
+    ['neu', 'Sicherung: alle Einstellungen herunterladen und wieder einspielen, dazu jeden Tag eine Kopie.'],
+  ] },
+  { version: '2.4.0', datum: '2026-12-26', titel: 'Top-Listen und mehrere Tagesziele', punkte: [
+    ['neu', 'Top 1 bis 10 der Unterstützer, Liker, Geschenke und Bits.'],
+    ['neu', 'Bis zu fünf Tagesziele je Format, die sich abwechseln.'],
+    ['neu', 'Je Einblendung wählbar, wie und wie oft sie erscheint.'],
+    ['neu', 'Wand-Monitor lässt sich an allen vier Ecken schräg ziehen.'],
+    ['neu', 'Unterstützer-Monitor und Bondrucker lassen sich leeren.'],
+  ] },
+  { version: '2.3.0', datum: '2026-12-26', titel: 'Geführte Einrichtung', punkte: [
+    ['neu', 'Schritt für Schritt vom leeren OBS bis zum ersten Test, die Browserquellen legt das Programm selbst an.'],
+    ['neu', 'Ein oder zwei eigene Kanalnamen.'],
+    ['besser', 'Anmeldung bei Twitch und YouTube Schritt für Schritt erklärt.'],
+  ] },
+  { version: '2.2.0', datum: '2026-12-26', titel: 'Bildschirm-Ansicht und Danke-Glas', punkte: [
+    ['neu', 'Einblendungen mit der Maus schieben, vergrößern und drehen.'],
+    ['neu', 'Danke-Glas: Geschenke, Bits und Abos fallen sichtbar in ein Glas.'],
+  ] },
+  { version: '2.1.0', datum: '2026-12-26', titel: 'Stream Deck und Startklar-Prüfung', punkte: [
+    ['neu', 'Plugin für das Stream Deck mit eigenen Symbolen.'],
+    ['neu', 'Clip-Knopf für die letzten Sekunden.'],
+    ['neu', '„Startklar?“ prüft vor dem Stream alle Verbindungen.'],
+    ['neu', 'Alarm-Protokoll: was kam an, was wurde gezeigt.'],
+  ] },
+  { version: '2.0.0', datum: '2026-12-26', titel: 'Windows-Fassung', punkte: [
+    ['neu', 'Läuft auch ganz ohne Server direkt auf dem PC und aktualisiert sich selbst.'],
+    ['neu', 'Alarme auch aus Streamer.bot und TikFinity.'],
+    ['neu', 'Fensterknopf kann die OBS-Szene wechseln.'],
+  ] },
+  { version: '1.9.0', datum: '2026-12-25', titel: 'Moderation, Zuschauer und Silvester', punkte: [
+    ['neu', 'Gemeinsamer Chat mit Löschen, Auszeit und Bann für Twitch und YouTube.'],
+    ['neu', 'Zuschauerzahlen je Kanal und Liste zum Grüßen.'],
+    ['neu', 'Glücksrad, Zuschauer-Licht und Infotafeln.'],
+    ['neu', 'Like-Stufen von 100 bis 20.000 mit eigenen Animationen und Musik.'],
+    ['neu', 'Silvester mit Countdown, Feuerwerk und Orakel.'],
+    ['neu', 'Neue Tablet-Steuerung mit Favoriten und STOPP, eingebauter Bondrucker.'],
+    ['besser', 'Alle Animationen neu freigestellt: volle Farben, kein schwarzer Rand.'],
+  ] },
+  { version: '1.8.0', datum: '2026-12-21', titel: 'Streamlabs, Tagesziel und mehr Musik', punkte: [
+    ['neu', 'Streamlabs Desktop als Alternative zu OBS.'],
+    ['neu', 'Tagesziel-Balken, Musikwunsch per Chat, Abspann und Geschenk-Effekte.'],
+    ['neu', '33 neue Musiktitel, Hintergrund-Geräusche am Tablet regelbar.'],
+    ['behoben', 'Knistern in den Lo-Fi- und Chill-Titeln entfernt.'],
+  ] },
+];
+export const VERSION = VERLAUF[0].version;
+const zahl = v => String(v || '').split('.').map(x => Number(x) || 0);
+export const neuer = (a, b) => { const x = zahl(a), y = zahl(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+/** Einträge, die nach der zuletzt gesehenen Version dazugekommen sind */
+export const seit = gesehen => VERLAUF.filter(x => neuer(x.version, gesehen));
+// Für den Bau der Windows-Fassung: node verlauf.mjs --version
+if (process.argv[2] === '--version' && /verlauf\.mjs$/.test(process.argv[1] || '')) console.log(VERSION);

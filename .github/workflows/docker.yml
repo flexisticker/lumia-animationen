@@ -95,7 +95,7 @@ jobs:
           mkdir ablage && mv aus/*.exe ablage/ && mv aus/paket/oci/programm ablage/programm && rm -rf medien/stinger/privat && mv medien ablage/medien && cd ablage
           if find . -type f | grep -vE '^\./[A-Za-z0-9_./-]+$'; then echo "Dateinamen mit unerlaubten Zeichen"; exit 1; fi
           mapfile -t dateien < <(find . -type f -printf '%P:application/octet-stream\n' | LC_ALL=C sort)
-          version="2.0.${{ github.run_number }}"
+          version="$(node app/verlauf.mjs --version).${{ github.run_number }}"
           oras push "ghcr.io/${{ github.repository_owner }}/live-studio-windows:latest,$version" --concurrency 6 --no-tty \
             --artifact-type application/vnd.live-studio.windows \
             --annotation "org.opencontainers.image.version=$version" \

@@ -13,6 +13,7 @@ import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
 import { ranglisten, gewaehlt as rangGewaehlt, ARTEN as RANG_ARTEN } from './rangliste.mjs';
 import * as BL from './bestenliste.mjs';
+import { VERLAUF, VERSION, seit as neuSeit } from './verlauf.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
@@ -102,6 +103,8 @@ const datenDauerhaft = process.env.LS_FEST === '1' || (() => {
 })();
 if (!datenDauerhaft) console.warn('ACHTUNG: ' + DATA + ' ist nicht als Ordner eingebunden – Einstellungen gehen beim Update verloren!');
 let saved = readJson(SETTINGS_FILE, {});
+// „Was ist neu?“: frische Installation hat nichts verpasst, ein Stand von vor der Versionsnummer sieht den ersten Eintrag
+saved.neuGesehen ||= Object.keys(saved).length ? '2.8.1' : VERSION;
 // Unter welchen Namen wird gestreamt? Neue Installation: noch keiner (die geführte Einrichtung fragt), KANAELE=Name1,Name2 gibt sie vor. Bestehende Daten ohne Angabe = Michaels zwei Kanäle.
 if (!Array.isArray(saved.kanaele)) {
   const eigen = typeof saved.eigenerKanal === 'string' ? saved.eigenerKanal : '';
@@ -2445,7 +2448,7 @@ const server = http.createServer(async (req, res) => {
       fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
-      datenDauerhaft, programm: programm.info(),
+      version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
@@ -2476,6 +2479,8 @@ const server = http.createServer(async (req, res) => {
       if (!fmt || !a) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
       if (a.art === 'blenden' && !a.alle && !a.dauer) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
     }
+    if (p === '/api/verlauf' && req.method === 'GET') return json(res, 200, { version: VERSION, gesehen: saved.neuGesehen, neu: neuSeit(saved.neuGesehen).map(x => x.version), verlauf: VERLAUF });
+    if (p === '/api/verlauf' && req.method === 'POST') { saved.neuGesehen = VERSION; saveSettings(); return json(res, 200, { ok: true }); }   // „Verstanden“ – die Version bestimmt der Server
     if (p === '/api/lage' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
       if (!fmt || !(TEILE.includes(id) || FENSTER_TEILE.includes(id) || id === 'alle')) return json(res, 400, { ok: false, fehler: 'Unbekannte Einblendung' });

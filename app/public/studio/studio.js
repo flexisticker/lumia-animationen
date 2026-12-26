@@ -13,7 +13,7 @@ async function load() {
   [S, SCHEMA] = await Promise.all([fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()), fetch('/schema/schema.json').then(r => r.json())]);
   LIST = SCHEMA.liste; document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Micha’s Saugut Live';
   if ((!S.kanalNamen.length && page.id !== 'sicherung') || (S.programm && S.programm.an && !S.einrichtungFertig && !location.hash)) page.id = 'anleitung';   // frisch installiertes Windows-Programm: gleich zur geführten Einrichtung
-  renderNav(); render();
+  renderNav(); render(); neuZeigen();
 }
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
 function ampel(id) {
@@ -49,7 +49,7 @@ function toast(text, art) {
 const vorschau = src => src ? src + (src.includes('#') ? '' : '#t=1.2') : src;   // Vorschaubild aus der Mitte statt schwarzem ersten Bild
 const renderNavRuhig = () => { if ((document.activeElement || {}).id !== 'suche') renderNav(); };   // Suche beim Tippen nicht wegzeichnen
 function renderNav() {
-  const nav = $('#nav'); nav.innerHTML = '';
+  const nav = $('#nav'); nav.innerHTML = ''; $('#version').textContent = 'Version ' + S.version + ' · Was ist neu?';
   nav.append(h('a', { class: 'steuer', href: '/aktion' }, '🎛️ Steuerung öffnen'));
   if ((S.profile || []).length === 1 && (S.kanalNamen || []).length) nav.append(h('div', { class: 'kanalbox', id: 'kanal-einer' }, h('b', {}, S.kanal)));
   if ((S.profile || []).length > 1) {
@@ -110,7 +110,7 @@ function render() {
   if (THEMEN[page.id]) return themenSeite(m, page.id);
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten'),
-    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage, neu: neuPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -499,6 +499,23 @@ async function protokollPage(haupt) {
   suche.oninput = tests.onchange = zeichnen; zeichnen();
   m.append(h('h1', {}, 'Alarm-Protokoll'), h('p', { class: 'hint' }, 'Die letzten 200 Ereignisse aus Lumia und was daraus wurde. Fehlt ein Geschenk hier ganz, hat Lumia es nicht geschickt. Likes stehen nicht drin, davon kommen zu viele.'),
     h('div', { class: 'card' }, h('div', { class: 'row' }, suche, h('label', { class: 'row', style: 'gap:6px' }, tests, 'Tests zeigen'), h('button', { class: 'b', onclick: () => render() }, '↻ Aktualisieren'))), h('div', { class: 'card', style: 'overflow-x:auto' }, L ? t : 'Keine Antwort vom Programm.'));
+}
+// ---------- Version und „Was ist neu?“ ----------
+const NEU_ART = { neu: 'Neu', besser: 'Besser', behoben: 'Behoben' };
+const neuEintrag = x => h('section', { class: 'neu-v' }, h('h3', {}, x.titel, h('small', {}, 'Version ' + x.version + ' · ' + x.datum.split('-').reverse().join('.'))), h('ul', {}, ...x.punkte.map(([a, t]) => h('li', {}, h('i', { class: 'neu-art ' + a }, NEU_ART[a] || a), h('span', {}, t)))));
+const verlaufHolen = () => fetch('/api/verlauf', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+const neuGelesen = () => { S.neu = 0; return post('/api/verlauf', {}); };
+async function neuPage(haupt) {
+  const m = h('div', { id: 'neu' }); haupt.append(m); const D = await verlaufHolen(); if (page.id !== 'neu' || !m.isConnected) return; m.append(h('h1', {}, 'Was ist neu?'));
+  if (!D) return m.append(h('p', { class: 'hint' }, 'Keine Antwort vom Programm. Bitte die Seite neu laden.'));
+  m.append(h('p', { class: 'hint' }, 'Du nutzt Version ' + D.version + '. Neues steht oben.'), h('div', { class: 'card' }, ...D.verlauf.map(neuEintrag))); if (D.neu.length) neuGelesen();
+}
+// nach einem Update einmal von selbst, aber nie während eines Streams (S.neu ist dann 0) und nicht vor der ersten Einrichtung
+async function neuZeigen() {
+  if (!S.neu || page.id === 'neu' || page.id === 'anleitung' || $('#neu-fenster')) return; const D = await verlaufHolen(); if (!D || !D.neu.length || $('#neu-fenster')) return;
+  const zu = () => { d.close(); d.remove(); }, d = h('dialog', { id: 'neu-fenster', 'aria-labelledby': 'neu-titel' }, h('h2', { id: 'neu-titel' }, '🎁 Was ist neu?'), h('div', { class: 'neu-liste' }, ...D.verlauf.filter(x => D.neu.includes(x.version)).map(neuEintrag)),
+    h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => { neuGelesen(); zu(); } }, 'Verstanden'), h('button', { class: 'b', onclick: () => { neuGelesen(); zu(); go('neu'); } }, 'Ganzer Verlauf')));
+  d.addEventListener('cancel', e => { e.preventDefault(); neuGelesen(); zu(); }); document.body.append(d); d.showModal();
 }
 // ---------- Programm & Updates (nur Windows-Fassung) ----------
 function programmPage(m) {
