@@ -170,11 +170,13 @@ function draw(now) {
   if (monZeigen) {
     const W = cv.width * num(MQ('Breite'), QUER ? 29.5 : 42) / 100, H = cv.height * num(MQ('Hoehe'), QUER ? 31 : 35.5) / 100;
     // Perspektive: rechte obere Ecke um pt % der Höhe tiefer, rechte untere um pb % höher (vermessen an der Lichtleiste der Zockerbude)
-    const pt = num(MQ('Perspektive'), QUER ? 0 : 8.5) / 100, pb = num(MQ('PerspektiveUnten'), QUER ? 0 : 6) / 100, dl = 0;
-    monEl.style.transform = (pt || pb) ? matrix3d(W, H, [0, 0, W, H * pt, 0, H, W, H - H * pb]) : '';
+    const pt = num(MQ('Perspektive'), QUER ? 0 : 8.5) / 100, pb = num(MQ('PerspektiveUnten'), QUER ? 0 : 6) / 100, ee = String((QUER ? D.monQEcken : D.monEcken) || '').trim().split(/\s+/).map(Number);
+    // Ecken aus der Bildschirm-Ansicht (links oben, rechts oben, links unten, rechts unten) gehen vor, sonst die beiden Neigungs-Werte
+    const E = ee.length === 8 && ee.every(Number.isFinite) ? ee.map((v, i) => (i % 2 ? H : W) * v / 100) : [0, 0, 0, H * pt, 0, 0, 0, -H * pb], Q = [E[0], E[1], W + E[2], E[3], E[4], H + E[5], W + E[6], H + E[7]];
+    monEl.style.transform = E.some(v => v) ? matrix3d(W, H, Q) : '';
     const mx = cv.width * num(MQ('X'), QUER ? 52.15 : 49.6) / 100 - W / 2, my = cv.height * num(MQ('Y'), QUER ? 47.6 : 47.6) / 100 - H / 2;
     // Drucker-Kamera im Monitor: schräges Loch ausschneiden, die Kamera liegt in OBS darunter
-    if (monitorAn === 'drucker') { const f = v => v.toFixed(1); monLoch = `M${f(mx)} ${f(my)}L${f(mx + W)} ${f(my + H * pt)}L${f(mx + W)} ${f(my + H - H * pb)}L${f(mx)} ${f(my + H)}Z`; }
+    if (monitorAn === 'drucker') { const f = v => v.toFixed(1); monLoch = `M${f(mx + Q[0])} ${f(my + Q[1])}L${f(mx + Q[2])} ${f(my + Q[3])}L${f(mx + Q[6])} ${f(my + Q[7])}L${f(mx + Q[4])} ${f(my + Q[5])}Z`; }
     Object.assign(monEl.style, { left: mx + 'px', top: my + 'px', width: W + 'px', height: H + 'px', fontSize: (Math.min(H * (1 - FREI) / (Math.max(1, num(D.monAnzahl, 6)) * (ZWEI ? 2.05 : 1.55) + 1.7 + 1.8 + 0.4), W / (ZWEI ? 16 : 28)) * num(D.monSchrift, 100) / 100).toFixed(1) + 'px' });
     monListe.style.maxHeight = (H * (1 - FREI) - parseFloat(monEl.style.fontSize) * 3.2).toFixed(0) + 'px';
     monEl.style.setProperty('--monDeck', num(D.monDeckkraft, 92) / 100);

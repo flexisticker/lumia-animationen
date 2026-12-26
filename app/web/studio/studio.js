@@ -99,23 +99,24 @@ function start(m) {
   const fk = [['fenster', 1, '🪟 Spielfenster'], ['fenster2', 2, '🖨️ Drucker'], ['fenster3', 3, '🖥️ Schreibtisch']];
   fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: Drucker']);
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
-  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas']);
+  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3']);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
   fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']);
   fk.push(['ziel', 'ziel', '🎯 Tagesziel']);
   if (F.diensteMoeglich) fk.push(['dienste', 'dienstePause', '🧠 Server-Dienste pausiert']);
   m.append(h('h2', {}, 'Kameras & Fenster'), h('div', { class: 'row' }, ...fk.map(([id, k, l]) => h('button', { class: 'b schalter' + (F[k] ? ' an' : ''), onclick: async () => {
     const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); if (d.label) toast(d.label); } }, l, h('small', {}, F[k] ? 'an' : 'aus')))),
+    h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Leeren:'), ...[['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']].map(([id, l]) => h('button', { class: 'b', onclick: async () => { if (!confirm(l + ' wirklich leeren?')) return; const r = await post('/api/aktion', { id }); const d = await r.json().catch(() => ({})); toast(d.label || 'Geleert'); } }, l))),
     h('p', { class: 'hint' }, 'Welche OBS-Quelle zu welchem Fenster mitgeschaltet wird, stellst du unter ', h('a', { href: '#obs', onclick: e => { e.preventDefault(); go('obs'); } }, 'OBS & Fenster-Quellen'), ' ein.'));
   {
-    const F2 = [['hoch', 'Hochkant'], ['quer', 'Quer']], zInfo = Object.fromEntries(F2.map(([f]) => [f, h('span', {}, '…')])), PFN = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube' }, zz = n => Math.round(n || 0).toLocaleString('de-DE');
-    const zLaden = () => fetch('/api/ziel').then(r => r.json()).then(i => { for (const [f] of F2) { const z = i[f]; zInfo[f].textContent = i.an ? (PFN[z.plattform] ? PFN[z.plattform] + ' · ' : '') + zz(z.wert) + ' / ' + zz(z.ziel) + ' ' + z.einheit + (z.stufe ? ' · Stufe ' + (z.stufe + 1) : '') : 'Tagesziel ist aus'; } }).catch(() => {});
-    zLaden();
-    m.append(h('h2', {}, 'Tagesziel'), ...F2.map(([f, l]) => h('div', { class: 'row', style: 'margin-bottom:8px' }, h('b', { style: 'min-width:90px' }, l), zInfo[f], h('button', { class: 'b', onclick: async () => { await post('/api/ziel', { aktion: 'plus', format: f }); zLaden(); } }, '+10 % (Test)'))), h('div', { class: 'row' },
+    const PFN = { tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube' }, zz = n => Math.round(n || 0).toLocaleString('de-DE'), zBox = h('div', {});
+    const zLaden = () => fetch('/api/ziel').then(r => r.json()).then(i => zBox.replaceChildren(...(i.an ? [] : [h('p', { class: 'hint' }, 'Tagesziel ist aus.')]), ...[['hoch', 'Hochkant'], ['quer', 'Quer']].flatMap(([f, l]) => i[f].liste.map((z, nr) => h('div', { class: 'row', style: 'margin-bottom:8px' }, h('b', { style: 'min-width:90px' }, nr ? '' : l),
+      h('span', {}, (PFN[z.plattform] ? PFN[z.plattform] + ' · ' : '') + zz(z.wert) + ' / ' + zz(z.ziel) + ' ' + z.einheit + (z.stufe ? ' · Stufe ' + (z.stufe + 1) : '')), h('button', { class: 'b', onclick: async () => { await post('/api/ziel', { aktion: 'plus', format: f, nr }); zLaden(); } }, '+10 % (Test)')))))).catch(() => {}); zLaden();
+    m.append(h('h2', {}, 'Tagesziel'), zBox, h('div', { class: 'row' },
       h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Tagesziele auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
       h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert, Texte und Lage stellst du unter Animationen & Einblendungen → „Tagesziel – hochkant“ und „Tagesziel – quer“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
   }
-  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
+  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['top:zeigen', '🥇 Top 3 einmal zeigen'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));
   m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']]
     .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
@@ -579,9 +580,9 @@ function settingsPage(bereich, title, hint) {
     fields = fields.filter(([, f]) => !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur));
   }
   // Lage und Größe gibt es nur noch an einer Stelle: in der Bildschirm-Ansicht (Fenster-Reiter behalten ihre Regler, beide ändern dieselben Werte)
-  const mitLage = bereich === 'vorne' ? fields.some(([k]) => LAGE_FELD.test(k)) : bereich === 'hinten' && /^(f[123]q?|monitor)$/.test(page.tab.hinten || '');
-  if (bereich === 'vorne') fields = fields.filter(([k]) => !LAGE_FELD.test(k));
-  if (mitLage || page.tab[bereich] === 'glas') m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
+  const mitLage = bereich === 'vorne' ? fields.some(([k]) => LAGE_FELD.test(k)) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(page.tab.hinten || '');
+  if (bereich === 'vorne') fields = fields.filter(([k]) => !LAGE_FELD.test(k)); if (bereich === 'hinten') fields = fields.filter(([k]) => !/^monQ?(Ecken|Perspektive(Unten)?)$/.test(k));
+  if (mitLage || /^(glas|topq?)$/.test(page.tab[bereich] || '')) m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const t = page.tab[bereich], quer = t.endsWith('q'), ql = (S.quellenListe || []).filter(q => q.rolle === 'hinten');
@@ -1008,15 +1009,25 @@ load();
 
 // ---------- Bildschirm-Ansicht: alle Einblendungen mit der Maus (oder dem Finger) schieben, drehen, vergrößern ----------
 // Gezeigt wird die echte Einblendungs-Seite (?ansicht=1) in Originalgröße, nur verkleinert; darüber liegen die Griffe.
-var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv)Q?(X|Y|Groesse))$/;
-const AN = { format: 'hoch', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true };
+var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top)Q?(X|Y|Groesse))$/;
+const AN = { format: 'hoch', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true, eckenEinzeln: true, zusammen: true, kette: { hoch: [], quer: [] } };
+try { const k = JSON.parse(localStorage.anKette || '{}'); AN.zusammen = k.zusammen !== false; for (const f of ['hoch', 'quer']) if (Array.isArray(k[f])) AN.kette[f] = k[f].map(String).slice(0, 30); } catch {}
+const anKetteMerken = () => { try { localStorage.anKette = JSON.stringify({ ...AN.kette, zusammen: AN.zusammen }); } catch {} };
+// Rechteck (0,0,w,h) auf vier Ecken abbilden, gleiche Rechnung wie im Hintergrund-Overlay
+function anSchraeg(w, h, q) {
+  const mul = (a, b) => a.map((_, n) => [0, 1, 2].reduce((s, k) => s + a[3 * (n / 3 | 0) + k] * b[3 * k + n % 3], 0)), adj = m => [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]];
+  const basis = p => { const m = [p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1], a = adj(m), v = [0, 3, 6].map(i => a[i] * p[6] + a[i + 1] * p[7] + a[i + 2]); return mul(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]); }, t = mul(basis(q), adj(basis([0, 0, w, 0, 0, h, w, h]))).map((x, _, l) => x / l[8]);
+  return 'matrix3d(' + [t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, 1].join(',') + ')';
+}
+const anEckenGut = v => { const p = [[v[0], v[1]], [100 + v[2], v[3]], [100 + v[6], 100 + v[7]], [v[4], 100 + v[5]]]; return v.every(x => Math.abs(x) <= 200) && p.every((a, i) => { const b = p[(i + 1) % 4], c = p[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 320; }); };
 const AN_FENSTER = [['f1', 'Spielfenster', '🪟'], ['f2', 'Drucker-Kamera', '🖨️'], ['f3', 'Schreibtisch-Kamera', '🖥️'], ['mon', 'Wand-Monitor', '📺']];
 function ansichtPage(m) {
   const quer = AN.format === 'quer', W = quer ? 1920 : 1080, H = quer ? 1080 : 1920; let api = null, liste = [], f = 1, zug = null; const boxen = {};
   m.append(h('h1', {}, 'Bildschirm-Ansicht'), h('p', { class: 'hint' }, 'Antippen und schieben. Ecken ändern die Größe, der runde Griff oben dreht. Alles gilt sofort im Stream, hochkant und quer getrennt.'));
   const formatKnopf = (id, t) => h('button', { class: AN.format === id ? 'on' : '', onclick: () => { AN.format = id; AN.wahl = ''; AN.zurueck = []; render(); } }, t);
   const undo = h('button', { class: 'b', onclick: () => rueckgaengig() }, '↶ Rückgängig'), rast = h('input', { type: 'checkbox' }); rast.checked = AN.einrasten; rast.onchange = () => (AN.einrasten = rast.checked);
-  m.append(h('div', { class: 'row an-leiste' }, h('div', { class: 'tabs' }, formatKnopf('hoch', 'Hochkant (TikTok)'), formatKnopf('quer', 'Quer (Twitch)')), undo, h('label', { class: 'mini' }, rast, 'Einrasten'),
+  const zus = h('input', { type: 'checkbox', id: 'anZusammen' }); zus.checked = AN.zusammen; zus.onchange = () => { AN.zusammen = zus.checked; anKetteMerken(); alleZeichnen(); listeZeigen(); };
+  m.append(h('div', { class: 'row an-leiste' }, h('div', { class: 'tabs' }, formatKnopf('hoch', 'Hochkant (TikTok)'), formatKnopf('quer', 'Quer (Twitch)')), undo, h('label', { class: 'mini' }, rast, 'Einrasten'), h('label', { class: 'mini', title: 'Mit 🔗 verbundene Teile wandern und wachsen gemeinsam' }, zus, 'Verbundene (🔗) zusammen'),
     h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Einblendungen im ' + (quer ? 'Quer' : 'Hochkant') + '-Bild auf die Standard-Lage zurücksetzen?')) return; const r = await post('/api/lage', { format: AN.format, id: 'alle', lage: null }); if (r.ok) { S.lagen[AN.format] = {}; AN.zurueck = []; render(); toast('Standard-Lage'); } } }, 'Alles auf Standard')));
   const sp = (S.spiele || []).find(x => x.id === S.spiel) || {}, film = (quer ? sp.videoQuer || S.hinten.zockVideoQuer : sp.video || S.hinten.zockVideo) || '';
   const buehne = h('div', { class: 'an-buehne ' + AN.format, tabindex: '0' }), flaeche = h('div', { class: 'an-flaeche' }), griffe = h('div', { class: 'an-griffe' }), linieX = h('i', { class: 'an-linie x' }), linieY = h('i', { class: 'an-linie y' });
@@ -1029,33 +1040,40 @@ function ansichtPage(m) {
   const istF = id => /^(f[123]|mon)$/.test(id), num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
   function fWerte(id) {
     const g = k => { const q = S.hinten[id + 'Q' + k]; return quer && (id === 'mon' || S.hinten[id + 'QuerEigen'] !== false) && q !== undefined && q !== '' ? q : S.hinten[id + k]; };
-    const l = { x: num(g('X'), 50), y: num(g('Y'), 45), b: num(g('Breite'), 40), h: num(g('Hoehe'), 30) }; if (id !== 'mon') { l.format = g('Format') || 'frei'; const v = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 }[l.format]; if (v) l.h = l.b * W / v / H; } return l;
+    const l = { x: num(g('X'), 50), y: num(g('Y'), 45), b: num(g('Breite'), 40), h: num(g('Hoehe'), 30) }; if (id !== 'mon') { l.format = g('Format') || 'frei'; const v = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 }[l.format]; if (v) l.h = l.b * W / v / H; } else { const e = String(S.hinten[quer ? 'monQEcken' : 'monEcken'] || '').trim().split(/\s+/).map(Number); l.e = e.length === 8 && e.every(Number.isFinite) ? e : [0, 0, 0, num(g('Perspektive'), 0), 0, 0, 0, -num(g('PerspektiveUnten'), 0)]; } return l;
   }
-  const lageJetzt = id => (istF(id) ? { ...(zug && zug.id === id && zug.neu ? zug.neu : fWerte(id)) } : api.mass(id).lage);
+  const lageJetzt = id => (istF(id) ? { ...(zug && zug.id === id && zug.neu ? zug.neu : (zug && zug.mitNeu && zug.mitNeu[id]) || fWerte(id)) } : api.mass(id).lage);
+  const mitVon = id => (AN.zusammen && AN.kette[AN.format].includes(id) ? liste.map(x => x.id).filter(x => x !== id && AN.kette[AN.format].includes(x)) : []);   // verbundene Teile
   function rechteck(id) { if (istF(id)) { const l = lageJetzt(id); return { x: l.x - l.b / 2, y: l.y - l.h / 2, b: l.b, h: l.h, r: 0, px: l.x, py: l.y }; } const k = api.mass(id); return { x: k.x, y: k.y, b: k.b, h: k.h, r: k.lage.r, px: k.lage.x, py: k.lage.y }; }
   const offen = id => AN.zu[AN.format][id] !== true;
   function setzen(id, l) { if (!istF(id)) { if (l) (S.lagen[AN.format] ||= {})[id] = l; else delete (S.lagen[AN.format] || {})[id]; api.setze(id, l); if (id === 'logo') for (const x of ['banner']) zeichnen(x); } zeichnen(id); }
   async function speichern(id, l, vorher) {
-    if (vorher !== undefined) { AN.zurueck.push([id, vorher]); if (AN.zurueck.length > 60) AN.zurueck.shift(); } undo.disabled = !AN.zurueck.length;
+    if (vorher !== undefined) { AN.zurueck.push([[id, vorher]]); if (AN.zurueck.length > 60) AN.zurueck.shift(); } undo.disabled = !AN.zurueck.length;
     const r = await post('/api/lage', { format: AN.format, id, lage: l }).catch(() => null), d = r && (await r.json().catch(() => ({}))); if (!r || !r.ok) { toast((d && d.fehler) || 'Speichern hat nicht geklappt', 'warn'); return; }
     if (istF(id)) S.hinten = d.hinten; zeichnen(id); if (id === AN.wahl) detailZeigen();
   }
   const gespeichert = id => { if (istF(id)) return fWerte(id); const l = (S.lagen[AN.format] || {})[id]; return l ? { ...l } : null; };
-  function rueckgaengig() { const z = AN.zurueck.pop(); if (!z) return; const [id, l] = z; AN.wahl = id; AN.zu[AN.format][id] = false; if (!istF(id)) { api.zeige(id, true); setzen(id, l); } speichern(id, l); listeZeigen(); }
+  function rueckgaengig() { const z = AN.zurueck.pop(); if (!z) return; AN.wahl = z[0][0]; for (const [id, l] of z) { if (id === AN.wahl) { AN.zu[AN.format][id] = false; if (!istF(id)) api.zeige(id, true); } if (!istF(id)) setzen(id, l); } alleSpeichern(z); listeZeigen(); }
+  async function alleSpeichern(paare, vorher) { if (vorher) { AN.zurueck.push(vorher); if (AN.zurueck.length > 60) AN.zurueck.shift(); } for (const [id, l] of paare) await speichern(id, l); }   // ein Schritt für „Rückgängig“
 
   function zeichnen(id) {
     if (!api) return; const b = boxen[id]; if (!b) return; const an = offen(id); b.style.display = an ? '' : 'none'; if (!an) return;
     const r = rechteck(id), px = v => v.toFixed(2) + '%'; b.style.left = px(r.x); b.style.top = px(r.y); b.style.width = px(r.b); b.style.height = px(r.h);
     b.style.transformOrigin = r.b && r.h ? ((r.px - r.x) / r.b * 100) + '% ' + ((r.py - r.y) / r.h * 100) + '%' : ''; b.style.transform = r.r ? `rotate(${r.r}deg)` : '';
-    b.style.zIndex = id === AN.wahl ? 900 : Math.max(1, 800 - Math.round(r.b * r.h / 13)); b.classList.toggle('on', id === AN.wahl); b.classList.toggle('unten', r.y < 5);
+    b.style.zIndex = id === AN.wahl ? 900 : Math.max(1, 800 - Math.round(r.b * r.h / 13)); b.classList.toggle('on', id === AN.wahl); b.classList.toggle('unten', r.y < 5); b.classList.toggle('mit', id !== AN.wahl && !!AN.wahl && mitVon(AN.wahl).includes(id));
+    if (id === 'mon') {   // schräges Viereck statt Rechteck, mit Beispieltext
+      const e = lageJetzt(id).e, bw = r.b / 100 * buehne.clientWidth, bh = r.h / 100 * buehne.clientHeight, q = [e[0], e[1], 100 + e[2], e[3], e[4], 100 + e[5], 100 + e[6], 100 + e[7]], pr = b.querySelector('.an-probe');
+      b.querySelector('polygon').setAttribute('points', [[0, 1], [2, 3], [6, 7], [4, 5]].map(([i, j]) => q[i] + ',' + q[j]).join(' ')); Object.assign(pr.style, { width: bw + 'px', height: bh + 'px', fontSize: Math.max(6, Math.min(bh / 7, bw / 13)) + 'px', transform: anSchraeg(bw, bh, q.map((v, i) => v / 100 * (i % 2 ? bh : bw))) });
+      b.querySelectorAll('.an-griff.vier').forEach((g, i) => { g.style.left = q[2 * i] + '%'; g.style.top = q[2 * i + 1] + '%'; g.style.display = AN.eckenEinzeln ? '' : 'none'; }); for (const k of ['ol', 'or', 'ul', 'ur']) b.querySelector('.an-griff.' + k).style.display = AN.eckenEinzeln ? 'none' : '';
+    }
   }
   function alleZeichnen() { if (api) for (const x of liste) zeichnen(x.id); }
   function waehlen(id) { AN.wahl = id; alleZeichnen(); listeZeigen(); detailZeigen(); }
 
   // ---- Ziehen ----
   function start(e, id, art, sx = 0, sy = 0) {
-    if (e.button) return; e.preventDefault(); e.stopPropagation(); if (AN.wahl !== id) waehlen(id); buehne.focus({ preventScroll: true });
-    const l = lageJetzt(id), r = rechteck(id), box = buehne.getBoundingClientRect(); zug = { id, art, sx, sy, l, r, x0: e.clientX, y0: e.clientY, box, vorher: gespeichert(id), neu: null, zeiger: e.pointerId };
+    if (e.button) return; e.preventDefault(); e.stopPropagation(); if (tastZeit) tastFertig(); if (AN.wahl !== id) waehlen(id); buehne.focus({ preventScroll: true });
+    const l = lageJetzt(id), r = rechteck(id), box = buehne.getBoundingClientRect(); zug = { id, art, sx, sy, l, r, x0: e.clientX, y0: e.clientY, box, vorher: gespeichert(id), neu: null, zeiger: e.pointerId, mit: ['schieben', 'ecke'].includes(art) ? mitVon(id).map(k => ({ id: k, l: lageJetzt(k), vorher: gespeichert(k) })) : [], mitNeu: {} };
     zug.mitte = { x: box.left + r.px / 100 * box.width, y: box.top + r.py / 100 * box.height }; zug.w0 = Math.atan2(e.clientY - zug.mitte.y, e.clientX - zug.mitte.x); try { griffe.setPointerCapture(e.pointerId); } catch {}
   }
   function bewegen(e) {
@@ -1069,6 +1087,8 @@ function ansichtPage(m) {
         const tx = suche(n.x, [[50 - mx, 50], [3 + r.px - r.x, 3], [97 - (r.x + r.b - r.px), 97], ...andere.map(o => [o.x + o.b / 2 - mx, o.x + o.b / 2])], nah), ty = suche(n.y, [[50 - my, 50], [3 + r.py - r.y, 3], [97 - (r.y + r.h - r.py), 97], ...andere.map(o => [o.y + o.h / 2 - my, o.y + o.h / 2])], nahY);
         if (tx) { n.x = grenze(tx[0]); linieX.style.cssText = `display:block;left:${tx[1]}%`; } if (ty) { n.y = grenze(ty[0]); linieY.style.cssText = `display:block;top:${ty[1]}%`; }
       }
+    } else if (art === 'vier') {   // eine Ecke des Wand-Monitors; umklappen geht nicht
+      const v = [...l.e]; v[2 * sx] = Math.round((v[2 * sx] + dx / l.b * 100) * 100) / 100; v[2 * sx + 1] = Math.round((v[2 * sx + 1] + dy / l.h * 100) * 100) / 100; if (!anEckenGut(v)) return; n.e = v;
     } else if (art === 'drehen') {
       let w = (l.r || 0) + (Math.atan2(e.clientY - zug.mitte.y, e.clientX - zug.mitte.x) - zug.w0) * 180 / Math.PI; w = ((w + 540) % 360) - 180; if (rasten) { const z = Math.round(w / 15) * 15; if (Math.abs(z - w) < 3) w = z; } n.r = w;
     } else {   // Größe: der Griff folgt dem Zeiger, die gegenüberliegende Seite bleibt stehen (auch gedreht)
@@ -1081,49 +1101,74 @@ function ansichtPage(m) {
       }
       n.x = grenze(l.x + (vx * Math.cos(a) - vy * Math.sin(a)) / box.width * 100); n.y = grenze(l.y + (vx * Math.sin(a) + vy * Math.cos(a)) / box.height * 100);
     }
-    zug.neu = n; setzen(id, istF(id) ? null : n); if (istF(id)) zeichnen(id); detailZeigen();
+    if (zug.mit.length && art === 'schieben') for (const k of ['x', 'y']) { let d = n[k] - l[k]; for (const o of zug.mit) d = Math.max(-o.l[k], Math.min(100 - o.l[k], d)); n[k] = l[k] + d; }   // Abstände bleiben auch am Rand gleich
+    zug.neu = n; if (zug.mit.length) mitBewegen(l, n, art === 'ecke'); setzen(id, istF(id) ? null : n); if (istF(id)) zeichnen(id); detailZeigen();
+  }
+  function mitBewegen(l, n, groesse) {   // Verbundene um dieselbe Strecke verschieben bzw. um denselben Faktor vergrößern
+    const k = !groesse ? 1 : istF(zug.id) ? Math.sqrt((n.b / l.b) * (n.h / l.h)) : n.s / l.s, g = v => Math.max(0, Math.min(100, v));
+    for (const o of zug.mit) { const w = { ...o.l, x: g(n.x + (o.l.x - l.x) * k), y: g(n.y + (o.l.y - l.y) * k) }; if (groesse) { if (istF(o.id)) { w.b = Math.max(3, Math.min(100, o.l.b * k)); w.h = Math.max(3, Math.min(100, o.l.h * k)); } else w.s = Math.max(.2, Math.min(5, o.l.s * k)); } zug.mitNeu[o.id] = w; setzen(o.id, w); }
   }
   function ende(e) {
     if (!zug || (e && e.pointerId !== zug.zeiger)) return; const z = zug; linieX.style.display = linieY.style.display = 'none';
-    if (e && e.type === 'pointercancel' && z.neu) { zug = null; if (!istF(z.id)) setzen(z.id, z.vorher); else zeichnen(z.id); return detailZeigen(); }
-    if (z.neu) speichern(z.id, z.neu, z.vorher).finally(() => { if (zug === z) zug = null; zeichnen(z.id); }); if (!z.neu || !istF(z.id)) zug = null;
+    if (e && e.type === 'pointercancel' && z.neu) { zug = null; for (const o of [z, ...z.mit]) if (!istF(o.id)) setzen(o.id, o.vorher); else zeichnen(o.id); return detailZeigen(); }
+    const alle = [z, ...z.mit]; if (z.neu) alleSpeichern([[z.id, z.neu], ...z.mit.map(o => [o.id, z.mitNeu[o.id]])], alle.map(o => [o.id, o.vorher])).finally(() => { if (zug === z) zug = null; for (const o of alle) zeichnen(o.id); }); if (!z.neu || !alle.some(o => istF(o.id))) zug = null;
   }
   griffe.addEventListener('pointermove', bewegen); griffe.addEventListener('pointerup', ende); griffe.addEventListener('pointercancel', ende);
   griffe.addEventListener('pointerdown', e => { if (e.target === griffe) waehlen(''); });
-  let tastZeit = null, tastVor;
+  let tastZeit = null, tastVor = null, tastId = '';
   buehne.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return rueckgaengig(); } const id = AN.wahl, p = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || !p || !api || zug) return; e.preventDefault();
-    const l = lageJetzt(id), w = e.shiftKey ? 2 : .25; if (!tastZeit) tastVor = gespeichert(id); l.x = Math.max(0, Math.min(100, l.x + p[0] * w)); l.y = Math.max(0, Math.min(100, l.y + p[1] * w)); wertSetzen(id, l, true);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return rueckgaengig(); } const id = AN.wahl, p = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || !p || !api || (zug && zug.zeiger !== -1)) return; e.preventDefault();
+    const l = lageJetzt(id), w = e.shiftKey ? 2 : .25; l.x = Math.max(0, Math.min(100, l.x + p[0] * w)); l.y = Math.max(0, Math.min(100, l.y + p[1] * w)); wertSetzen(id, l);
   });
-  function wertSetzen(id, l, warten) {   // Tastatur und Zahlenfelder
-    if (istF(id)) { zug = { id, neu: l, zeiger: -1 }; zeichnen(id); } else setzen(id, l); if (!tastZeit && !warten) tastVor = tastVor === undefined ? gespeichert(id) : tastVor; clearTimeout(tastZeit);
-    tastZeit = setTimeout(() => { tastZeit = null; const v = tastVor; tastVor = undefined; if (zug && zug.zeiger === -1) zug = null; if (istF(id)) for (const [k, w] of [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h]]) S.hinten[id + (quer ? 'Q' : '') + k] = w; speichern(id, l, v === undefined ? null : v); }, 350);
+  function wertSetzen(id, l) {   // Tastatur und Zahlenfelder
+    if (tastZeit && tastId !== id) tastFertig(); const alt = lageJetzt(id), mit = mitVon(id); if (!tastZeit) { tastVor = [id, ...mit].map(k => [k, gespeichert(k)]); tastId = id; }
+    const neu = { [id]: l }; for (const k of mit) { const o = lageJetzt(k), g = v => Math.max(0, Math.min(100, v)); neu[k] = { ...o, x: g(o.x + l.x - alt.x), y: g(o.y + l.y - alt.y) }; }
+    zug = { id, neu: l, mit: [], mitNeu: neu, zeiger: -1 }; for (const [k, w] of Object.entries(neu)) setzen(k, w); clearTimeout(tastZeit); tastZeit = setTimeout(tastFertig, 350);
+  }
+  function tastFertig() {
+    clearTimeout(tastZeit); tastZeit = null; const z = zug, v = tastVor; tastVor = null; if (!z || z.zeiger !== -1) return; zug = null;
+    for (const [k, w] of Object.entries(z.mitNeu)) if (istF(k)) { const q = k + (quer ? 'Q' : ''); Object.assign(S.hinten, { [q + 'X']: w.x, [q + 'Y']: w.y, [q + 'Breite']: w.b, [q + 'Hoehe']: w.h, ...(w.e ? { [q + 'Ecken']: w.e.join(' ') } : {}) }); }
+    alleSpeichern(Object.entries(z.mitNeu), v);
   }
 
   // ---- Liste und Werte ----
   function listeZeigen() {
-    const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–');
-      return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name), auge); };
+    const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–'), kn = AN.kette[AN.format].includes(x.id), kette = h('button', { class: 'an-kette' + (kn ? ' an' : ''), 'aria-pressed': String(kn), 'aria-label': x.name + (kn ? ' nicht mehr verbinden' : ' mit anderen verbinden'), title: 'Verbundene Teile (🔗) bewegen sich zusammen', onclick: e => { e.stopPropagation(); const K = AN.kette[AN.format]; if (kn) K.splice(K.indexOf(x.id), 1); else K.push(x.id); anKetteMerken(); alleZeichnen(); listeZeigen(); } }, '🔗');
+      return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name), kette, auge); };
     const t = (n, l) => (l.length ? [h('h3', {}, n), ...l.map(zeile)] : []);
-    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Fenster im Hintergrund', liste.filter(x => istF(x.id))), h('p', { class: 'hint' }, 'Das Auge blendet nur hier in der Ansicht aus. Im Stream schaltest du am Tablet.'));
+    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Fenster im Hintergrund', liste.filter(x => istF(x.id))), h('p', { class: 'hint' }, '🔗 an zwei oder mehr Teilen: Schieben und Eckengriffe gelten für alle verbundenen. Oben mit einem Häkchen abschaltbar.'), h('p', { class: 'hint' }, 'Das Auge blendet nur hier in der Ansicht aus. Im Stream schaltest du am Tablet.'));
   }
   function umschalten(id, an) { AN.zu[AN.format][id] = !an; if (!istF(id)) api.zeige(id, an); if (!an && AN.wahl === id) AN.wahl = ''; alleZeichnen(); listeZeigen(); detailZeigen(); }
   function detailZeigen() {
-    const x = liste.find(y => y.id === AN.wahl); if (!x) { detail.replaceChildren(h('b', {}, 'Nichts ausgewählt'), h('p', { class: 'hint' }, 'Tippe im Bild oder in der Liste etwas an.')); return; } if (detail.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && !zug) return;
+    const x = liste.find(y => y.id === AN.wahl); if (!x) { detail.replaceChildren(h('b', {}, 'Nichts ausgewählt'), h('p', { class: 'hint' }, 'Tippe im Bild oder in der Liste etwas an.')); return; } if (detail.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName) && !zug) return;
     const l = lageJetzt(x.id), feld = (name, k, faktor, min, max, einheit) => { const i = h('input', { type: 'number', value: String(Math.round(l[k] * faktor * 10) / 10), min, max, step: '0.5' }); i.onchange = () => { const v = Number(i.value); if (i.value === '' || !Number.isFinite(v)) return; i.blur(); wertSetzen(x.id, { ...lageJetzt(x.id), [k]: Math.max(min, Math.min(max, v)) / faktor, ...(istF(x.id) && x.id !== 'mon' && k === 'h' ? { format: 'frei' } : {}) }); }; return h('label', { class: 'an-wert' }, h('span', {}, name), i, h('small', {}, einheit)); };
     const eigen = istF(x.id) || !!(S.lagen[AN.format] || {})[x.id];
     detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
-      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Sitzt im Bildschirm der Zockerbude. Verschieben lohnt sich nur, wenn du einen anderen Hintergrund nutzt.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
+      ...(!istF(x.id) && x.id !== 'silv' ? [auftrittFeld(x)] : []), ...(x.id === 'mon' ? [h('div', { class: 'tabs' }, ...[[true, 'Ecken einzeln (schräg)'], [false, 'Ecken zusammen (Größe)']].map(([w, t]) => h('button', { class: AN.eckenEinzeln === w ? 'on' : '', onclick: () => { AN.eckenEinzeln = w; zeichnen('mon'); detailZeigen(); } }, t))), h('button', { class: 'b', onclick: () => wertSetzen('mon', { ...lageJetzt('mon'), e: [0, 0, 0, 0, 0, 0, 0, 0] }) }, 'Gerade ausrichten')] : []),
+      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Was läuft gerade“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
       h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: async () => { const v = gespeichert(x.id); if (!istF(x.id)) setzen(x.id, null); await speichern(x.id, null, v); detailZeigen(); } }, 'Auf Standard'));
+  }
+
+  // ---- Auftritt: wie und wann erscheint sie? ----
+  function auftrittFeld(x) {
+    const S2 = (S.auftritt ||= { hoch: {}, quer: {} })[AN.format], a = { art: 'blenden', alle: 0, sek: 10, ...(S2[x.id] || {}) }, frisch = p => ({ art: 'blenden', alle: 0, sek: 10, ...((S.auftritt[AN.format] || {})[x.id] || {}), ...p }), takt = (S.taktTeile || []).includes(x.id);
+    const sichern = async p => { const neu = S.auftritt[AN.format][x.id] = frisch(p); const r = await post('/api/auftritt', { format: AN.format, id: x.id, auftritt: neu }).catch(() => null), d = r && (await r.json().catch(() => ({}))); if (!r || !r.ok) return toast((d && d.fehler) || 'Speichern hat nicht geklappt', 'warn'); S.auftritt = d.auftritt; toast('✓ Gespeichert'); detailZeigen(); };
+    const wahl = (id, werte, wert, fn) => { const s = h('select', { id }, ...werte.map(([v, t]) => h('option', { value: v }, t))); s.value = wert; s.onchange = () => { const v = s.value; s.blur(); fn(v); }; return s; };
+    const zahl = (id, name, wert, min, max, fn) => { const i = h('input', { type: 'number', id, value: String(wert), min, max, step: '1' }); i.onchange = () => { const v = Math.round(Number(i.value)); if (!Number.isFinite(v)) return; i.blur(); fn(Math.max(min, Math.min(max, v))); }; return h('label', { class: 'an-wert' }, h('span', {}, name), i, h('small', {}, 's')); };
+    return h('div', { class: 'an-auftritt' }, h('label', {}, 'Erscheint', wahl('anArt', [['blenden', 'blendet ein'], ['links', 'fährt von links ein'], ['rechts', 'fährt von rechts ein'], ['oben', 'fährt von oben ein'], ['unten', 'fährt von unten ein']], a.art, v => { api.probe(x.id, v); sichern({ art: v }); })),
+      ...(takt ? [h('label', {}, 'Wann', wahl('anWann', [['dauernd', 'dauernd zu sehen'], ['takt', 'in festem Abstand']], a.alle ? 'takt' : 'dauernd', v => sichern({ alle: v === 'takt' ? 60 : 0, sek: 10 })))] : []),
+      ...(takt && a.alle ? [h('div', { class: 'an-werte' }, zahl('anAlle', 'Kommt alle', a.alle, 10, 300, v => sichern({ alle: v })), zahl('anSek', 'Bleibt', a.sek, 3, a.alle - 2, v => sichern({ sek: v })))] : []),
+      h('p', { class: 'hint' }, x.id === 'top' ? 'Wechsel und Pause stellst du unter „Animationen & Einblendungen“ → „Top 3“ ein.' : x.id === 'ziel' && !a.alle ? 'Mehrere Ziele im Wechsel legst du unter „Animationen & Einblendungen“ → „Tagesziel“ an.' : x.id === 'tafel' ? 'Den Abstand stellst du unter „Glücksrad & Mitmachen“ ein.' : !takt ? 'Kommt von selbst, sobald etwas passiert.' : a.alle ? 'Der Schalter am Tablet muss dafür an sein.' + (['sp', 'glas'].includes(x.id) ? ' Kommt etwas Neues, erscheint es sofort.' : '') : ''), h('button', { class: 'b', onclick: () => api.probe(x.id, a.art) }, '▶ Ansehen'));
   }
 
   rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; if (!a) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
     api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER.map(([id, name, ico]) => ({ id, name, ico }))]; AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])]));
     for (const x of a.liste()) a.zeige(x.id, x.da && offen(x.id)); griffe.replaceChildren();
     for (const x of liste) {
-      const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));
+      const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; if (x.id === 'mon') { const n = 'http://www.w3.org/2000/svg', v = document.createElementNS(n, 'svg'); v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('class', 'an-vier'); v.append(document.createElementNS(n, 'polygon')); b.classList.add('vier'); b.prepend(v, h('div', { class: 'an-probe' }, '🏆 Danke an euch!', h('br'), 'Anna · 5× Rose', h('br'), 'Ben · 100 Bits')); } b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));
       const griff = (k, art, sx, sy, t) => { const g = h('i', { class: 'an-griff ' + k, title: t }); g.addEventListener('pointerdown', e => start(e, x.id, art, sx, sy)); b.append(g); };
       for (const [k, sx, sy] of [['ol', -1, -1], ['or', 1, -1], ['ul', -1, 1], ['ur', 1, 1]]) griff(k, 'ecke', sx, sy, 'Größe'); const seiten = istF(x.id) ? 'bh' : x.kasten || ''; if (seiten.includes('b')) { griff('l', 'seite', -1, 0, 'Breite'); griff('r', 'seite', 1, 0, 'Breite'); } if (seiten.includes('h')) { griff('o', 'seite', 0, -1, 'Höhe'); griff('u', 'seite', 0, 1, 'Höhe'); } if (!istF(x.id)) griff('dreh', 'drehen', 0, 0, 'Drehen');
+      if (x.id === 'mon') for (let i = 0; i < 4; i++) { const g = h('i', { class: 'an-griff vier', title: 'Ecke ziehen' }); g.addEventListener('pointerdown', e => start(e, 'mon', 'vier', i)); b.append(g); }
       boxen[x.id] = b; griffe.append(b);
     }
     passen(); alleZeichnen(); listeZeigen(); detailZeigen(); undo.disabled = !AN.zurueck.length; window.MM_AN = { rechteck, bereit: true }; for (const ms of [300, 1200]) setTimeout(() => { if (rahmen.isConnected && !zug) alleZeichnen(); }, ms); }; warte(); };

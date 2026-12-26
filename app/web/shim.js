@@ -24,7 +24,7 @@
   window.MM_START = async function (start) {
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
     Overlay.data = s[BEREICH] || {}; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
-    window.MM_LAGEN = s.lagen || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
+    window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) Overlay.data.lautstaerke = 0;
     start(); if (ANSICHT) return;
     let busy = () => window.MM && window.MM.busy && window.MM.busy();
@@ -36,8 +36,9 @@
       es.addEventListener('hallo', e => { const d = JSON.parse(e.data);
         // Neuer Programmstand (Update) → Seite neu laden, sobald nichts läuft (sonst lief alter Code weiter, bis man in OBS neu lädt)
         if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+      es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
-      es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
+      es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));

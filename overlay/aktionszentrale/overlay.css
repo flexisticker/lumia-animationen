@@ -123,3 +123,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .skz i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; background: #4a3f66; color: #fff; } .skz.ok i { background: #1f9d57; } .skz.gelb i { background: #ffb020; color: #1b1200; } .skz.rot i { background: #ff4d5e; }
 .nf.clip.bereit { box-shadow: inset 0 0 0 2px #3ddc84; } .cliplist { display: grid; gap: 6px; }
 @media (max-width: 640px) { .skfeld { top: 110px; left: 8px; width: calc(100% - 16px); } }
+
+.leeren { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; opacity: .92; }
+.leeren button { min-height: 44px; padding: 0 14px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.leeren button[data-sicher] { background: #b3261e; border-color: #b3261e; color: #fff; }

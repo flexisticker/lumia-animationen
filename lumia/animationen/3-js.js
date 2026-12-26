@@ -781,8 +781,8 @@ function bonWeiter() {
   z.style.transition = `height ${sek}s steps(${Math.max(6, Math.round(sek * 22))})`; void z.offsetHeight; z.style.height = h + 'px';
   setTimeout(() => { z.style.transition = ''; z.style.height = 'auto'; bonBox.classList.remove('druckt'); bonLaeuft = false; bonWeiter(); }, sek * 1000 + 250);
 }
-function bonDrucken(e) { if (D.spArt === 'extern' || !e) return; if (bonReihe.length > 25) bonReihe.shift(); bonReihe.push(e); bonWeiter(); }
-if (D.spArt !== 'extern' && window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { for (const e of (d.letzte || []).slice(0, 8)) bonRolle.prepend(bonZettel(e)); }).catch(() => {});   // nach Neuladen: letzte Zettel hängen noch da
+function bonDrucken(e) { if (D.spArt === 'extern' || !e) return; if (bonReihe.length > 25) bonReihe.shift(); bonReihe.push(e); aufWecken('sp'); bonWeiter(); }
+if (D.spArt !== 'extern' && window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { for (const e of (d.letzte || []).filter(e => e.at > (d.bonAb || 0)).slice(0, 8)) bonRolle.prepend(bonZettel(e)); }).catch(() => {});   // nach Neuladen: letzte Zettel hängen noch da
 function spUpdate() {
   const wann = spG('Wann') || 'aus';
   const extern = D.spArt === 'extern', show = (!extern || !!D.spUrl) && (spZwang === true || spZwang === false ? spZwang : (wann === 'immer' || wann === artJetzt() || (wann === 'knopf' && spManual)));
@@ -825,8 +825,18 @@ const zielBox = document.getElementById('ziel'), zD = (k, d) => D[(FORMAT === 'q
 }
 const zielZahl = n => Math.round(Number(n) || 0).toLocaleString('de-DE');
 const zielFuellen = (t, z, ziel) => String(t || '').replace(/\{ZIEL\}/g, zielZahl(ziel ?? z.ziel)).replace(/\{EINHEIT\}/g, z.einheit || '').replace(/\{STUFE\}/g, String((z.stufe || 0) + 1));
-function zielZeigen(z) {
-  z = z && z[FORMAT === 'quer' ? 'quer' : 'hoch']; if (!z || typeof z !== 'object') return;
+let zielListe = [], zielNr = 0, zielT = null, zielWZ = 0;
+function zielZeigen(info) {   // mehrere Ziele je Format laufen im Wechsel; ein geschafftes kommt sofort dran
+  const z = info && info[FORMAT === 'quer' ? 'quer' : 'hoch']; if (!z || typeof z !== 'object') return;
+  const art = (zielListe[zielNr] || {}).art, alle = Array.isArray(z.liste) && z.liste.length ? z.liste : [z]; zielListe = alle; zielNr = Math.max(0, alle.findIndex(x => x.art === art));
+  const fertig = alle.findIndex(x => x.feier); if (fertig >= 0) zielNr = fertig; zielMalen(alle[zielNr]); for (const x of alle) if (x.feier && x !== alle[zielNr]) zielFeiern(x);
+  const w = z.an && alle.length > 1 ? (z.wechsel || 15) * 1000 : 0; if (w !== zielWZ || fertig >= 0) { zielWZ = w; clearInterval(zielT); zielT = w ? setInterval(zielWechseln, w) : null; }
+}
+function zielWechseln() {
+  if (zielListe.length < 2) return; zielBox.classList.add('wechselt');
+  setTimeout(() => { zielNr = (zielNr + 1) % zielListe.length; zielMalen({ ...zielListe[zielNr], feier: 0 }); zielBox.classList.remove('wechselt'); if (!LAGEN.ziel.huelle.classList.contains('zeitweg')) einfahren('ziel', true, aufVon('ziel').art); }, 420);
+}
+function zielMalen(z) {
   zielBox.classList.toggle('show', !!z.an);
   const spanne = Math.max(1, (z.ziel || 1) - (z.vorher || 0));
   const anteil = z.geschafft ? 1 : Math.max(0, Math.min(1, ((z.wert || 0) - (z.vorher || 0)) / spanne));
@@ -834,8 +844,12 @@ function zielZeigen(z) {
   zielBox.querySelector('.ziel-titel').replaceChildren(...(PF_ICON[z.plattform] ? [pfIcon(z.plattform)] : []), zielFuellen(zD('Titel', '🎯 Tagesziel: {ZIEL} {EINHEIT}'), z));
   zielBox.querySelector('.ziel-zahl').textContent = z.geschafft ? '✓ ' + zielZahl(z.wert) : zielZahl(z.wert) + ' / ' + zielZahl(z.ziel);
   if (z.feier && z.an) {
-    zielBox.classList.remove('feier'); void zielBox.offsetWidth; zielBox.classList.add('feier');
-    setTimeout(() => zielBox.classList.remove('feier'), 2600);
+    aufWecken('ziel'); zielBox.classList.remove('feier'); void zielBox.offsetWidth; zielBox.classList.add('feier');
+    setTimeout(() => zielBox.classList.remove('feier'), 2600); zielFeiern(z);
+  }
+}
+function zielFeiern(z) {
+  if (z.an) {
     const anim = entryById(zD('Anim') || 'likeziel');
     if (anim && !z.ohneAnim) enqueue({ anim, user: '🎯 Ziel geschafft!', text: zielFuellen(zD('Text', '{ZIEL} {EINHEIT} – danke euch! 🎉'), z, z.feier), amount: 1, plattform: z.plattform || '' });
   }
@@ -918,6 +932,8 @@ function extraZeigen(x) {
   }
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
   if (x.typ === 'glas') return glasNeu(x);
+  if (x.typ === 'top') return topNeu(x);
+  if (x.typ === 'bonleer') { bonReihe.length = 0; bonRolle.replaceChildren(); return; }
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
   if (x.typ === 'tafel') return tafelZeigen(x);
@@ -1140,10 +1156,48 @@ function glasNeu(x) {
   }
   Object.assign(glasStand, { nr: x.nr, gesamt: x.gesamt }); glasIds += (glasIds ? ',' : '') + x.neu.map(s => s.id).join(); glasText();
   if (!glasBox.classList.contains('show')) { for (const s of x.neu) glasReihe.push(s); if (x.voll) { glasReihe.length = 0; glasT.length = 0; glasIds = ''; } return; }
-  glasReihe.push(...x.neu); glasAn();
+  glasReihe.push(...x.neu); if (x.neu.length) aufWecken('glas'); glasAn();
   if (x.voll) { glasIds = ''; const platzen = () => { if (glasReihe.length) return setTimeout(platzen, 200); glasBox.classList.add('wackelt'); setTimeout(() => { glasBox.classList.remove('wackelt'); for (const k of glasT) { k.px = k.x - (Math.random() - .5) * 1.6; k.py = k.y + 3 + Math.random() * 2.6; } glasPlatzt = 90; glasAn(); }, 1450); }; setTimeout(platzen, 900); }
 }
 addEventListener('resize', () => glasMalen());
+
+// ---------- Top 3: Listen laufen nacheinander durch, auf Wunsch im Wechsel mit Tagesziel, Glas und Bondrucker ----------
+var topBox = document.getElementById('top'), topStand = null, topJetzt = '', topT = null, topRunde = false, topWarte = null;
+const TOP_TEXT = { unterstuetzer: '🏆 Top {N} Unterstützer', liker: '❤️ Top {N} Liker', muenzen: '🎁 Top {N} Geschenke', bits: '💎 Top {N} Bits' }, TOP_STD = FORMAT === 'quer' ? ['unterstuetzer', 'bits'] : ['unterstuetzer', 'liker'], TOP_MIT = { ziel: '#ziel', glas: '#glas', sp: '#sp' };
+const topD = (k, d) => D[(FORMAT === 'quer' ? 'topQ' : 'top') + k] ?? d;
+{ const s = topBox.style; s.setProperty('--toX', num(topD('X'), FORMAT === 'quer' ? 14 : 74) + '%'); s.setProperty('--toY', num(topD('Y'), FORMAT === 'quer' ? 28 : 34) + '%'); }
+const topZahl = () => Math.max(1, Math.min(10, Math.round(num(D.topAnzahl, 3))));
+function topGroesse() {   // Schrift richtet sich nach Breite, Höhe und Anzahl der Plätze, damit immer alle Zeilen hineinpassen
+  const l = lageVon('top') || {}, q = FORMAT === 'quer', f = num(topD('Groesse'), 100) / 100, t = num(D.topSchrift, 100) / 100, em = 3.6 + 3.05 * topZahl(), H = innerHeight, b = l.b ? l.b / 100 * innerWidth : (q ? Math.min(.24 * innerWidth, .44 * H) : Math.min(.46 * innerWidth, .27 * H)) * f;
+  const fs = Math.min((l.h ? l.h / 100 : q ? .48 : .32) * H / em, l.b || l.h ? b / 14 * t : (q ? .025 : .0175) * H * f * t); Object.assign(topBox.style, { width: b.toFixed(1) + 'px', height: l.h ? (l.h / 100 * H).toFixed(1) + 'px' : '', fontSize: fs.toFixed(2) + 'px' });
+}
+addEventListener('resize', topGroesse);
+function topListen() { return Object.keys(TOP_TEXT).filter(a => topD('_' + a, TOP_STD.includes(a)) && topStand && ((topStand[FORMAT] || {})[a] || []).length); }
+function topPausieren(ausser) { for (const id of Object.keys(TOP_MIT)) if (LAGEN[id].huelle) LAGEN[id].huelle.classList.toggle('pausiert', ausser !== null && !!topD('_mit_' + id, false) && id !== ausser); }
+function topMalen(art) {
+  const l = topStand[FORMAT][art];
+  topBox.replaceChildren(el('h3', '', String(D['topTitel_' + art] || TOP_TEXT[art]).replace('{N}', String(topZahl()))), ...l.map((u, i) => {
+    const z = el('div', 'top-zeile p' + (i + 1)), b = el('div', 'top-bild', [...String(u.name)][0] || '?'), n = el('div', 'top-name'), t = el('div'); const ico = pfIcon(u.plattform, 'i'); if (ico) n.append(ico); n.append(el('span', '', u.name)); t.style.minWidth = 0; t.append(n, el('div', 'top-wert', u.text));
+    if (/^https:\/\//.test(u.bild || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.onload = () => b.replaceChildren(im); im.src = u.bild; }
+    z.append(el('div', 'top-platz' + (i > 2 ? ' zahl' : ''), ['🥇', '🥈', '🥉'][i] || (i + 1) + '.'), b, t); return z; }));
+}
+function topAus() { clearTimeout(topT); clearTimeout(topWarte); topT = null; topJetzt = ''; topRunde = false; topBox.classList.remove('show'); topPausieren(null); }
+function topWeiter() {   // nächste Station; alles über Namen statt Nummern, weil Listen unterwegs dazukommen können
+  clearTimeout(topT); topT = null; const an = !!(topStand && topStand.an), listen = topListen(); if ((!an && !topRunde) || !listen.length) { topAus(); return; }
+  const pause = Math.max(0, num(D.topPauseSek, 0)) * 1000, mit = topRunde || pause ? [] : Object.keys(TOP_MIT).filter(id => topD('_mit_' + id, false) && document.querySelector(TOP_MIT[id]).classList.contains('show')), reihe = [...listen, ...mit], i = reihe.indexOf(topJetzt), sek = Math.max(4, num(D.topSek, 12)) * 1000;
+  if (i === reihe.length - 1 && (topRunde || pause)) { const r = topRunde; topAus(); if (an) topT = setTimeout(topWeiter, pause || (r ? 400 : sek)); return; }
+  const neu = reihe[(i + 1) % reihe.length], warIda = topJetzt === neu; topJetzt = neu; topT = setTimeout(topWeiter, sek); topPausieren(neu);
+  if (!listen.includes(neu)) { topBox.classList.remove('show'); return; }
+  if (warIda) { topMalen(neu); topBox.classList.add('show'); return; }
+  const war = topBox.classList.contains('show'); topBox.classList.remove('show'); clearTimeout(topWarte); topWarte = setTimeout(() => { if (topJetzt === neu) { topMalen(neu); topBox.classList.add('show'); } }, war ? 480 : 60);
+}
+function topNeu(x) {
+  const vorher = !!(topStand && topStand.an); topStand = x.stand;
+  if (x.runde) { topAus(); topRunde = true; topWeiter(); return; }
+  if (!topStand.an && !topRunde) { topAus(); return; }
+  if (!topT || (topStand.an && !vorher && !topRunde)) { topJetzt = ''; topWeiter(); return; }
+  if (topBox.classList.contains('show') && topJetzt) { if (topListen().includes(topJetzt)) topMalen(topJetzt); else topWeiter(); }
+}
 
 // ---------- Lage aus der Bildschirm-Ansicht (Studio): Mitte in %, Größe, Drehung; ohne Eintrag gelten die Standardwerte ----------
 function lageVon(id) { return ((window.MM_LAGEN || {})[FORMAT] || {})[id] || null; }
@@ -1157,6 +1211,7 @@ var LAGEN = {
   chat: { name: 'Chat', ico: '💬', el: '#chat', mess: '#chat', kasten: 'bh', anker: () => { const b = num(D.chatBreite, 60), r = num(D.chatX, 4), a = D.chatAusrichtung; return [a === 'mitte' ? 50 : a === 'rechts' ? Math.max(0, 100 - r - b) + b / 2 : r + b / 2, num(D.chatY, 52) + num(D.chatHoehe, 30) / 2]; }, nach: () => chatUpdate() },
   sp: { name: 'Bondrucker', ico: '🧾', el: '#sp', mess: '#sp', kasten: 'bh', anker: () => [num(spG('X'), 3) + num(spG('Breite'), 32) / 2, num(spG('Y'), 20) + num(spG('Hoehe'), 60) / 2], nach: () => spUpdate() },
   glas: { name: 'Danke-Glas', ico: '🫙', el: '#glas', mess: '#glas', anker: () => [qq ? 68 : 80, qq ? 78 : 85], nach: () => glasMalen() },
+  top: { name: 'Top 3 (Unterstützer, Liker …)', ico: '🏆', el: '#top', mess: '#top', kasten: 'bh', anker: () => [num(topD('X'), qq ? 14 : 74), num(topD('Y'), qq ? 28 : 34)], nach: () => topGroesse() },
   szene: { name: 'Ansagen (Pause, BRB …)', ico: '📣', el: '.scene-box', mess: '.scene-box', selten: 1, anker: () => [lgn('szeneX', 'szeneQX', 50), lgn('szeneY', 'szeneQY', 50)] },
   tafel: { name: 'Infotafel', ico: 'ℹ️', el: '#tafel', mess: '#tafel', selten: 1, anker: () => [num(D[qq ? 'tafelQX' : 'tafelX'], 50), num(D[qq ? 'tafelQY' : 'tafelY'], 50)] },
   rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
@@ -1178,6 +1233,30 @@ function lageAnwenden(id) {
 function lageAlle() { if (LAGEN && LAGEN.logo.huelle) for (const id of Object.keys(LAGEN)) lageAnwenden(id); }
 lageAlle(); if (window.Overlay) Overlay.on('lage', lageAlle);
 
+// ---------- Auftritt je Einblendung: einblenden oder einfahren, Dauer-Einblendungen auf Wunsch nur im Takt ----------
+const AUF_WEG = { links: '-105vw 0', rechts: '105vw 0', oben: '0 -105vh', unten: '0 105vh' }, AUF_T = {}, AUF_AN = {}, IN_ANSICHT = /[?&]ansicht=1/.test(location.search);
+const aufVon = id => ((window.MM_AUFTRITT || {})[FORMAT] || {})[id] || { art: 'blenden', alle: 0 };
+function einfahren(id, an, art, bleibt) {
+  const h = LAGEN[id].huelle, weg = AUF_WEG[art]; if (AUF_AN[id]) { AUF_AN[id].cancel(); AUF_AN[id] = null; } if (!weg) return;
+  const a = AUF_AN[id] = h.animate(an ? [{ translate: weg }, { translate: '0 0' }] : [{ translate: '0 0' }, { translate: weg }], { duration: 750, easing: an ? 'cubic-bezier(.16,.9,.3,1)' : 'cubic-bezier(.6,0,.9,.4)', fill: bleibt ? 'forwards' : 'none' });
+  if (!bleibt) a.onfinish = () => { if (AUF_AN[id] === a) AUF_AN[id] = null; };
+}
+function aufTakt(id) {   // sek zu sehen, Rest der Zeit weg
+  const a = aufVon(id), h = LAGEN[id].huelle; clearTimeout(AUF_T[id]); const war = h.classList.contains('zeitweg'); h.classList.remove('zeitweg'); if (war) einfahren(id, true, a.art); if (!a.alle) return;
+  AUF_T[id] = setTimeout(() => { einfahren(id, false, a.art, true); if (a.art === 'blenden') h.classList.add('zeitweg'); else setTimeout(() => { if (AUF_AN[id] && AUF_AN[id].playState !== 'idle') h.classList.add('zeitweg'); }, 760); AUF_T[id] = setTimeout(() => { h.classList.add('zeitweg'); aufTakt(id); }, Math.max(2, a.alle - a.sek) * 1000); }, a.sek * 1000);
+}
+function aufWecken(id) { if (!IN_ANSICHT && aufVon(id).alle && LAGEN[id].huelle.classList.contains('zeitweg')) aufTakt(id); }   // Neues (Zettel, Geschenk, Ziel geschafft) wartet nicht auf den Takt
+function aufAlle() { for (const id of Object.keys(LAGEN)) { const n = JSON.stringify(aufVon(id)); if (LAGEN[id].aufStand === n) continue; LAGEN[id].aufStand = n; aufTakt(id); } }
+if (!IN_ANSICHT) {
+  aufAlle(); if (window.Overlay) Overlay.on('auftritt', aufAlle);
+  for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
+    const e = document.querySelector(wahl); if (!e) continue; let da = e.classList.contains('show'); if (da) einfahren(id, true, aufVon(id).art);
+    new MutationObserver(() => { const n = e.classList.contains('show'); if (n === da) return; da = n; if (n && aufVon(id).alle) { LAGEN[id].huelle.classList.add('zeitweg'); aufTakt(id); } else if (!LAGEN[id].huelle.classList.contains('zeitweg')) einfahren(id, n, aufVon(id).art); }).observe(e, { attributes: true, attributeFilter: ['class'] });
+  }
+  for (const id of ['logo', 'banner']) if (!aufVon(id).alle) einfahren(id, true, aufVon(id).art);
+  new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) einfahren('name', true, aufVon('name').art); }).observe(document.getElementById('cards'), { childList: true });
+}
+
 // ---------- Bildschirm-Ansicht im Studio (?ansicht=1): Beispiel-Inhalte, das Studio misst und verschiebt sie ----------
 if (/[?&]ansicht=1/.test(location.search)) {
   document.body.classList.add('ansicht'); const zeig = s => document.querySelector(s).classList.add('show');
@@ -1187,6 +1266,7 @@ if (/[?&]ansicht=1/.test(location.search)) {
   D.chatAusblenden = 0; chatZwang = true; spZwang = true; D.spArt = 'eingebaut'; [['tiktok', 'Anna', 'Hallo zusammen!'], ['twitch', 'Ben', 'Wie geht es dir heute?'], ['youtube', 'Cleo', 'Tolles Spiel, viel Glück!'], ['tiktok', 'Dennis', 'Grüße aus Hamburg']].forEach(([p, n, x], i) => chatAdd({ id: 'a' + i, plattform: p, name: n, text: x }));
   for (const [i, n, t] of [['🌹', 'Anna', '5× Rose'], ['💎', 'Ben', '100 Bits'], ['➕', 'Cleo', 'folgt jetzt']]) bonRolle.append(bonZettel({ icon: i, name: n, text: t, plattform: 'tiktok', at: Date.now(), gross: 1 }));
   glasNeu({ stand: { an: true, nr: 1, gesamt: 24, stuecke: Array.from({ length: 24 }, (_, i) => ({ id: i, i: ['🌹', '💎', '🎁', '❤️', '🍦', '💜'][i % 6], r: [6, 8, 9, 7, 6, 10][i % 6] })) } });
+  topStand = { an: true, [FORMAT]: { unterstuetzer: [['Anna', '1.250 Münzen'], ['Ben', '2 Abos'], ['Cleo', '300 Bits'], ['Dennis', '250 Münzen'], ['Emma', '1 Abo'], ['Finn', '120 Bits'], ['Greta', '90 Münzen'], ['Hannes', '60 Bits'], ['Ida', '30 Münzen'], ['Jonas', '10 Bits']].slice(0, topZahl()).map(([name, text]) => ({ name, text, plattform: qq ? 'twitch' : 'tiktok' })) } }; topMalen('unterstuetzer'); zeig('#top');
   document.getElementById('sceneTitle').textContent = 'Kurze Pause'; document.getElementById('sceneSub').textContent = 'Bleib dran – gleich geht’s weiter'; zeig('#scene');
   tafelZeigen({ sek: 9e5, [FORMAT]: { pf: qq ? 'twitch' : 'tiktok', zeilen: [{ ico: '🌹', was: 'Rose', text: 'rotes Licht' }, { ico: '🫰', was: 'Finger Heart', text: 'Schneefall' }, { ico: '❤️', was: '500 Likes', text: 'Glücksrad' }] } });
   radMalen(['Trinken!', 'Witz', 'Schnee', '10 Liegestütze', 'Disco', 'Nochmal']); radBox.querySelector('.rad-kopf').replaceChildren(el('span', '', 'Anna dreht')); zeig('#rad'); zeig('#tafel');
@@ -1198,6 +1278,7 @@ if (/[?&]ansicht=1/.test(location.search)) {
   window.MM_ANSICHT = {
     format: FORMAT, liste: () => Object.entries(LAGEN).map(([id, t]) => ({ id, name: t.name, ico: t.ico, kasten: t.kasten || '', selten: !!t.selten, da: da(id) })),
     zeige(id, an) { LAGEN[id].huelle.style.visibility = an ? '' : 'hidden'; LAGEN[id].huelle.style.display = an ? '' : 'none'; if (id === 'szene') scene.classList.toggle('dim', false); },
+    probe(id, art) { const h = LAGEN[id].huelle; if (art === 'blenden') h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 }); else einfahren(id, true, art); },
     setze(id, l) { ((window.MM_LAGEN ||= {})[FORMAT] ||= {}); if (l) window.MM_LAGEN[FORMAT][id] = l; else delete window.MM_LAGEN[FORMAT][id]; lageAnwenden(id); },
     mass(id) {   // Rechteck ohne Drehung, in % des Bildes, dazu Drehpunkt und aktuelle Lage
       const t = LAGEN[id], l = lageVon(id), [ax, ay] = t.anker(), st = t.huelle.style, alt = st.transform; if (l) st.transform = lageForm(l, ax, ay, 0);

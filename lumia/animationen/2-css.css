@@ -289,6 +289,20 @@ body.mit-abspann .lage.fest .scene-box { top: var(--szY, 50%) !important; }
 body.ansicht .lage, body.ansicht .lage * { animation: none !important; transition: none !important; }
 body.ansicht .sp { opacity: 1 !important; }
 
+.ziel.show.wechselt { opacity: 0; transition: opacity .38s; }
+
+/* Top 3 (wechselt durch) */
+.top { box-sizing: border-box; position: fixed; z-index: 3; left: var(--toX, 74%); top: var(--toY, 34%); translate: -50% -50%; overflow: hidden; padding: .75em .85em .8em; border-radius: 1.1em; color: #fff; font-weight: 700; pointer-events: none;
+  background: linear-gradient(160deg, rgba(44,22,84,.93), rgba(14,8,32,.93)); box-shadow: inset 0 0 0 .12em rgba(255,213,79,.55), 0 .4em 1.6em rgba(0,0,0,.5); opacity: 0; transform: translateY(1.2vh) scale(.95); transition: opacity .45s, transform .45s cubic-bezier(.2,1.3,.4,1); }
+.top.show { opacity: 1; transform: none; } body:has(.tafel.show, .rad.show) .top, body.mit-abspann .top { opacity: 0; }
+.top h3 { margin: 0 0 .5em; font-size: 1.12em; line-height: 1.1; text-align: center; color: #ffd54f; }
+.top-zeile { display: grid; grid-template-columns: 1.7em 2.3em minmax(0, 1fr); gap: .45em; align-items: center; padding: .3em 0; border-top: .05em solid rgba(255,255,255,.13); }
+.top-platz { font-size: 1.45em; line-height: 1; text-align: center; } .top-platz.zahl { font-size: 1.1em; color: #cdbcf5; }
+.top-bild { width: 2.3em; height: 2.3em; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #7c4dff, #ff3d7f); display: grid; place-items: center; font-weight: 800; } .top-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.top-zeile.p1 .top-bild { box-shadow: 0 0 0 .14em #ffd54f; } .top-name { display: flex; align-items: center; gap: .4em; line-height: 1.15; } .top-name .pf-icon { margin: 0; width: 1.15em; height: 1.15em; } .top-name .pf-tiktok { box-shadow: -.08em 0 0 #25f4ee, .08em 0 0 #fe2c55; } .top-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-wert { font-size: .84em; font-weight: 600; color: #ffe08a; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lage { transition: opacity .45s; } .lage.pausiert, .lage.zeitweg { opacity: 0; }
+
 /* Danke-Glas */
 .glas { position: fixed; z-index: 2; left: var(--glX, 80%); top: var(--glY, 85%); translate: -50% -50%; width: 16vh; height: 23vh; opacity: 0; transition: opacity .6s; pointer-events: none; }
 body.quer .glas { width: 21vh; height: 30.2vh; }

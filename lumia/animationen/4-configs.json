@@ -34,6 +34,8 @@
       "mitmachen": "Mitmachen: Auslöser je Kanal & Licht",
       "tafel": "Infotafeln (Was passiert bei …)",
       "glas": "Danke-Glas (Geschenke sammeln)",
+      "top": "Top 3 – hochkant (TikTok) & Ablauf",
+      "topq": "Top 3 – quer (Twitch, YouTube)",
       "knopf": "Aktionsknöpfe"
     }
   },
@@ -2682,8 +2684,182 @@
       ]
     }
   },
-  "zielTitel": {
+  "ziel2Art": {
     "order": 190,
+    "type": "dropdown",
+    "label": "2. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel2Wert": {
+    "order": 191,
+    "type": "number",
+    "label": "2. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel3Art": {
+    "order": 192,
+    "type": "dropdown",
+    "label": "3. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel3Wert": {
+    "order": 193,
+    "type": "number",
+    "label": "3. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel4Art": {
+    "order": 194,
+    "type": "dropdown",
+    "label": "4. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel4Wert": {
+    "order": 195,
+    "type": "number",
+    "label": "4. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel5Art": {
+    "order": 196,
+    "type": "dropdown",
+    "label": "5. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "ziel5Wert": {
+    "order": 197,
+    "type": "number",
+    "label": "5. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "zielWechsel": {
+    "order": 198,
+    "type": "slider",
+    "label": "Bei mehreren Zielen: jedes steht … Sekunden",
+    "value": 15,
+    "options": {
+      "min": 5,
+      "max": 300,
+      "step": 5,
+      "suffix": " s"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "ziel"
+      ]
+    }
+  },
+  "zielTitel": {
+    "order": 199,
     "type": "input",
     "label": "Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Abos/Bits …, {STUFE} = Ziel-Nummer)",
     "value": "🎯 Tagesziel: {ZIEL} {EINHEIT}",
@@ -2695,7 +2871,7 @@
     }
   },
   "zielAnim": {
-    "order": 191,
+    "order": 200,
     "type": "dropdown",
     "label": "Animation beim Erreichen",
     "value": "likeziel",
@@ -2839,7 +3015,7 @@
     }
   },
   "zielText": {
-    "order": 192,
+    "order": 201,
     "type": "input",
     "label": "Text beim Erreichen ({ZIEL}, {EINHEIT})",
     "value": "{ZIEL} {EINHEIT} – danke euch! 🎉",
@@ -2851,7 +3027,7 @@
     }
   },
   "zielFarbe1": {
-    "order": 193,
+    "order": 202,
     "type": "colorpicker",
     "label": "Farbe 1 (Füllung)",
     "value": "#ff3d7f",
@@ -2863,7 +3039,7 @@
     }
   },
   "zielFarbe2": {
-    "order": 194,
+    "order": 203,
     "type": "colorpicker",
     "label": "Farbe 2 (Füllung)",
     "value": "#ffd54f",
@@ -2875,7 +3051,7 @@
     }
   },
   "zielX": {
-    "order": 195,
+    "order": 204,
     "type": "slider",
     "options": {
       "min": 5,
@@ -2893,7 +3069,7 @@
     }
   },
   "zielY": {
-    "order": 196,
+    "order": 205,
     "type": "slider",
     "options": {
       "min": 2,
@@ -2911,7 +3087,7 @@
     }
   },
   "zielBreite": {
-    "order": 197,
+    "order": 206,
     "type": "slider",
     "options": {
       "min": 15,
@@ -2929,7 +3105,7 @@
     }
   },
   "zielGroesse": {
-    "order": 198,
+    "order": 207,
     "type": "slider",
     "options": {
       "min": 40,
@@ -2947,7 +3123,7 @@
     }
   },
   "zielQArt": {
-    "order": 199,
+    "order": 208,
     "type": "dropdown",
     "label": "Was wird gezählt?",
     "value": "tw-abos",
@@ -2973,7 +3149,7 @@
     }
   },
   "zielQWert": {
-    "order": 200,
+    "order": 209,
     "type": "number",
     "label": "Ziel (Anzahl)",
     "value": 10,
@@ -2985,7 +3161,7 @@
     }
   },
   "zielQWeiter": {
-    "order": 201,
+    "order": 210,
     "type": "dropdown",
     "label": "Nach dem Erreichen",
     "value": "weiter",
@@ -3000,8 +3176,182 @@
       ]
     }
   },
+  "zielQ2Art": {
+    "order": 211,
+    "type": "dropdown",
+    "label": "2. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ2Wert": {
+    "order": 212,
+    "type": "number",
+    "label": "2. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ3Art": {
+    "order": 213,
+    "type": "dropdown",
+    "label": "3. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ3Wert": {
+    "order": 214,
+    "type": "number",
+    "label": "3. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ4Art": {
+    "order": 215,
+    "type": "dropdown",
+    "label": "4. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ4Wert": {
+    "order": 216,
+    "type": "number",
+    "label": "4. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ5Art": {
+    "order": 217,
+    "type": "dropdown",
+    "label": "5. Ziel (im Wechsel)",
+    "value": "aus",
+    "options": {
+      "aus": "keins",
+      "likes": "TikTok: Likes",
+      "tt-follower": "TikTok: neue Follower",
+      "muenzen": "TikTok: Münzen (Geschenke)",
+      "geschenke": "TikTok: Anzahl Geschenke",
+      "teilen": "TikTok: Teilungen",
+      "tw-abos": "Twitch: Abos (neue, verlängerte, verschenkte)",
+      "tw-bits": "Twitch: Bits",
+      "tw-follower": "Twitch: neue Follower",
+      "yt-abos": "YouTube: neue Abonnenten",
+      "yt-mitglieder": "YouTube: Mitgliedschaften (auch verschenkte)",
+      "yt-superchat": "YouTube: Super Chat + Sticker (Betrag)",
+      "follower": "Alle zusammen: neue Follower + YouTube-Abos"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQ5Wert": {
+    "order": 218,
+    "type": "number",
+    "label": "5. Ziel: Anzahl",
+    "value": 50,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
+  "zielQWechsel": {
+    "order": 219,
+    "type": "slider",
+    "label": "Bei mehreren Zielen: jedes steht … Sekunden",
+    "value": 15,
+    "options": {
+      "min": 5,
+      "max": 300,
+      "step": 5,
+      "suffix": " s"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "zielq"
+      ]
+    }
+  },
   "zielQTitel": {
-    "order": 202,
+    "order": 220,
     "type": "input",
     "label": "Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Abos/Bits …, {STUFE} = Ziel-Nummer)",
     "value": "🎯 Tagesziel: {ZIEL} {EINHEIT}",
@@ -3013,7 +3363,7 @@
     }
   },
   "zielQAnim": {
-    "order": 203,
+    "order": 221,
     "type": "dropdown",
     "label": "Animation beim Erreichen",
     "value": "likeziel",
@@ -3157,7 +3507,7 @@
     }
   },
   "zielQText": {
-    "order": 204,
+    "order": 222,
     "type": "input",
     "label": "Text beim Erreichen ({ZIEL}, {EINHEIT})",
     "value": "{ZIEL} {EINHEIT} – danke euch! 🎉",
@@ -3169,7 +3519,7 @@
     }
   },
   "zielQFarbe1": {
-    "order": 205,
+    "order": 223,
     "type": "colorpicker",
     "label": "Farbe 1 (Füllung)",
     "value": "#9146ff",
@@ -3181,7 +3531,7 @@
     }
   },
   "zielQFarbe2": {
-    "order": 206,
+    "order": 224,
     "type": "colorpicker",
     "label": "Farbe 2 (Füllung)",
     "value": "#ff7ad9",
@@ -3193,7 +3543,7 @@
     }
   },
   "zielQX": {
-    "order": 207,
+    "order": 225,
     "type": "slider",
     "options": {
       "min": 5,
@@ -3211,7 +3561,7 @@
     }
   },
   "zielQY": {
-    "order": 208,
+    "order": 226,
     "type": "slider",
     "options": {
       "min": 2,
@@ -3229,7 +3579,7 @@
     }
   },
   "zielQBreite": {
-    "order": 209,
+    "order": 227,
     "type": "slider",
     "options": {
       "min": 15,
@@ -3247,7 +3597,7 @@
     }
   },
   "zielQGroesse": {
-    "order": 210,
+    "order": 228,
     "type": "slider",
     "options": {
       "min": 40,
@@ -3265,7 +3615,7 @@
     }
   },
   "erstAn": {
-    "order": 211,
+    "order": 229,
     "type": "checkbox",
     "label": "Erste Chat-Nachricht des Streams feiern",
     "value": true,
@@ -3277,7 +3627,7 @@
     }
   },
   "radFelder": {
-    "order": 212,
+    "order": 230,
     "type": "textarea",
     "rows": 13,
     "label": "Felder, je Zeile: Text | Gewicht | Aktion (Gewicht 2 = doppelt so oft). Bequemer: Studio → „Glücksrad & Mitmachen“",
@@ -3290,7 +3640,7 @@
     }
   },
   "radSekunden": {
-    "order": 213,
+    "order": 231,
     "type": "number",
     "label": "So viele Sekunden dreht das Rad",
     "value": 7,
@@ -3302,7 +3652,7 @@
     }
   },
   "radTon": {
-    "order": 214,
+    "order": 232,
     "type": "checkbox",
     "label": "Rad klackert beim Drehen",
     "value": true,
@@ -3314,7 +3664,7 @@
     }
   },
   "ttsRad": {
-    "order": 215,
+    "order": 233,
     "type": "textarea",
     "rows": 3,
     "label": "Sprachausgabe zum Ergebnis ({NAME}, {FELD}; je Zeile eine Variante, leer = nichts sagen)",
@@ -3327,7 +3677,7 @@
     }
   },
   "radChatAn": {
-    "order": 216,
+    "order": 234,
     "type": "checkbox",
     "label": "Zuschauer dürfen das Rad auch kostenlos per Chat drehen",
     "value": false,
@@ -3339,7 +3689,7 @@
     }
   },
   "radBefehl": {
-    "order": 217,
+    "order": 235,
     "type": "input",
     "label": "Chat-Befehl",
     "value": "!rad",
@@ -3351,7 +3701,7 @@
     }
   },
   "radSperreMin": {
-    "order": 218,
+    "order": 236,
     "type": "number",
     "label": "Per Chat höchstens alle … Minuten",
     "value": 15,
@@ -3363,7 +3713,7 @@
     }
   },
   "radX": {
-    "order": 219,
+    "order": 237,
     "type": "slider",
     "label": "Hochkant · Rad: Mitte von links",
     "value": 50,
@@ -3381,7 +3731,7 @@
     }
   },
   "radY": {
-    "order": 220,
+    "order": 238,
     "type": "slider",
     "label": "Hochkant · Rad: Mitte von oben",
     "value": 48,
@@ -3399,7 +3749,7 @@
     }
   },
   "radGroesse": {
-    "order": 221,
+    "order": 239,
     "type": "slider",
     "label": "Hochkant · Rad: Größe",
     "value": 100,
@@ -3417,7 +3767,7 @@
     }
   },
   "radQX": {
-    "order": 222,
+    "order": 240,
     "type": "slider",
     "label": "Quer · Rad: Mitte von links",
     "value": 50,
@@ -3435,7 +3785,7 @@
     }
   },
   "radQY": {
-    "order": 223,
+    "order": 241,
     "type": "slider",
     "label": "Quer · Rad: Mitte von oben",
     "value": 52,
@@ -3453,7 +3803,7 @@
     }
   },
   "radQGroesse": {
-    "order": 224,
+    "order": 242,
     "type": "slider",
     "label": "Quer · Rad: Größe",
     "value": 100,
@@ -3471,7 +3821,7 @@
     }
   },
   "mitAn": {
-    "order": 225,
+    "order": 243,
     "type": "checkbox",
     "label": "Geschenke, Bits & Co. lösen Aktionen aus",
     "value": true,
@@ -3483,7 +3833,7 @@
     }
   },
   "mitTiktok": {
-    "order": 226,
+    "order": 244,
     "type": "textarea",
     "rows": 5,
     "label": "TikTok, je Zeile: Auslöser = Aktion (Rose, 500 Likes, Community)",
@@ -3496,7 +3846,7 @@
     }
   },
   "mitTwitch": {
-    "order": 227,
+    "order": 245,
     "type": "textarea",
     "rows": 5,
     "label": "Twitch, je Zeile: Auslöser = Aktion (10 Bits = genau 10, „ab 100 Bits“, Punkte: Name der Belohnung)",
@@ -3509,7 +3859,7 @@
     }
   },
   "mitYoutube": {
-    "order": 228,
+    "order": 246,
     "type": "textarea",
     "rows": 3,
     "label": "YouTube, je Zeile: Auslöser = Aktion (Super Chat ab 2)",
@@ -3522,7 +3872,7 @@
     }
   },
   "lichtSekunden": {
-    "order": 229,
+    "order": 247,
     "type": "number",
     "label": "So viele Sekunden bleibt das Licht in der Farbe",
     "value": 30,
@@ -3534,7 +3884,7 @@
     }
   },
   "lichtChatAn": {
-    "order": 230,
+    "order": 248,
     "type": "checkbox",
     "label": "Lichtfarbe per Chat wünschen (kostenlos, alle Kanäle)",
     "value": true,
@@ -3546,7 +3896,7 @@
     }
   },
   "lichtBefehl": {
-    "order": 231,
+    "order": 249,
     "type": "input",
     "label": "Chat-Befehl (z. B. „!licht blau“: rot, grün, blau, gelb, orange, lila, pink, türkis, weiß)",
     "value": "!licht",
@@ -3558,7 +3908,7 @@
     }
   },
   "lichtSperreSek": {
-    "order": 232,
+    "order": 250,
     "type": "number",
     "label": "Per Chat höchstens alle … Sekunden",
     "value": 20,
@@ -3570,7 +3920,7 @@
     }
   },
   "tafelAn": {
-    "order": 233,
+    "order": 251,
     "type": "checkbox",
     "label": "Infotafel von selbst regelmäßig einblenden",
     "value": true,
@@ -3582,7 +3932,7 @@
     }
   },
   "tafelAlleMin": {
-    "order": 234,
+    "order": 252,
     "type": "number",
     "label": "Alle … Minuten",
     "value": 10,
@@ -3594,7 +3944,7 @@
     }
   },
   "tafelSek": {
-    "order": 235,
+    "order": 253,
     "type": "number",
     "label": "So viele Sekunden stehen lassen",
     "value": 15,
@@ -3606,7 +3956,7 @@
     }
   },
   "tafelTitel": {
-    "order": 236,
+    "order": 254,
     "type": "input",
     "label": "Überschrift ({PLATTFORM})",
     "value": "Mach mit auf {PLATTFORM}!",
@@ -3618,7 +3968,7 @@
     }
   },
   "tafelHoch": {
-    "order": 237,
+    "order": 255,
     "type": "dropdown",
     "label": "Hochkant-Bild zeigt",
     "value": "tiktok",
@@ -3636,7 +3986,7 @@
     }
   },
   "tafelQuer": {
-    "order": 238,
+    "order": 256,
     "type": "dropdown",
     "label": "Quer-Bild zeigt",
     "value": "auto",
@@ -3654,7 +4004,7 @@
     }
   },
   "tafelTiktok": {
-    "order": 239,
+    "order": 257,
     "type": "textarea",
     "rows": 5,
     "label": "Weitere Zeilen TikTok (Auslöser | was passiert) – die Auslöser aus „Mitmachen“ stehen automatisch drauf",
@@ -3667,7 +4017,7 @@
     }
   },
   "tafelTwitch": {
-    "order": 240,
+    "order": 258,
     "type": "textarea",
     "rows": 5,
     "label": "Weitere Zeilen Twitch",
@@ -3680,7 +4030,7 @@
     }
   },
   "tafelYoutube": {
-    "order": 241,
+    "order": 259,
     "type": "textarea",
     "rows": 4,
     "label": "Weitere Zeilen YouTube",
@@ -3693,7 +4043,7 @@
     }
   },
   "tafelX": {
-    "order": 242,
+    "order": 260,
     "type": "slider",
     "label": "Hochkant · Tafel: Mitte von links",
     "value": 50,
@@ -3711,7 +4061,7 @@
     }
   },
   "tafelY": {
-    "order": 243,
+    "order": 261,
     "type": "slider",
     "label": "Hochkant · Tafel: Mitte von oben",
     "value": 45,
@@ -3729,7 +4079,7 @@
     }
   },
   "tafelGroesse": {
-    "order": 244,
+    "order": 262,
     "type": "slider",
     "label": "Hochkant · Tafel: Größe",
     "value": 100,
@@ -3747,7 +4097,7 @@
     }
   },
   "tafelQX": {
-    "order": 245,
+    "order": 263,
     "type": "slider",
     "label": "Quer · Tafel: Mitte von links",
     "value": 81,
@@ -3765,7 +4115,7 @@
     }
   },
   "tafelQY": {
-    "order": 246,
+    "order": 264,
     "type": "slider",
     "label": "Quer · Tafel: Mitte von oben",
     "value": 48,
@@ -3783,7 +4133,7 @@
     }
   },
   "tafelQGroesse": {
-    "order": 247,
+    "order": 265,
     "type": "slider",
     "label": "Quer · Tafel: Größe",
     "value": 100,
@@ -3801,7 +4151,7 @@
     }
   },
   "erstAnim": {
-    "order": 248,
+    "order": 266,
     "type": "dropdown",
     "label": "Animation",
     "value": "konfetti",
@@ -3945,7 +4295,7 @@
     }
   },
   "erstText": {
-    "order": 249,
+    "order": 267,
     "type": "input",
     "label": "Text unter dem Namen",
     "value": "ist heute als Erstes im Chat! 🥇",
@@ -3957,7 +4307,7 @@
     }
   },
   "ttsErster": {
-    "order": 250,
+    "order": 268,
     "type": "input",
     "label": "Sprachausgabe ({NAME}; leer = nichts sagen; braucht „Danke per Sprachausgabe“)",
     "value": "Willkommen {NAME}, du bist heute als Erstes im Chat!",
@@ -3969,7 +4319,7 @@
     }
   },
   "neuAn": {
-    "order": 251,
+    "order": 269,
     "type": "checkbox",
     "label": "Jede:n neue:n Chatter:in per Stimme begrüßen (nur Sprachausgabe, keine Animation)",
     "value": false,
@@ -3981,7 +4331,7 @@
     }
   },
   "ttsNeu": {
-    "order": 252,
+    "order": 270,
     "type": "input",
     "label": "Begrüßung neue Chatter ({NAME})",
     "value": "Hallo {NAME}, schön dass du da bist!",
@@ -3993,7 +4343,7 @@
     }
   },
   "wunschAn": {
-    "order": 253,
+    "order": 271,
     "type": "checkbox",
     "label": "Zuschauer dürfen per Chat Musik wünschen",
     "value": true,
@@ -4005,7 +4355,7 @@
     }
   },
   "wunschBefehl": {
-    "order": 254,
+    "order": 272,
     "type": "input",
     "label": "Chat-Befehl (z. B. „!musik chill“; nur „!musik“ zeigt die Liste)",
     "value": "!musik",
@@ -4017,7 +4367,7 @@
     }
   },
   "wunschModus": {
-    "order": 255,
+    "order": 273,
     "type": "dropdown",
     "label": "Ablauf",
     "value": "abstimmung",
@@ -4033,7 +4383,7 @@
     }
   },
   "wunschDauer": {
-    "order": 256,
+    "order": 274,
     "type": "number",
     "label": "Abstimmung läuft … Sekunden",
     "value": 45,
@@ -4045,7 +4395,7 @@
     }
   },
   "wunschSperreMin": {
-    "order": 257,
+    "order": 275,
     "type": "number",
     "label": "Danach … Minuten keine neuen Wünsche",
     "value": 5,
@@ -4057,7 +4407,7 @@
     }
   },
   "wunschGenres": {
-    "order": 258,
+    "order": 276,
     "type": "input",
     "label": "Nur diese Genres erlauben (IDs mit Komma, leer = alle): standard, hype, funk, chill, lofi, fantasy, space, synthwave, chiptune, mittelalter, mystisch, weihnachten, silvester",
     "value": "",
@@ -4069,7 +4419,7 @@
     }
   },
   "wunschX": {
-    "order": 259,
+    "order": 277,
     "type": "slider",
     "label": "Hochkant · Kasten: Mitte von links",
     "value": 50,
@@ -4087,7 +4437,7 @@
     }
   },
   "wunschY": {
-    "order": 260,
+    "order": 278,
     "type": "slider",
     "label": "Hochkant · Kasten: Mitte von oben",
     "value": 30,
@@ -4105,7 +4455,7 @@
     }
   },
   "wunschQX": {
-    "order": 261,
+    "order": 279,
     "type": "slider",
     "label": "Quer · Kasten: Mitte von links",
     "value": 82,
@@ -4123,7 +4473,7 @@
     }
   },
   "wunschQY": {
-    "order": 262,
+    "order": 280,
     "type": "slider",
     "label": "Quer · Kasten: Mitte von oben",
     "value": 30,
@@ -4140,8 +4490,430 @@
       ]
     }
   },
+  "topAnzahl": {
+    "order": 281,
+    "type": "slider",
+    "label": "So viele Plätze zeigen",
+    "value": 3,
+    "options": {
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "suffix": ""
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topSek": {
+    "order": 282,
+    "type": "number",
+    "label": "Jede Anzeige steht … Sekunden, dann kommt die nächste",
+    "value": 12,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topSchrift": {
+    "order": 283,
+    "type": "slider",
+    "label": "Textgröße (die Schrift passt sich dem Fenster an, hier zusätzlich größer oder kleiner)",
+    "value": 100,
+    "options": {
+      "min": 50,
+      "max": 160,
+      "step": 5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topPauseSek": {
+    "order": 284,
+    "type": "slider",
+    "label": "Nach einer Runde … Sekunden Pause (0 = läuft durchgehend)",
+    "value": 0,
+    "options": {
+      "min": 0,
+      "max": 300,
+      "step": 5,
+      "suffix": " s"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_unterstuetzer": {
+    "order": 285,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Unterstützer (Geschenke, Bits, Abos, Super Chats, Raids)",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_liker": {
+    "order": 286,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Liker (TikTok)",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_muenzen": {
+    "order": 287,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Geschenke (TikTok-Münzen)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_bits": {
+    "order": 288,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Bits (Twitch)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_mit_ziel": {
+    "order": 289,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Tagesziel (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_mit_glas": {
+    "order": 290,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Danke-Glas (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "top_mit_sp": {
+    "order": 291,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Bondrucker (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topKanal": {
+    "order": 292,
+    "type": "dropdown",
+    "label": "Wer zählt mit?",
+    "value": "alle",
+    "options": {
+      "alle": "Zuschauer von allen Plattformen",
+      "eigen": "nur TikTok"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topQ_unterstuetzer": {
+    "order": 293,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Unterstützer (Geschenke, Bits, Abos, Super Chats, Raids)",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_liker": {
+    "order": 294,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Liker (TikTok)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_muenzen": {
+    "order": 295,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Geschenke (TikTok-Münzen)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_bits": {
+    "order": 296,
+    "type": "checkbox",
+    "label": "Zeigen: Top-Bits (Twitch)",
+    "value": true,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_mit_ziel": {
+    "order": 297,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Tagesziel (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_mit_glas": {
+    "order": 298,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Danke-Glas (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQ_mit_sp": {
+    "order": 299,
+    "type": "checkbox",
+    "label": "Im Wechsel mit: Bondrucker (ist dann nur zu sehen, wenn es an der Reihe ist)",
+    "value": false,
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topQKanal": {
+    "order": 300,
+    "type": "dropdown",
+    "label": "Wer zählt mit?",
+    "value": "alle",
+    "options": {
+      "alle": "Zuschauer von allen Plattformen",
+      "eigen": "nur Twitch und YouTube"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "topq"
+      ]
+    }
+  },
+  "topTitel_unterstuetzer": {
+    "order": 301,
+    "type": "input",
+    "label": "Überschrift Unterstützer ({N} = Anzahl)",
+    "value": "🏆 Top {N} Unterstützer",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topTitel_liker": {
+    "order": 302,
+    "type": "input",
+    "label": "Überschrift Liker ({N} = Anzahl)",
+    "value": "❤️ Top {N} Liker",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topTitel_muenzen": {
+    "order": 303,
+    "type": "input",
+    "label": "Überschrift Geschenke ({N} = Anzahl)",
+    "value": "🎁 Top {N} Geschenke",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topTitel_bits": {
+    "order": 304,
+    "type": "input",
+    "label": "Überschrift Bits ({N} = Anzahl)",
+    "value": "💎 Top {N} Bits",
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topX": {
+    "order": 305,
+    "type": "slider",
+    "label": "Hochkant · Top 3: Mitte von links",
+    "value": 74,
+    "options": {
+      "min": 5,
+      "max": 95,
+      "step": 0.5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topY": {
+    "order": 306,
+    "type": "slider",
+    "label": "Hochkant · Top 3: Mitte von oben",
+    "value": 34,
+    "options": {
+      "min": 5,
+      "max": 95,
+      "step": 0.5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topGroesse": {
+    "order": 307,
+    "type": "slider",
+    "label": "Hochkant · Top 3: Größe",
+    "value": 100,
+    "options": {
+      "min": 40,
+      "max": 180,
+      "step": 5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topQX": {
+    "order": 308,
+    "type": "slider",
+    "label": "Quer · Top 3: Mitte von links",
+    "value": 14,
+    "options": {
+      "min": 5,
+      "max": 95,
+      "step": 0.5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topQY": {
+    "order": 309,
+    "type": "slider",
+    "label": "Quer · Top 3: Mitte von oben",
+    "value": 28,
+    "options": {
+      "min": 5,
+      "max": 95,
+      "step": 0.5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
+  "topQGroesse": {
+    "order": 310,
+    "type": "slider",
+    "label": "Quer · Top 3: Größe",
+    "value": 100,
+    "options": {
+      "min": 40,
+      "max": 180,
+      "step": 5,
+      "suffix": " %"
+    },
+    "visibleIf": {
+      "key": "bereich",
+      "equals": [
+        "top"
+      ]
+    }
+  },
   "abspannAn": {
-    "order": 263,
+    "order": 311,
     "type": "checkbox",
     "label": "Bei der Ende-Ansage die Top-Unterstützer als Abspann zeigen",
     "value": true,
@@ -4153,7 +4925,7 @@
     }
   },
   "abspannTitel": {
-    "order": 264,
+    "order": 312,
     "type": "input",
     "label": "Überschrift",
     "value": "💖 Danke an eure Unterstützung",
@@ -4165,7 +4937,7 @@
     }
   },
   "abspannAnzahl": {
-    "order": 265,
+    "order": 313,
     "type": "number",
     "label": "Wie viele Namen (max. 50)",
     "value": 10,
@@ -4177,7 +4949,7 @@
     }
   },
   "abspannSek": {
-    "order": 266,
+    "order": 314,
     "type": "number",
     "label": "Ein Durchlauf dauert … Sekunden (wiederholt sich, solange die Ansage steht)",
     "value": 20,
@@ -4189,7 +4961,7 @@
     }
   },
   "abspannLeer": {
-    "order": 267,
+    "order": 315,
     "type": "input",
     "label": "Text, wenn noch niemand unterstützt hat (leer = Abspann weglassen)",
     "value": "",
@@ -4201,7 +4973,7 @@
     }
   },
   "abspannY": {
-    "order": 268,
+    "order": 316,
     "type": "slider",
     "label": "Hochkant · Abspann: Mitte von oben",
     "value": 72,
@@ -4219,7 +4991,7 @@
     }
   },
   "abspannQY": {
-    "order": 269,
+    "order": 317,
     "type": "slider",
     "label": "Quer · Abspann: Mitte von oben",
     "value": 74,
@@ -4237,7 +5009,7 @@
     }
   },
   "silvText": {
-    "order": 270,
+    "order": 318,
     "type": "input",
     "label": "Kleine Uhr ({ZEIT}, {JAHR}) – läuft mit dem Look „Silvester“ oder per Tablet-Knopf „Countdown-Uhr“",
     "value": "Noch {ZEIT} bis {JAHR}",
@@ -4249,7 +5021,7 @@
     }
   },
   "silvAbStd": {
-    "order": 271,
+    "order": 319,
     "type": "number",
     "label": "Uhr erst ab … Stunden vor Mitternacht zeigen",
     "value": 24,
@@ -4261,7 +5033,7 @@
     }
   },
   "silvVorlauf": {
-    "order": 272,
+    "order": 320,
     "type": "number",
     "label": "Countdown um … Sekunden vorziehen (Verzögerung des Streams, damit die Null bei den Zuschauern pünktlich kommt; 0 = genau Mitternacht)",
     "value": 0,
@@ -4273,7 +5045,7 @@
     }
   },
   "silvFroh": {
-    "order": 273,
+    "order": 321,
     "type": "input",
     "label": "Text um Mitternacht (Zeile 1 | Zeile 2)",
     "value": "Frohes neues Jahr | {JAHR}",
@@ -4285,7 +5057,7 @@
     }
   },
   "silvDankeMin": {
-    "order": 274,
+    "order": 322,
     "type": "number",
     "label": "„Danke für das alte Jahr“ mit den Top-Unterstützern des Streams von selbst … Minuten vor Mitternacht (0 = nur per Knopf)",
     "value": 10,
@@ -4297,7 +5069,7 @@
     }
   },
   "silvGeschenke": {
-    "order": 275,
+    "order": 323,
     "type": "checkbox",
     "label": "Im Silvester-Look zündet jedes Geschenk eine Rakete mit dem Namen",
     "value": true,
@@ -4309,7 +5081,7 @@
     }
   },
   "silvGrossAb": {
-    "order": 276,
+    "order": 324,
     "type": "number",
     "label": "Ab … Münzen/Bits ein ganzes Feuerwerk",
     "value": 100,
@@ -4321,7 +5093,7 @@
     }
   },
   "silvTonLaut": {
-    "order": 277,
+    "order": 325,
     "type": "slider",
     "label": "Lautstärke der Knaller und Schläge",
     "value": 100,
@@ -4339,7 +5111,7 @@
     }
   },
   "silvRad": {
-    "order": 278,
+    "order": 326,
     "type": "checkbox",
     "label": "Im Silvester-Look das Silvester-Glücksrad verwenden",
     "value": true,
@@ -4351,7 +5123,7 @@
     }
   },
   "silvRadFelder": {
-    "order": 279,
+    "order": 327,
     "type": "textarea",
     "rows": 10,
     "label": "Silvester-Glücksrad, je Zeile: Text | Gewicht | Aktion",
@@ -4364,7 +5136,7 @@
     }
   },
   "silvOrakel": {
-    "order": 280,
+    "order": 328,
     "type": "textarea",
     "rows": 12,
     "label": "Orakel-Sprüche (je Zeile einer, {JAHR} möglich)",
@@ -4377,7 +5149,7 @@
     }
   },
   "silvX": {
-    "order": 281,
+    "order": 329,
     "type": "slider",
     "label": "Hochkant · kleine Uhr: Mitte von links",
     "value": 50,
@@ -4395,7 +5167,7 @@
     }
   },
   "silvY": {
-    "order": 282,
+    "order": 330,
     "type": "slider",
     "label": "Hochkant · kleine Uhr: Mitte von oben",
     "value": 21.5,
@@ -4413,7 +5185,7 @@
     }
   },
   "silvGroesse": {
-    "order": 283,
+    "order": 331,
     "type": "slider",
     "label": "Hochkant · kleine Uhr: Größe",
     "value": 100,
@@ -4431,7 +5203,7 @@
     }
   },
   "silvQX": {
-    "order": 284,
+    "order": 332,
     "type": "slider",
     "label": "Quer · kleine Uhr: Mitte von links",
     "value": 50,
@@ -4449,7 +5221,7 @@
     }
   },
   "silvQY": {
-    "order": 285,
+    "order": 333,
     "type": "slider",
     "label": "Quer · kleine Uhr: Mitte von oben",
     "value": 24,
@@ -4467,7 +5239,7 @@
     }
   },
   "silvQGroesse": {
-    "order": 286,
+    "order": 334,
     "type": "slider",
     "label": "Quer · kleine Uhr: Größe",
     "value": 100,
@@ -4485,7 +5257,7 @@
     }
   },
   "effAn": {
-    "order": 287,
+    "order": 335,
     "type": "checkbox",
     "label": "Geschenk-Effekte an",
     "value": true,
@@ -4497,7 +5269,7 @@
     }
   },
   "effDauer": {
-    "order": 288,
+    "order": 336,
     "type": "number",
     "label": "Effekt läuft … Sekunden (gleicher Effekt nochmal = verlängert)",
     "value": 30,
@@ -4509,7 +5281,7 @@
     }
   },
   "effZuordnung": {
-    "order": 289,
+    "order": 337,
     "type": "textarea",
     "rows": 6,
     "label": "Zuordnung (je Zeile: geschenkname = effekt; Effekte: schnee, konfetti, herzen, sterne, disco, feuerwerk)",
@@ -4522,7 +5294,7 @@
     }
   },
   "effAbMuenzen": {
-    "order": 290,
+    "order": 338,
     "type": "number",
     "label": "Außerdem: jedes Geschenk ab … Münzen löst einen zufälligen Effekt aus (0 = aus)",
     "value": 0,
@@ -4534,7 +5306,7 @@
     }
   },
   "effHue": {
-    "order": 291,
+    "order": 339,
     "type": "checkbox",
     "label": "Licht (Hue) macht mit",
     "value": true,
@@ -4546,7 +5318,7 @@
     }
   },
   "effMenge": {
-    "order": 292,
+    "order": 340,
     "type": "slider",
     "label": "Menge",
     "value": 100,
@@ -4564,7 +5336,7 @@
     }
   },
   "ytAn": {
-    "order": 293,
+    "order": 341,
     "type": "checkbox",
     "label": "YouTube-Ereignisse zeigen",
     "value": true,
@@ -4576,7 +5348,7 @@
     }
   },
   "ytAnimAbo": {
-    "order": 294,
+    "order": 342,
     "type": "dropdown",
     "label": "Animation: neues Abo",
     "value": "yt-abo",
@@ -4688,7 +5460,7 @@
     }
   },
   "ytTextAbo": {
-    "order": 295,
+    "order": 343,
     "type": "input",
     "label": "Text: neues Abo",
     "value": "hat abonniert!",
@@ -4700,7 +5472,7 @@
     }
   },
   "ytAnimMitglied": {
-    "order": 296,
+    "order": 344,
     "type": "dropdown",
     "label": "Animation: neues Mitglied",
     "value": "yt-mitglied",
@@ -4812,7 +5584,7 @@
     }
   },
   "ytTextMitglied": {
-    "order": 297,
+    "order": 345,
     "type": "input",
     "label": "Text: neues Mitglied ({MONATE} bei Verlängerung)",
     "value": "ist jetzt Mitglied! 💎",
@@ -4824,7 +5596,7 @@
     }
   },
   "ytAnimGeschenk": {
-    "order": 298,
+    "order": 346,
     "type": "dropdown",
     "label": "Animation: verschenkte Mitgliedschaften",
     "value": "yt-geschenk",
@@ -4936,7 +5708,7 @@
     }
   },
   "ytTextGeschenk": {
-    "order": 299,
+    "order": 347,
     "type": "input",
     "label": "Text: verschenkte Mitgliedschaften",
     "value": "verschenkt {ANZAHL} Mitgliedschaften!",
@@ -4948,7 +5720,7 @@
     }
   },
   "ytAnimTreue": {
-    "order": 300,
+    "order": 348,
     "type": "dropdown",
     "label": "Animation: Mitgliedschaft verlängert",
     "value": "yt-treue",
@@ -5060,7 +5832,7 @@
     }
   },
   "ytAnimSticker": {
-    "order": 301,
+    "order": 349,
     "type": "dropdown",
     "label": "Animation: Super Sticker",
     "value": "yt-sticker",
@@ -5172,7 +5944,7 @@
     }
   },
   "ytTextSticker": {
-    "order": 302,
+    "order": 350,
     "type": "input",
     "label": "Text: Super Sticker",
     "value": "schickt einen Super Sticker ({BETRAG})",
@@ -5184,7 +5956,7 @@
     }
   },
   "ytTextSuperchat": {
-    "order": 303,
+    "order": 351,
     "type": "input",
     "label": "Text: Super Chat / Super Sticker",
     "value": "schickt einen Super Chat ({BETRAG})",
@@ -5196,7 +5968,7 @@
     }
   },
   "ytScMittel": {
-    "order": 304,
+    "order": 352,
     "type": "number",
     "label": "Super Chat: Stufe mittel ab … €",
     "value": 5,
@@ -5208,7 +5980,7 @@
     }
   },
   "ytScGross": {
-    "order": 305,
+    "order": 353,
     "type": "number",
     "label": "Super Chat: Stufe groß ab … €",
     "value": 20,
@@ -5220,7 +5992,7 @@
     }
   },
   "ytScEpisch": {
-    "order": 306,
+    "order": 354,
     "type": "number",
     "label": "Super Chat: Stufe episch ab … €",
     "value": 100,
@@ -5232,7 +6004,7 @@
     }
   },
   "ytNachricht": {
-    "order": 307,
+    "order": 355,
     "type": "checkbox",
     "label": "Super-Chat-Nachricht unter dem Namen zeigen",
     "value": true,
@@ -5244,7 +6016,7 @@
     }
   },
   "knopfModus": {
-    "order": 308,
+    "order": 356,
     "type": "dropdown",
     "label": "Knopf drücken, während etwas läuft",
     "value": "knopf",
@@ -5261,7 +6033,7 @@
     }
   },
   "weihnachtAlerts": {
-    "order": 309,
+    "order": 357,
     "type": "dropdown",
     "label": "Weihnachts-Alerts verwenden (ersetzt Neuer Follower – auch Twitch –, Live geteilt, Superfan, Like-Ziel und kleine Geschenke; Geschenke mit eigener Animation bleiben)",
     "value": "thema",
@@ -5278,7 +6050,7 @@
     }
   },
   "an_rose": {
-    "order": 310,
+    "order": 358,
     "type": "checkbox",
     "label": "Rose: an",
     "value": true,
@@ -5290,7 +6062,7 @@
     }
   },
   "v_rose": {
-    "order": 311,
+    "order": 359,
     "type": "videoupload",
     "label": "Rose: eigenes Video (hochkant)",
     "value": "",
@@ -5303,7 +6075,7 @@
     }
   },
   "vq_rose": {
-    "order": 312,
+    "order": 360,
     "type": "videoupload",
     "label": "Rose: eigenes Video (quer 16:9)",
     "value": "",
@@ -5316,7 +6088,7 @@
     }
   },
   "l_rose": {
-    "order": 313,
+    "order": 361,
     "type": "slider",
     "label": "Rose: Lautstärke",
     "value": 100,
@@ -5334,7 +6106,7 @@
     }
   },
   "an_gg": {
-    "order": 314,
+    "order": 362,
     "type": "checkbox",
     "label": "GG: an",
     "value": true,
@@ -5346,7 +6118,7 @@
     }
   },
   "v_gg": {
-    "order": 315,
+    "order": 363,
     "type": "videoupload",
     "label": "GG: eigenes Video (hochkant)",
     "value": "",
@@ -5359,7 +6131,7 @@
     }
   },
   "vq_gg": {
-    "order": 316,
+    "order": 364,
     "type": "videoupload",
     "label": "GG: eigenes Video (quer 16:9)",
     "value": "",
@@ -5372,7 +6144,7 @@
     }
   },
   "l_gg": {
-    "order": 317,
+    "order": 365,
     "type": "slider",
     "label": "GG: Lautstärke",
     "value": 100,
@@ -5390,7 +6162,7 @@
     }
   },
   "an_tiktok": {
-    "order": 318,
+    "order": 366,
     "type": "checkbox",
     "label": "TikTok: an",
     "value": true,
@@ -5402,7 +6174,7 @@
     }
   },
   "v_tiktok": {
-    "order": 319,
+    "order": 367,
     "type": "videoupload",
     "label": "TikTok: eigenes Video (hochkant)",
     "value": "",
@@ -5415,7 +6187,7 @@
     }
   },
   "vq_tiktok": {
-    "order": 320,
+    "order": 368,
     "type": "videoupload",
     "label": "TikTok: eigenes Video (quer 16:9)",
     "value": "",
@@ -5428,7 +6200,7 @@
     }
   },
   "l_tiktok": {
-    "order": 321,
+    "order": 369,
     "type": "slider",
     "label": "TikTok: Lautstärke",
     "value": 100,
@@ -5446,7 +6218,7 @@
     }
   },
   "an_fingerherz": {
-    "order": 322,
+    "order": 370,
     "type": "checkbox",
     "label": "Fingerherz: an",
     "value": true,
@@ -5458,7 +6230,7 @@
     }
   },
   "v_fingerherz": {
-    "order": 323,
+    "order": 371,
     "type": "videoupload",
     "label": "Fingerherz: eigenes Video (hochkant)",
     "value": "",
@@ -5471,7 +6243,7 @@
     }
   },
   "vq_fingerherz": {
-    "order": 324,
+    "order": 372,
     "type": "videoupload",
     "label": "Fingerherz: eigenes Video (quer 16:9)",
     "value": "",
@@ -5484,7 +6256,7 @@
     }
   },
   "l_fingerherz": {
-    "order": 325,
+    "order": 373,
     "type": "slider",
     "label": "Fingerherz: Lautstärke",
     "value": 100,
@@ -5502,7 +6274,7 @@
     }
   },
   "an_teamherz": {
-    "order": 326,
+    "order": 374,
     "type": "checkbox",
     "label": "Teamherz: an",
     "value": true,
@@ -5514,7 +6286,7 @@
     }
   },
   "v_teamherz": {
-    "order": 327,
+    "order": 375,
     "type": "videoupload",
     "label": "Teamherz: eigenes Video (hochkant)",
     "value": "",
@@ -5527,7 +6299,7 @@
     }
   },
   "vq_teamherz": {
-    "order": 328,
+    "order": 376,
     "type": "videoupload",
     "label": "Teamherz: eigenes Video (quer 16:9)",
     "value": "",
@@ -5540,7 +6312,7 @@
     }
   },
   "l_teamherz": {
-    "order": 329,
+    "order": 377,
     "type": "slider",
     "label": "Teamherz: Lautstärke",
     "value": 100,
@@ -5558,7 +6330,7 @@
     }
   },
   "an_donut": {
-    "order": 330,
+    "order": 378,
     "type": "checkbox",
     "label": "Donut: an",
     "value": true,
@@ -5570,7 +6342,7 @@
     }
   },
   "v_donut": {
-    "order": 331,
+    "order": 379,
     "type": "videoupload",
     "label": "Donut: eigenes Video (hochkant)",
     "value": "",
@@ -5583,7 +6355,7 @@
     }
   },
   "vq_donut": {
-    "order": 332,
+    "order": 380,
     "type": "videoupload",
     "label": "Donut: eigenes Video (quer 16:9)",
     "value": "",
@@ -5596,7 +6368,7 @@
     }
   },
   "l_donut": {
-    "order": 333,
+    "order": 381,
     "type": "slider",
     "label": "Donut: Lautstärke",
     "value": 100,
@@ -5614,7 +6386,7 @@
     }
   },
   "an_parfuem": {
-    "order": 334,
+    "order": 382,
     "type": "checkbox",
     "label": "Parfüm: an",
     "value": true,
@@ -5626,7 +6398,7 @@
     }
   },
   "v_parfuem": {
-    "order": 335,
+    "order": 383,
     "type": "videoupload",
     "label": "Parfüm: eigenes Video (hochkant)",
     "value": "",
@@ -5639,7 +6411,7 @@
     }
   },
   "vq_parfuem": {
-    "order": 336,
+    "order": 384,
     "type": "videoupload",
     "label": "Parfüm: eigenes Video (quer 16:9)",
     "value": "",
@@ -5652,7 +6424,7 @@
     }
   },
   "l_parfuem": {
-    "order": 337,
+    "order": 385,
     "type": "slider",
     "label": "Parfüm: Lautstärke",
     "value": 100,
@@ -5670,7 +6442,7 @@
     }
   },
   "an_handherzen": {
-    "order": 338,
+    "order": 386,
     "type": "checkbox",
     "label": "Hand-Herzen: an",
     "value": true,
@@ -5682,7 +6454,7 @@
     }
   },
   "v_handherzen": {
-    "order": 339,
+    "order": 387,
     "type": "videoupload",
     "label": "Hand-Herzen: eigenes Video (hochkant)",
     "value": "",
@@ -5695,7 +6467,7 @@
     }
   },
   "vq_handherzen": {
-    "order": 340,
+    "order": 388,
     "type": "videoupload",
     "label": "Hand-Herzen: eigenes Video (quer 16:9)",
     "value": "",
@@ -5708,7 +6480,7 @@
     }
   },
   "l_handherzen": {
-    "order": 341,
+    "order": 389,
     "type": "slider",
     "label": "Hand-Herzen: Lautstärke",
     "value": 100,
@@ -5726,7 +6498,7 @@
     }
   },
   "an_sonnenbrille": {
-    "order": 342,
+    "order": 390,
     "type": "checkbox",
     "label": "Sonnenbrille: an",
     "value": true,
@@ -5738,7 +6510,7 @@
     }
   },
   "v_sonnenbrille": {
-    "order": 343,
+    "order": 391,
     "type": "videoupload",
     "label": "Sonnenbrille: eigenes Video (hochkant)",
     "value": "",
@@ -5751,7 +6523,7 @@
     }
   },
   "vq_sonnenbrille": {
-    "order": 344,
+    "order": 392,
     "type": "videoupload",
     "label": "Sonnenbrille: eigenes Video (quer 16:9)",
     "value": "",
@@ -5764,7 +6536,7 @@
     }
   },
   "l_sonnenbrille": {
-    "order": 345,
+    "order": 393,
     "type": "slider",
     "label": "Sonnenbrille: Lautstärke",
     "value": 100,
@@ -5782,7 +6554,7 @@
     }
   },
   "an_kanone": {
-    "order": 346,
+    "order": 394,
     "type": "checkbox",
     "label": "Konfetti-Kanone: an",
     "value": true,
@@ -5794,7 +6566,7 @@
     }
   },
   "v_kanone": {
-    "order": 347,
+    "order": 395,
     "type": "videoupload",
     "label": "Konfetti-Kanone: eigenes Video (hochkant)",
     "value": "",
@@ -5807,7 +6579,7 @@
     }
   },
   "vq_kanone": {
-    "order": 348,
+    "order": 396,
     "type": "videoupload",
     "label": "Konfetti-Kanone: eigenes Video (quer 16:9)",
     "value": "",
@@ -5820,7 +6592,7 @@
     }
   },
   "l_kanone": {
-    "order": 349,
+    "order": 397,
     "type": "slider",
     "label": "Konfetti-Kanone: Lautstärke",
     "value": 100,
@@ -5838,7 +6610,7 @@
     }
   },
   "an_corgi": {
-    "order": 350,
+    "order": 398,
     "type": "checkbox",
     "label": "Corgi: an",
     "value": true,
@@ -5850,7 +6622,7 @@
     }
   },
   "v_corgi": {
-    "order": 351,
+    "order": 399,
     "type": "videoupload",
     "label": "Corgi: eigenes Video (hochkant)",
     "value": "",
@@ -5863,7 +6635,7 @@
     }
   },
   "vq_corgi": {
-    "order": 352,
+    "order": 400,
     "type": "videoupload",
     "label": "Corgi: eigenes Video (quer 16:9)",
     "value": "",
@@ -5876,7 +6648,7 @@
     }
   },
   "l_corgi": {
-    "order": 353,
+    "order": 401,
     "type": "slider",
     "label": "Corgi: Lautstärke",
     "value": 100,
@@ -5894,7 +6666,7 @@
     }
   },
   "an_kueken": {
-    "order": 354,
+    "order": 402,
     "type": "checkbox",
     "label": "Küken: an",
     "value": true,
@@ -5906,7 +6678,7 @@
     }
   },
   "v_kueken": {
-    "order": 355,
+    "order": 403,
     "type": "videoupload",
     "label": "Küken: eigenes Video (hochkant)",
     "value": "",
@@ -5919,7 +6691,7 @@
     }
   },
   "vq_kueken": {
-    "order": 356,
+    "order": 404,
     "type": "videoupload",
     "label": "Küken: eigenes Video (quer 16:9)",
     "value": "",
@@ -5932,7 +6704,7 @@
     }
   },
   "l_kueken": {
-    "order": 357,
+    "order": 405,
     "type": "slider",
     "label": "Küken: Lautstärke",
     "value": 100,
@@ -5950,7 +6722,7 @@
     }
   },
   "an_galaxie": {
-    "order": 358,
+    "order": 406,
     "type": "checkbox",
     "label": "Galaxie: an",
     "value": true,
@@ -5962,7 +6734,7 @@
     }
   },
   "v_galaxie": {
-    "order": 359,
+    "order": 407,
     "type": "videoupload",
     "label": "Galaxie: eigenes Video (hochkant)",
     "value": "",
@@ -5975,7 +6747,7 @@
     }
   },
   "vq_galaxie": {
-    "order": 360,
+    "order": 408,
     "type": "videoupload",
     "label": "Galaxie: eigenes Video (quer 16:9)",
     "value": "",
@@ -5988,7 +6760,7 @@
     }
   },
   "l_galaxie": {
-    "order": 361,
+    "order": 409,
     "type": "slider",
     "label": "Galaxie: Lautstärke",
     "value": 100,
@@ -6006,7 +6778,7 @@
     }
   },
   "an_loewe": {
-    "order": 362,
+    "order": 410,
     "type": "checkbox",
     "label": "Löwe: an",
     "value": true,
@@ -6018,7 +6790,7 @@
     }
   },
   "v_loewe": {
-    "order": 363,
+    "order": 411,
     "type": "videoupload",
     "label": "Löwe: eigenes Video (hochkant)",
     "value": "",
@@ -6031,7 +6803,7 @@
     }
   },
   "vq_loewe": {
-    "order": 364,
+    "order": 412,
     "type": "videoupload",
     "label": "Löwe: eigenes Video (quer 16:9)",
     "value": "",
@@ -6044,7 +6816,7 @@
     }
   },
   "l_loewe": {
-    "order": 365,
+    "order": 413,
     "type": "slider",
     "label": "Löwe: Lautstärke",
     "value": 100,
@@ -6062,7 +6834,7 @@
     }
   },
   "an_universum": {
-    "order": 366,
+    "order": 414,
     "type": "checkbox",
     "label": "Universum: an",
     "value": true,
@@ -6074,7 +6846,7 @@
     }
   },
   "v_universum": {
-    "order": 367,
+    "order": 415,
     "type": "videoupload",
     "label": "Universum: eigenes Video (hochkant)",
     "value": "",
@@ -6087,7 +6859,7 @@
     }
   },
   "vq_universum": {
-    "order": 368,
+    "order": 416,
     "type": "videoupload",
     "label": "Universum: eigenes Video (quer 16:9)",
     "value": "",
@@ -6100,7 +6872,7 @@
     }
   },
   "l_universum": {
-    "order": 369,
+    "order": 417,
     "type": "slider",
     "label": "Universum: Lautstärke",
     "value": 100,
@@ -6118,7 +6890,7 @@
     }
   },
   "an_daumenhoch": {
-    "order": 370,
+    "order": 418,
     "type": "checkbox",
     "label": "Daumen hoch: an",
     "value": true,
@@ -6130,7 +6902,7 @@
     }
   },
   "v_daumenhoch": {
-    "order": 371,
+    "order": 419,
     "type": "videoupload",
     "label": "Daumen hoch: eigenes Video (hochkant)",
     "value": "",
@@ -6143,7 +6915,7 @@
     }
   },
   "vq_daumenhoch": {
-    "order": 372,
+    "order": 420,
     "type": "videoupload",
     "label": "Daumen hoch: eigenes Video (quer 16:9)",
     "value": "",
@@ -6156,7 +6928,7 @@
     }
   },
   "l_daumenhoch": {
-    "order": 373,
+    "order": 421,
     "type": "slider",
     "label": "Daumen hoch: Lautstärke",
     "value": 100,
@@ -6174,7 +6946,7 @@
     }
   },
   "an_lebkuchenherz": {
-    "order": 374,
+    "order": 422,
     "type": "checkbox",
     "label": "Lebkuchenherz: an",
     "value": true,
@@ -6186,7 +6958,7 @@
     }
   },
   "v_lebkuchenherz": {
-    "order": 375,
+    "order": 423,
     "type": "videoupload",
     "label": "Lebkuchenherz: eigenes Video (hochkant)",
     "value": "",
@@ -6199,7 +6971,7 @@
     }
   },
   "vq_lebkuchenherz": {
-    "order": 376,
+    "order": 424,
     "type": "videoupload",
     "label": "Lebkuchenherz: eigenes Video (quer 16:9)",
     "value": "",
@@ -6212,7 +6984,7 @@
     }
   },
   "l_lebkuchenherz": {
-    "order": 377,
+    "order": 425,
     "type": "slider",
     "label": "Lebkuchenherz: Lautstärke",
     "value": 100,
@@ -6230,7 +7002,7 @@
     }
   },
   "an_herz": {
-    "order": 378,
+    "order": 426,
     "type": "checkbox",
     "label": "Herz: an",
     "value": true,
@@ -6242,7 +7014,7 @@
     }
   },
   "v_herz": {
-    "order": 379,
+    "order": 427,
     "type": "videoupload",
     "label": "Herz: eigenes Video (hochkant)",
     "value": "",
@@ -6255,7 +7027,7 @@
     }
   },
   "vq_herz": {
-    "order": 380,
+    "order": 428,
     "type": "videoupload",
     "label": "Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -6268,7 +7040,7 @@
     }
   },
   "l_herz": {
-    "order": 381,
+    "order": 429,
     "type": "slider",
     "label": "Herz: Lautstärke",
     "value": 100,
@@ -6286,7 +7058,7 @@
     }
   },
   "an_eiswaffel": {
-    "order": 382,
+    "order": 430,
     "type": "checkbox",
     "label": "Eiswaffel: an",
     "value": true,
@@ -6298,7 +7070,7 @@
     }
   },
   "v_eiswaffel": {
-    "order": 383,
+    "order": 431,
     "type": "videoupload",
     "label": "Eiswaffel: eigenes Video (hochkant)",
     "value": "",
@@ -6311,7 +7083,7 @@
     }
   },
   "vq_eiswaffel": {
-    "order": 384,
+    "order": 432,
     "type": "videoupload",
     "label": "Eiswaffel: eigenes Video (quer 16:9)",
     "value": "",
@@ -6324,7 +7096,7 @@
     }
   },
   "l_eiswaffel": {
-    "order": 385,
+    "order": 433,
     "type": "slider",
     "label": "Eiswaffel: Lautstärke",
     "value": 100,
@@ -6342,7 +7114,7 @@
     }
   },
   "an_freundschaftskette": {
-    "order": 386,
+    "order": 434,
     "type": "checkbox",
     "label": "Freundschaftskette: an",
     "value": true,
@@ -6354,7 +7126,7 @@
     }
   },
   "v_freundschaftskette": {
-    "order": 387,
+    "order": 435,
     "type": "videoupload",
     "label": "Freundschaftskette: eigenes Video (hochkant)",
     "value": "",
@@ -6367,7 +7139,7 @@
     }
   },
   "vq_freundschaftskette": {
-    "order": 388,
+    "order": 436,
     "type": "videoupload",
     "label": "Freundschaftskette: eigenes Video (quer 16:9)",
     "value": "",
@@ -6380,7 +7152,7 @@
     }
   },
   "l_freundschaftskette": {
-    "order": 389,
+    "order": 437,
     "type": "slider",
     "label": "Freundschaftskette: Lautstärke",
     "value": 100,
@@ -6398,7 +7170,7 @@
     }
   },
   "an_kappe": {
-    "order": 390,
+    "order": 438,
     "type": "checkbox",
     "label": "Kappe: an",
     "value": true,
@@ -6410,7 +7182,7 @@
     }
   },
   "v_kappe": {
-    "order": 391,
+    "order": 439,
     "type": "videoupload",
     "label": "Kappe: eigenes Video (hochkant)",
     "value": "",
@@ -6423,7 +7195,7 @@
     }
   },
   "vq_kappe": {
-    "order": 392,
+    "order": 440,
     "type": "videoupload",
     "label": "Kappe: eigenes Video (quer 16:9)",
     "value": "",
@@ -6436,7 +7208,7 @@
     }
   },
   "l_kappe": {
-    "order": 393,
+    "order": 441,
     "type": "slider",
     "label": "Kappe: Lautstärke",
     "value": 100,
@@ -6454,7 +7226,7 @@
     }
   },
   "an_hut": {
-    "order": 394,
+    "order": 442,
     "type": "checkbox",
     "label": "Hut & Schnurrbart: an",
     "value": true,
@@ -6466,7 +7238,7 @@
     }
   },
   "v_hut": {
-    "order": 395,
+    "order": 443,
     "type": "videoupload",
     "label": "Hut & Schnurrbart: eigenes Video (hochkant)",
     "value": "",
@@ -6479,7 +7251,7 @@
     }
   },
   "vq_hut": {
-    "order": 396,
+    "order": 444,
     "type": "videoupload",
     "label": "Hut & Schnurrbart: eigenes Video (quer 16:9)",
     "value": "",
@@ -6492,7 +7264,7 @@
     }
   },
   "l_hut": {
-    "order": 397,
+    "order": 445,
     "type": "slider",
     "label": "Hut & Schnurrbart: Lautstärke",
     "value": 100,
@@ -6510,7 +7282,7 @@
     }
   },
   "an_schwan": {
-    "order": 398,
+    "order": 446,
     "type": "checkbox",
     "label": "Schwan: an",
     "value": true,
@@ -6522,7 +7294,7 @@
     }
   },
   "v_schwan": {
-    "order": 399,
+    "order": 447,
     "type": "videoupload",
     "label": "Schwan: eigenes Video (hochkant)",
     "value": "",
@@ -6535,7 +7307,7 @@
     }
   },
   "vq_schwan": {
-    "order": 400,
+    "order": 448,
     "type": "videoupload",
     "label": "Schwan: eigenes Video (quer 16:9)",
     "value": "",
@@ -6548,7 +7320,7 @@
     }
   },
   "l_schwan": {
-    "order": 401,
+    "order": 449,
     "type": "slider",
     "label": "Schwan: Lautstärke",
     "value": 100,
@@ -6566,7 +7338,7 @@
     }
   },
   "an_kranich": {
-    "order": 402,
+    "order": 450,
     "type": "checkbox",
     "label": "Papierkranich: an",
     "value": true,
@@ -6578,7 +7350,7 @@
     }
   },
   "v_kranich": {
-    "order": 403,
+    "order": 451,
     "type": "videoupload",
     "label": "Papierkranich: eigenes Video (hochkant)",
     "value": "",
@@ -6591,7 +7363,7 @@
     }
   },
   "vq_kranich": {
-    "order": 404,
+    "order": 452,
     "type": "videoupload",
     "label": "Papierkranich: eigenes Video (quer 16:9)",
     "value": "",
@@ -6604,7 +7376,7 @@
     }
   },
   "l_kranich": {
-    "order": 405,
+    "order": 453,
     "type": "slider",
     "label": "Papierkranich: Lautstärke",
     "value": 100,
@@ -6622,7 +7394,7 @@
     }
   },
   "an_liebdich": {
-    "order": 406,
+    "order": 454,
     "type": "checkbox",
     "label": "Ich liebe dich: an",
     "value": true,
@@ -6634,7 +7406,7 @@
     }
   },
   "v_liebdich": {
-    "order": 407,
+    "order": 455,
     "type": "videoupload",
     "label": "Ich liebe dich: eigenes Video (hochkant)",
     "value": "",
@@ -6647,7 +7419,7 @@
     }
   },
   "vq_liebdich": {
-    "order": 408,
+    "order": 456,
     "type": "videoupload",
     "label": "Ich liebe dich: eigenes Video (quer 16:9)",
     "value": "",
@@ -6660,7 +7432,7 @@
     }
   },
   "l_liebdich": {
-    "order": 409,
+    "order": 457,
     "type": "slider",
     "label": "Ich liebe dich: Lautstärke",
     "value": 100,
@@ -6678,7 +7450,7 @@
     }
   },
   "an_mikrofon": {
-    "order": 410,
+    "order": 458,
     "type": "checkbox",
     "label": "Mikrofon: an",
     "value": true,
@@ -6690,7 +7462,7 @@
     }
   },
   "v_mikrofon": {
-    "order": 411,
+    "order": 459,
     "type": "videoupload",
     "label": "Mikrofon: eigenes Video (hochkant)",
     "value": "",
@@ -6703,7 +7475,7 @@
     }
   },
   "vq_mikrofon": {
-    "order": 412,
+    "order": 460,
     "type": "videoupload",
     "label": "Mikrofon: eigenes Video (quer 16:9)",
     "value": "",
@@ -6716,7 +7488,7 @@
     }
   },
   "l_mikrofon": {
-    "order": 413,
+    "order": 461,
     "type": "slider",
     "label": "Mikrofon: Lautstärke",
     "value": 100,
@@ -6734,7 +7506,7 @@
     }
   },
   "an_zug": {
-    "order": 414,
+    "order": 462,
     "type": "checkbox",
     "label": "Zug: an",
     "value": true,
@@ -6746,7 +7518,7 @@
     }
   },
   "v_zug": {
-    "order": 415,
+    "order": 463,
     "type": "videoupload",
     "label": "Zug: eigenes Video (hochkant)",
     "value": "",
@@ -6759,7 +7531,7 @@
     }
   },
   "vq_zug": {
-    "order": 416,
+    "order": 464,
     "type": "videoupload",
     "label": "Zug: eigenes Video (quer 16:9)",
     "value": "",
@@ -6772,7 +7544,7 @@
     }
   },
   "l_zug": {
-    "order": 417,
+    "order": 465,
     "type": "slider",
     "label": "Zug: Lautstärke",
     "value": 100,
@@ -6790,7 +7562,7 @@
     }
   },
   "an_feuerwerk": {
-    "order": 418,
+    "order": 466,
     "type": "checkbox",
     "label": "Feuerwerk: an",
     "value": true,
@@ -6802,7 +7574,7 @@
     }
   },
   "v_feuerwerk": {
-    "order": 419,
+    "order": 467,
     "type": "videoupload",
     "label": "Feuerwerk: eigenes Video (hochkant)",
     "value": "",
@@ -6815,7 +7587,7 @@
     }
   },
   "vq_feuerwerk": {
-    "order": 420,
+    "order": 468,
     "type": "videoupload",
     "label": "Feuerwerk: eigenes Video (quer 16:9)",
     "value": "",
@@ -6828,7 +7600,7 @@
     }
   },
   "l_feuerwerk": {
-    "order": 421,
+    "order": 469,
     "type": "slider",
     "label": "Feuerwerk: Lautstärke",
     "value": 100,
@@ -6846,7 +7618,7 @@
     }
   },
   "an_wal": {
-    "order": 422,
+    "order": 470,
     "type": "checkbox",
     "label": "Wal: an",
     "value": true,
@@ -6858,7 +7630,7 @@
     }
   },
   "v_wal": {
-    "order": 423,
+    "order": 471,
     "type": "videoupload",
     "label": "Wal: eigenes Video (hochkant)",
     "value": "",
@@ -6871,7 +7643,7 @@
     }
   },
   "vq_wal": {
-    "order": 424,
+    "order": 472,
     "type": "videoupload",
     "label": "Wal: eigenes Video (quer 16:9)",
     "value": "",
@@ -6884,7 +7656,7 @@
     }
   },
   "l_wal": {
-    "order": 425,
+    "order": 473,
     "type": "slider",
     "label": "Wal: Lautstärke",
     "value": 100,
@@ -6902,7 +7674,7 @@
     }
   },
   "an_motorrad": {
-    "order": 426,
+    "order": 474,
     "type": "checkbox",
     "label": "Motorrad: an",
     "value": true,
@@ -6914,7 +7686,7 @@
     }
   },
   "v_motorrad": {
-    "order": 427,
+    "order": 475,
     "type": "videoupload",
     "label": "Motorrad: eigenes Video (hochkant)",
     "value": "",
@@ -6927,7 +7699,7 @@
     }
   },
   "vq_motorrad": {
-    "order": 428,
+    "order": 476,
     "type": "videoupload",
     "label": "Motorrad: eigenes Video (quer 16:9)",
     "value": "",
@@ -6940,7 +7712,7 @@
     }
   },
   "l_motorrad": {
-    "order": 429,
+    "order": 477,
     "type": "slider",
     "label": "Motorrad: Lautstärke",
     "value": 100,
@@ -6958,7 +7730,7 @@
     }
   },
   "an_privatjet": {
-    "order": 430,
+    "order": 478,
     "type": "checkbox",
     "label": "Privatjet: an",
     "value": true,
@@ -6970,7 +7742,7 @@
     }
   },
   "v_privatjet": {
-    "order": 431,
+    "order": 479,
     "type": "videoupload",
     "label": "Privatjet: eigenes Video (hochkant)",
     "value": "",
@@ -6983,7 +7755,7 @@
     }
   },
   "vq_privatjet": {
-    "order": 432,
+    "order": 480,
     "type": "videoupload",
     "label": "Privatjet: eigenes Video (quer 16:9)",
     "value": "",
@@ -6996,7 +7768,7 @@
     }
   },
   "l_privatjet": {
-    "order": 433,
+    "order": 481,
     "type": "slider",
     "label": "Privatjet: Lautstärke",
     "value": 100,
@@ -7014,7 +7786,7 @@
     }
   },
   "an_sportwagen": {
-    "order": 434,
+    "order": 482,
     "type": "checkbox",
     "label": "Sportwagen: an",
     "value": true,
@@ -7026,7 +7798,7 @@
     }
   },
   "v_sportwagen": {
-    "order": 435,
+    "order": 483,
     "type": "videoupload",
     "label": "Sportwagen: eigenes Video (hochkant)",
     "value": "",
@@ -7039,7 +7811,7 @@
     }
   },
   "vq_sportwagen": {
-    "order": 436,
+    "order": 484,
     "type": "videoupload",
     "label": "Sportwagen: eigenes Video (quer 16:9)",
     "value": "",
@@ -7052,7 +7824,7 @@
     }
   },
   "l_sportwagen": {
-    "order": 437,
+    "order": 485,
     "type": "slider",
     "label": "Sportwagen: Lautstärke",
     "value": 100,
@@ -7070,7 +7842,7 @@
     }
   },
   "an_einhorn": {
-    "order": 438,
+    "order": 486,
     "type": "checkbox",
     "label": "Einhorn: an",
     "value": true,
@@ -7082,7 +7854,7 @@
     }
   },
   "v_einhorn": {
-    "order": 439,
+    "order": 487,
     "type": "videoupload",
     "label": "Einhorn: eigenes Video (hochkant)",
     "value": "",
@@ -7095,7 +7867,7 @@
     }
   },
   "vq_einhorn": {
-    "order": 440,
+    "order": 488,
     "type": "videoupload",
     "label": "Einhorn: eigenes Video (quer 16:9)",
     "value": "",
@@ -7108,7 +7880,7 @@
     }
   },
   "l_einhorn": {
-    "order": 441,
+    "order": 489,
     "type": "slider",
     "label": "Einhorn: Lautstärke",
     "value": 100,
@@ -7126,7 +7898,7 @@
     }
   },
   "an_interstellar": {
-    "order": 442,
+    "order": 490,
     "type": "checkbox",
     "label": "Interstellar: an",
     "value": true,
@@ -7138,7 +7910,7 @@
     }
   },
   "v_interstellar": {
-    "order": 443,
+    "order": 491,
     "type": "videoupload",
     "label": "Interstellar: eigenes Video (hochkant)",
     "value": "",
@@ -7151,7 +7923,7 @@
     }
   },
   "vq_interstellar": {
-    "order": 444,
+    "order": 492,
     "type": "videoupload",
     "label": "Interstellar: eigenes Video (quer 16:9)",
     "value": "",
@@ -7164,7 +7936,7 @@
     }
   },
   "l_interstellar": {
-    "order": 445,
+    "order": 493,
     "type": "slider",
     "label": "Interstellar: Lautstärke",
     "value": 100,
@@ -7182,7 +7954,7 @@
     }
   },
   "an_rosanebel": {
-    "order": 446,
+    "order": 494,
     "type": "checkbox",
     "label": "Rosa Nebel: an",
     "value": true,
@@ -7194,7 +7966,7 @@
     }
   },
   "v_rosanebel": {
-    "order": 447,
+    "order": 495,
     "type": "videoupload",
     "label": "Rosa Nebel: eigenes Video (hochkant)",
     "value": "",
@@ -7207,7 +7979,7 @@
     }
   },
   "vq_rosanebel": {
-    "order": 448,
+    "order": 496,
     "type": "videoupload",
     "label": "Rosa Nebel: eigenes Video (quer 16:9)",
     "value": "",
@@ -7220,7 +7992,7 @@
     }
   },
   "l_rosanebel": {
-    "order": 449,
+    "order": 497,
     "type": "slider",
     "label": "Rosa Nebel: Lautstärke",
     "value": 100,
@@ -7238,7 +8010,7 @@
     }
   },
   "an_falke": {
-    "order": 450,
+    "order": 498,
     "type": "checkbox",
     "label": "Falke: an",
     "value": true,
@@ -7250,7 +8022,7 @@
     }
   },
   "v_falke": {
-    "order": 451,
+    "order": 499,
     "type": "videoupload",
     "label": "Falke: eigenes Video (hochkant)",
     "value": "",
@@ -7263,7 +8035,7 @@
     }
   },
   "vq_falke": {
-    "order": 452,
+    "order": 500,
     "type": "videoupload",
     "label": "Falke: eigenes Video (quer 16:9)",
     "value": "",
@@ -7276,7 +8048,7 @@
     }
   },
   "l_falke": {
-    "order": 453,
+    "order": 501,
     "type": "slider",
     "label": "Falke: Lautstärke",
     "value": 100,
@@ -7294,7 +8066,7 @@
     }
   },
   "an_shuttle": {
-    "order": 454,
+    "order": 502,
     "type": "checkbox",
     "label": "Weltraum-Shuttle: an",
     "value": true,
@@ -7306,7 +8078,7 @@
     }
   },
   "v_shuttle": {
-    "order": 455,
+    "order": 503,
     "type": "videoupload",
     "label": "Weltraum-Shuttle: eigenes Video (hochkant)",
     "value": "",
@@ -7319,7 +8091,7 @@
     }
   },
   "vq_shuttle": {
-    "order": 456,
+    "order": 504,
     "type": "videoupload",
     "label": "Weltraum-Shuttle: eigenes Video (quer 16:9)",
     "value": "",
@@ -7332,7 +8104,7 @@
     }
   },
   "l_shuttle": {
-    "order": 457,
+    "order": 505,
     "type": "slider",
     "label": "Weltraum-Shuttle: Lautstärke",
     "value": 100,
@@ -7350,7 +8122,7 @@
     }
   },
   "an_stufe-klein": {
-    "order": 458,
+    "order": 506,
     "type": "checkbox",
     "label": "Stufe klein: an",
     "value": true,
@@ -7362,7 +8134,7 @@
     }
   },
   "v_stufe-klein": {
-    "order": 459,
+    "order": 507,
     "type": "videoupload",
     "label": "Stufe klein: eigenes Video (hochkant)",
     "value": "",
@@ -7375,7 +8147,7 @@
     }
   },
   "vq_stufe-klein": {
-    "order": 460,
+    "order": 508,
     "type": "videoupload",
     "label": "Stufe klein: eigenes Video (quer 16:9)",
     "value": "",
@@ -7388,7 +8160,7 @@
     }
   },
   "l_stufe-klein": {
-    "order": 461,
+    "order": 509,
     "type": "slider",
     "label": "Stufe klein: Lautstärke",
     "value": 100,
@@ -7406,7 +8178,7 @@
     }
   },
   "ab_stufe-klein": {
-    "order": 462,
+    "order": 510,
     "type": "number",
     "label": "Stufe klein: ab … Münzen",
     "value": 1,
@@ -7418,7 +8190,7 @@
     }
   },
   "an_stufe-mittel": {
-    "order": 463,
+    "order": 511,
     "type": "checkbox",
     "label": "Stufe mittel: an",
     "value": true,
@@ -7430,7 +8202,7 @@
     }
   },
   "v_stufe-mittel": {
-    "order": 464,
+    "order": 512,
     "type": "videoupload",
     "label": "Stufe mittel: eigenes Video (hochkant)",
     "value": "",
@@ -7443,7 +8215,7 @@
     }
   },
   "vq_stufe-mittel": {
-    "order": 465,
+    "order": 513,
     "type": "videoupload",
     "label": "Stufe mittel: eigenes Video (quer 16:9)",
     "value": "",
@@ -7456,7 +8228,7 @@
     }
   },
   "l_stufe-mittel": {
-    "order": 466,
+    "order": 514,
     "type": "slider",
     "label": "Stufe mittel: Lautstärke",
     "value": 100,
@@ -7474,7 +8246,7 @@
     }
   },
   "ab_stufe-mittel": {
-    "order": 467,
+    "order": 515,
     "type": "number",
     "label": "Stufe mittel: ab … Münzen",
     "value": 100,
@@ -7486,7 +8258,7 @@
     }
   },
   "an_stufe-gross": {
-    "order": 468,
+    "order": 516,
     "type": "checkbox",
     "label": "Stufe groß: an",
     "value": true,
@@ -7498,7 +8270,7 @@
     }
   },
   "v_stufe-gross": {
-    "order": 469,
+    "order": 517,
     "type": "videoupload",
     "label": "Stufe groß: eigenes Video (hochkant)",
     "value": "",
@@ -7511,7 +8283,7 @@
     }
   },
   "vq_stufe-gross": {
-    "order": 470,
+    "order": 518,
     "type": "videoupload",
     "label": "Stufe groß: eigenes Video (quer 16:9)",
     "value": "",
@@ -7524,7 +8296,7 @@
     }
   },
   "l_stufe-gross": {
-    "order": 471,
+    "order": 519,
     "type": "slider",
     "label": "Stufe groß: Lautstärke",
     "value": 100,
@@ -7542,7 +8314,7 @@
     }
   },
   "ab_stufe-gross": {
-    "order": 472,
+    "order": 520,
     "type": "number",
     "label": "Stufe groß: ab … Münzen",
     "value": 1000,
@@ -7554,7 +8326,7 @@
     }
   },
   "an_stufe-episch": {
-    "order": 473,
+    "order": 521,
     "type": "checkbox",
     "label": "Stufe episch: an",
     "value": true,
@@ -7566,7 +8338,7 @@
     }
   },
   "v_stufe-episch": {
-    "order": 474,
+    "order": 522,
     "type": "videoupload",
     "label": "Stufe episch: eigenes Video (hochkant)",
     "value": "",
@@ -7579,7 +8351,7 @@
     }
   },
   "vq_stufe-episch": {
-    "order": 475,
+    "order": 523,
     "type": "videoupload",
     "label": "Stufe episch: eigenes Video (quer 16:9)",
     "value": "",
@@ -7592,7 +8364,7 @@
     }
   },
   "l_stufe-episch": {
-    "order": 476,
+    "order": 524,
     "type": "slider",
     "label": "Stufe episch: Lautstärke",
     "value": 100,
@@ -7610,7 +8382,7 @@
     }
   },
   "ab_stufe-episch": {
-    "order": 477,
+    "order": 525,
     "type": "number",
     "label": "Stufe episch: ab … Münzen",
     "value": 10000,
@@ -7622,7 +8394,7 @@
     }
   },
   "an_folgen": {
-    "order": 478,
+    "order": 526,
     "type": "checkbox",
     "label": "Neuer Follower: an",
     "value": true,
@@ -7634,7 +8406,7 @@
     }
   },
   "v_folgen": {
-    "order": 479,
+    "order": 527,
     "type": "videoupload",
     "label": "Neuer Follower: eigenes Video (hochkant)",
     "value": "",
@@ -7647,7 +8419,7 @@
     }
   },
   "vq_folgen": {
-    "order": 480,
+    "order": 528,
     "type": "videoupload",
     "label": "Neuer Follower: eigenes Video (quer 16:9)",
     "value": "",
@@ -7660,7 +8432,7 @@
     }
   },
   "l_folgen": {
-    "order": 481,
+    "order": 529,
     "type": "slider",
     "label": "Neuer Follower: Lautstärke",
     "value": 100,
@@ -7678,7 +8450,7 @@
     }
   },
   "an_teilen": {
-    "order": 482,
+    "order": 530,
     "type": "checkbox",
     "label": "Live geteilt: an",
     "value": true,
@@ -7690,7 +8462,7 @@
     }
   },
   "v_teilen": {
-    "order": 483,
+    "order": 531,
     "type": "videoupload",
     "label": "Live geteilt: eigenes Video (hochkant)",
     "value": "",
@@ -7703,7 +8475,7 @@
     }
   },
   "vq_teilen": {
-    "order": 484,
+    "order": 532,
     "type": "videoupload",
     "label": "Live geteilt: eigenes Video (quer 16:9)",
     "value": "",
@@ -7716,7 +8488,7 @@
     }
   },
   "l_teilen": {
-    "order": 485,
+    "order": 533,
     "type": "slider",
     "label": "Live geteilt: Lautstärke",
     "value": 100,
@@ -7734,7 +8506,7 @@
     }
   },
   "an_superfan": {
-    "order": 486,
+    "order": 534,
     "type": "checkbox",
     "label": "Superfan: an",
     "value": true,
@@ -7746,7 +8518,7 @@
     }
   },
   "v_superfan": {
-    "order": 487,
+    "order": 535,
     "type": "videoupload",
     "label": "Superfan: eigenes Video (hochkant)",
     "value": "",
@@ -7759,7 +8531,7 @@
     }
   },
   "vq_superfan": {
-    "order": 488,
+    "order": 536,
     "type": "videoupload",
     "label": "Superfan: eigenes Video (quer 16:9)",
     "value": "",
@@ -7772,7 +8544,7 @@
     }
   },
   "l_superfan": {
-    "order": 489,
+    "order": 537,
     "type": "slider",
     "label": "Superfan: Lautstärke",
     "value": 100,
@@ -7790,7 +8562,7 @@
     }
   },
   "an_schatzkiste": {
-    "order": 490,
+    "order": 538,
     "type": "checkbox",
     "label": "Schatzkiste: an",
     "value": true,
@@ -7802,7 +8574,7 @@
     }
   },
   "v_schatzkiste": {
-    "order": 491,
+    "order": 539,
     "type": "videoupload",
     "label": "Schatzkiste: eigenes Video (hochkant)",
     "value": "",
@@ -7815,7 +8587,7 @@
     }
   },
   "vq_schatzkiste": {
-    "order": 492,
+    "order": 540,
     "type": "videoupload",
     "label": "Schatzkiste: eigenes Video (quer 16:9)",
     "value": "",
@@ -7828,7 +8600,7 @@
     }
   },
   "l_schatzkiste": {
-    "order": 493,
+    "order": 541,
     "type": "slider",
     "label": "Schatzkiste: Lautstärke",
     "value": 100,
@@ -7846,7 +8618,7 @@
     }
   },
   "an_likeziel": {
-    "order": 494,
+    "order": 542,
     "type": "checkbox",
     "label": "Like-Ziel: an",
     "value": true,
@@ -7858,7 +8630,7 @@
     }
   },
   "v_likeziel": {
-    "order": 495,
+    "order": 543,
     "type": "videoupload",
     "label": "Like-Ziel: eigenes Video (hochkant)",
     "value": "",
@@ -7871,7 +8643,7 @@
     }
   },
   "vq_likeziel": {
-    "order": 496,
+    "order": 544,
     "type": "videoupload",
     "label": "Like-Ziel: eigenes Video (quer 16:9)",
     "value": "",
@@ -7884,7 +8656,7 @@
     }
   },
   "l_likeziel": {
-    "order": 497,
+    "order": 545,
     "type": "slider",
     "label": "Like-Ziel: Lautstärke",
     "value": 100,
@@ -7902,7 +8674,7 @@
     }
   },
   "an_battle-sieg": {
-    "order": 498,
+    "order": 546,
     "type": "checkbox",
     "label": "Battle-Ende: an",
     "value": true,
@@ -7914,7 +8686,7 @@
     }
   },
   "v_battle-sieg": {
-    "order": 499,
+    "order": 547,
     "type": "videoupload",
     "label": "Battle-Ende: eigenes Video (hochkant)",
     "value": "",
@@ -7927,7 +8699,7 @@
     }
   },
   "vq_battle-sieg": {
-    "order": 500,
+    "order": 548,
     "type": "videoupload",
     "label": "Battle-Ende: eigenes Video (quer 16:9)",
     "value": "",
@@ -7940,7 +8712,7 @@
     }
   },
   "l_battle-sieg": {
-    "order": 501,
+    "order": 549,
     "type": "slider",
     "label": "Battle-Ende: Lautstärke",
     "value": 100,
@@ -7958,7 +8730,7 @@
     }
   },
   "an_airhorn": {
-    "order": 502,
+    "order": 550,
     "type": "checkbox",
     "label": "Airhorn: an",
     "value": true,
@@ -7970,7 +8742,7 @@
     }
   },
   "v_airhorn": {
-    "order": 503,
+    "order": 551,
     "type": "videoupload",
     "label": "Airhorn: eigenes Video (hochkant)",
     "value": "",
@@ -7983,7 +8755,7 @@
     }
   },
   "vq_airhorn": {
-    "order": 504,
+    "order": 552,
     "type": "videoupload",
     "label": "Airhorn: eigenes Video (quer 16:9)",
     "value": "",
@@ -7996,7 +8768,7 @@
     }
   },
   "l_airhorn": {
-    "order": 505,
+    "order": 553,
     "type": "slider",
     "label": "Airhorn: Lautstärke",
     "value": 100,
@@ -8014,7 +8786,7 @@
     }
   },
   "an_torjubel": {
-    "order": 506,
+    "order": 554,
     "type": "checkbox",
     "label": "Torjubel: an",
     "value": true,
@@ -8026,7 +8798,7 @@
     }
   },
   "v_torjubel": {
-    "order": 507,
+    "order": 555,
     "type": "videoupload",
     "label": "Torjubel: eigenes Video (hochkant)",
     "value": "",
@@ -8039,7 +8811,7 @@
     }
   },
   "vq_torjubel": {
-    "order": 508,
+    "order": 556,
     "type": "videoupload",
     "label": "Torjubel: eigenes Video (quer 16:9)",
     "value": "",
@@ -8052,7 +8824,7 @@
     }
   },
   "l_torjubel": {
-    "order": 509,
+    "order": 557,
     "type": "slider",
     "label": "Torjubel: Lautstärke",
     "value": 100,
@@ -8070,7 +8842,7 @@
     }
   },
   "an_trommelwirbel": {
-    "order": 510,
+    "order": 558,
     "type": "checkbox",
     "label": "Trommelwirbel: an",
     "value": true,
@@ -8082,7 +8854,7 @@
     }
   },
   "v_trommelwirbel": {
-    "order": 511,
+    "order": 559,
     "type": "videoupload",
     "label": "Trommelwirbel: eigenes Video (hochkant)",
     "value": "",
@@ -8095,7 +8867,7 @@
     }
   },
   "vq_trommelwirbel": {
-    "order": 512,
+    "order": 560,
     "type": "videoupload",
     "label": "Trommelwirbel: eigenes Video (quer 16:9)",
     "value": "",
@@ -8108,7 +8880,7 @@
     }
   },
   "l_trommelwirbel": {
-    "order": 513,
+    "order": 561,
     "type": "slider",
     "label": "Trommelwirbel: Lautstärke",
     "value": 100,
@@ -8126,7 +8898,7 @@
     }
   },
   "an_applaus": {
-    "order": 514,
+    "order": 562,
     "type": "checkbox",
     "label": "Applaus: an",
     "value": true,
@@ -8138,7 +8910,7 @@
     }
   },
   "v_applaus": {
-    "order": 515,
+    "order": 563,
     "type": "videoupload",
     "label": "Applaus: eigenes Video (hochkant)",
     "value": "",
@@ -8151,7 +8923,7 @@
     }
   },
   "vq_applaus": {
-    "order": 516,
+    "order": 564,
     "type": "videoupload",
     "label": "Applaus: eigenes Video (quer 16:9)",
     "value": "",
@@ -8164,7 +8936,7 @@
     }
   },
   "l_applaus": {
-    "order": 517,
+    "order": 565,
     "type": "slider",
     "label": "Applaus: Lautstärke",
     "value": 100,
@@ -8182,7 +8954,7 @@
     }
   },
   "an_konfetti": {
-    "order": 518,
+    "order": 566,
     "type": "checkbox",
     "label": "Konfetti: an",
     "value": true,
@@ -8194,7 +8966,7 @@
     }
   },
   "v_konfetti": {
-    "order": 519,
+    "order": 567,
     "type": "videoupload",
     "label": "Konfetti: eigenes Video (hochkant)",
     "value": "",
@@ -8207,7 +8979,7 @@
     }
   },
   "vq_konfetti": {
-    "order": 520,
+    "order": 568,
     "type": "videoupload",
     "label": "Konfetti: eigenes Video (quer 16:9)",
     "value": "",
@@ -8220,7 +8992,7 @@
     }
   },
   "l_konfetti": {
-    "order": 521,
+    "order": 569,
     "type": "slider",
     "label": "Konfetti: Lautstärke",
     "value": 100,
@@ -8238,7 +9010,7 @@
     }
   },
   "an_verlosung": {
-    "order": 522,
+    "order": 570,
     "type": "checkbox",
     "label": "Verlosung: an",
     "value": true,
@@ -8250,7 +9022,7 @@
     }
   },
   "v_verlosung": {
-    "order": 523,
+    "order": 571,
     "type": "videoupload",
     "label": "Verlosung: eigenes Video (hochkant)",
     "value": "",
@@ -8263,7 +9035,7 @@
     }
   },
   "vq_verlosung": {
-    "order": 524,
+    "order": 572,
     "type": "videoupload",
     "label": "Verlosung: eigenes Video (quer 16:9)",
     "value": "",
@@ -8276,7 +9048,7 @@
     }
   },
   "l_verlosung": {
-    "order": 525,
+    "order": 573,
     "type": "slider",
     "label": "Verlosung: Lautstärke",
     "value": 100,
@@ -8294,7 +9066,7 @@
     }
   },
   "an_fanfare": {
-    "order": 526,
+    "order": 574,
     "type": "checkbox",
     "label": "Fanfare: an",
     "value": true,
@@ -8306,7 +9078,7 @@
     }
   },
   "v_fanfare": {
-    "order": 527,
+    "order": 575,
     "type": "videoupload",
     "label": "Fanfare: eigenes Video (hochkant)",
     "value": "",
@@ -8319,7 +9091,7 @@
     }
   },
   "vq_fanfare": {
-    "order": 528,
+    "order": 576,
     "type": "videoupload",
     "label": "Fanfare: eigenes Video (quer 16:9)",
     "value": "",
@@ -8332,7 +9104,7 @@
     }
   },
   "l_fanfare": {
-    "order": 529,
+    "order": 577,
     "type": "slider",
     "label": "Fanfare: Lautstärke",
     "value": 100,
@@ -8350,7 +9122,7 @@
     }
   },
   "an_lacher": {
-    "order": 530,
+    "order": 578,
     "type": "checkbox",
     "label": "Lacher: an",
     "value": true,
@@ -8362,7 +9134,7 @@
     }
   },
   "v_lacher": {
-    "order": 531,
+    "order": 579,
     "type": "videoupload",
     "label": "Lacher: eigenes Video (hochkant)",
     "value": "",
@@ -8375,7 +9147,7 @@
     }
   },
   "vq_lacher": {
-    "order": 532,
+    "order": 580,
     "type": "videoupload",
     "label": "Lacher: eigenes Video (quer 16:9)",
     "value": "",
@@ -8388,7 +9160,7 @@
     }
   },
   "l_lacher": {
-    "order": 533,
+    "order": 581,
     "type": "slider",
     "label": "Lacher: Lautstärke",
     "value": 100,
@@ -8406,7 +9178,7 @@
     }
   },
   "an_wow": {
-    "order": 534,
+    "order": 582,
     "type": "checkbox",
     "label": "Wow: an",
     "value": true,
@@ -8418,7 +9190,7 @@
     }
   },
   "v_wow": {
-    "order": 535,
+    "order": 583,
     "type": "videoupload",
     "label": "Wow: eigenes Video (hochkant)",
     "value": "",
@@ -8431,7 +9203,7 @@
     }
   },
   "vq_wow": {
-    "order": 536,
+    "order": 584,
     "type": "videoupload",
     "label": "Wow: eigenes Video (quer 16:9)",
     "value": "",
@@ -8444,7 +9216,7 @@
     }
   },
   "l_wow": {
-    "order": 537,
+    "order": 585,
     "type": "slider",
     "label": "Wow: Lautstärke",
     "value": 100,
@@ -8462,7 +9234,7 @@
     }
   },
   "an_rimshot": {
-    "order": 538,
+    "order": 586,
     "type": "checkbox",
     "label": "Ba-dum-tss: an",
     "value": true,
@@ -8474,7 +9246,7 @@
     }
   },
   "v_rimshot": {
-    "order": 539,
+    "order": 587,
     "type": "videoupload",
     "label": "Ba-dum-tss: eigenes Video (hochkant)",
     "value": "",
@@ -8487,7 +9259,7 @@
     }
   },
   "vq_rimshot": {
-    "order": 540,
+    "order": 588,
     "type": "videoupload",
     "label": "Ba-dum-tss: eigenes Video (quer 16:9)",
     "value": "",
@@ -8500,7 +9272,7 @@
     }
   },
   "l_rimshot": {
-    "order": 541,
+    "order": 589,
     "type": "slider",
     "label": "Ba-dum-tss: Lautstärke",
     "value": 100,
@@ -8518,7 +9290,7 @@
     }
   },
   "an_herzregen": {
-    "order": 542,
+    "order": 590,
     "type": "checkbox",
     "label": "Herzregen: an",
     "value": true,
@@ -8530,7 +9302,7 @@
     }
   },
   "v_herzregen": {
-    "order": 543,
+    "order": 591,
     "type": "videoupload",
     "label": "Herzregen: eigenes Video (hochkant)",
     "value": "",
@@ -8543,7 +9315,7 @@
     }
   },
   "vq_herzregen": {
-    "order": 544,
+    "order": 592,
     "type": "videoupload",
     "label": "Herzregen: eigenes Video (quer 16:9)",
     "value": "",
@@ -8556,7 +9328,7 @@
     }
   },
   "l_herzregen": {
-    "order": 545,
+    "order": 593,
     "type": "slider",
     "label": "Herzregen: Lautstärke",
     "value": 100,
@@ -8574,7 +9346,7 @@
     }
   },
   "an_partyalarm": {
-    "order": 546,
+    "order": 594,
     "type": "checkbox",
     "label": "Party-Alarm: an",
     "value": true,
@@ -8586,7 +9358,7 @@
     }
   },
   "v_partyalarm": {
-    "order": 547,
+    "order": 595,
     "type": "videoupload",
     "label": "Party-Alarm: eigenes Video (hochkant)",
     "value": "",
@@ -8599,7 +9371,7 @@
     }
   },
   "vq_partyalarm": {
-    "order": 548,
+    "order": 596,
     "type": "videoupload",
     "label": "Party-Alarm: eigenes Video (quer 16:9)",
     "value": "",
@@ -8612,7 +9384,7 @@
     }
   },
   "l_partyalarm": {
-    "order": 549,
+    "order": 597,
     "type": "slider",
     "label": "Party-Alarm: Lautstärke",
     "value": 100,
@@ -8630,7 +9402,7 @@
     }
   },
   "an_tw-follow": {
-    "order": 550,
+    "order": 598,
     "type": "checkbox",
     "label": "Twitch: Follow: an",
     "value": true,
@@ -8642,7 +9414,7 @@
     }
   },
   "v_tw-follow": {
-    "order": 551,
+    "order": 599,
     "type": "videoupload",
     "label": "Twitch: Follow: eigenes Video",
     "value": "",
@@ -8655,7 +9427,7 @@
     }
   },
   "l_tw-follow": {
-    "order": 552,
+    "order": 600,
     "type": "slider",
     "label": "Twitch: Follow: Lautstärke",
     "value": 100,
@@ -8673,7 +9445,7 @@
     }
   },
   "an_tw-sub": {
-    "order": 553,
+    "order": 601,
     "type": "checkbox",
     "label": "Twitch: Sub: an",
     "value": true,
@@ -8685,7 +9457,7 @@
     }
   },
   "v_tw-sub": {
-    "order": 554,
+    "order": 602,
     "type": "videoupload",
     "label": "Twitch: Sub: eigenes Video",
     "value": "",
@@ -8698,7 +9470,7 @@
     }
   },
   "l_tw-sub": {
-    "order": 555,
+    "order": 603,
     "type": "slider",
     "label": "Twitch: Sub: Lautstärke",
     "value": 100,
@@ -8716,7 +9488,7 @@
     }
   },
   "an_tw-primesub": {
-    "order": 556,
+    "order": 604,
     "type": "checkbox",
     "label": "Twitch: Prime-Sub: an",
     "value": true,
@@ -8728,7 +9500,7 @@
     }
   },
   "v_tw-primesub": {
-    "order": 557,
+    "order": 605,
     "type": "videoupload",
     "label": "Twitch: Prime-Sub: eigenes Video",
     "value": "",
@@ -8741,7 +9513,7 @@
     }
   },
   "l_tw-primesub": {
-    "order": 558,
+    "order": 606,
     "type": "slider",
     "label": "Twitch: Prime-Sub: Lautstärke",
     "value": 100,
@@ -8759,7 +9531,7 @@
     }
   },
   "an_tw-resub": {
-    "order": 559,
+    "order": 607,
     "type": "checkbox",
     "label": "Twitch: Resub: an",
     "value": true,
@@ -8771,7 +9543,7 @@
     }
   },
   "v_tw-resub": {
-    "order": 560,
+    "order": 608,
     "type": "videoupload",
     "label": "Twitch: Resub: eigenes Video",
     "value": "",
@@ -8784,7 +9556,7 @@
     }
   },
   "l_tw-resub": {
-    "order": 561,
+    "order": 609,
     "type": "slider",
     "label": "Twitch: Resub: Lautstärke",
     "value": 100,
@@ -8802,7 +9574,7 @@
     }
   },
   "an_tw-giftsub": {
-    "order": 562,
+    "order": 610,
     "type": "checkbox",
     "label": "Twitch: Geschenk-Subs: an",
     "value": true,
@@ -8814,7 +9586,7 @@
     }
   },
   "v_tw-giftsub": {
-    "order": 563,
+    "order": 611,
     "type": "videoupload",
     "label": "Twitch: Geschenk-Subs: eigenes Video",
     "value": "",
@@ -8827,7 +9599,7 @@
     }
   },
   "l_tw-giftsub": {
-    "order": 564,
+    "order": 612,
     "type": "slider",
     "label": "Twitch: Geschenk-Subs: Lautstärke",
     "value": 100,
@@ -8845,7 +9617,7 @@
     }
   },
   "an_tw-bits-klein": {
-    "order": 565,
+    "order": 613,
     "type": "checkbox",
     "label": "Twitch: Bits klein: an",
     "value": true,
@@ -8857,7 +9629,7 @@
     }
   },
   "v_tw-bits-klein": {
-    "order": 566,
+    "order": 614,
     "type": "videoupload",
     "label": "Twitch: Bits klein: eigenes Video",
     "value": "",
@@ -8870,7 +9642,7 @@
     }
   },
   "l_tw-bits-klein": {
-    "order": 567,
+    "order": 615,
     "type": "slider",
     "label": "Twitch: Bits klein: Lautstärke",
     "value": 100,
@@ -8888,7 +9660,7 @@
     }
   },
   "an_tw-bits-mittel": {
-    "order": 568,
+    "order": 616,
     "type": "checkbox",
     "label": "Twitch: Bits mittel: an",
     "value": true,
@@ -8900,7 +9672,7 @@
     }
   },
   "v_tw-bits-mittel": {
-    "order": 569,
+    "order": 617,
     "type": "videoupload",
     "label": "Twitch: Bits mittel: eigenes Video",
     "value": "",
@@ -8913,7 +9685,7 @@
     }
   },
   "l_tw-bits-mittel": {
-    "order": 570,
+    "order": 618,
     "type": "slider",
     "label": "Twitch: Bits mittel: Lautstärke",
     "value": 100,
@@ -8931,7 +9703,7 @@
     }
   },
   "an_tw-bits-gross": {
-    "order": 571,
+    "order": 619,
     "type": "checkbox",
     "label": "Twitch: Bits groß: an",
     "value": true,
@@ -8943,7 +9715,7 @@
     }
   },
   "v_tw-bits-gross": {
-    "order": 572,
+    "order": 620,
     "type": "videoupload",
     "label": "Twitch: Bits groß: eigenes Video",
     "value": "",
@@ -8956,7 +9728,7 @@
     }
   },
   "l_tw-bits-gross": {
-    "order": 573,
+    "order": 621,
     "type": "slider",
     "label": "Twitch: Bits groß: Lautstärke",
     "value": 100,
@@ -8974,7 +9746,7 @@
     }
   },
   "an_tw-bits-episch": {
-    "order": 574,
+    "order": 622,
     "type": "checkbox",
     "label": "Twitch: Bits episch: an",
     "value": true,
@@ -8986,7 +9758,7 @@
     }
   },
   "v_tw-bits-episch": {
-    "order": 575,
+    "order": 623,
     "type": "videoupload",
     "label": "Twitch: Bits episch: eigenes Video",
     "value": "",
@@ -8999,7 +9771,7 @@
     }
   },
   "l_tw-bits-episch": {
-    "order": 576,
+    "order": 624,
     "type": "slider",
     "label": "Twitch: Bits episch: Lautstärke",
     "value": 100,
@@ -9017,7 +9789,7 @@
     }
   },
   "an_tw-hypetrain-start": {
-    "order": 577,
+    "order": 625,
     "type": "checkbox",
     "label": "Twitch: Hype Train Start: an",
     "value": true,
@@ -9029,7 +9801,7 @@
     }
   },
   "v_tw-hypetrain-start": {
-    "order": 578,
+    "order": 626,
     "type": "videoupload",
     "label": "Twitch: Hype Train Start: eigenes Video",
     "value": "",
@@ -9042,7 +9814,7 @@
     }
   },
   "l_tw-hypetrain-start": {
-    "order": 579,
+    "order": 627,
     "type": "slider",
     "label": "Twitch: Hype Train Start: Lautstärke",
     "value": 100,
@@ -9060,7 +9832,7 @@
     }
   },
   "an_tw-hypetrain-level": {
-    "order": 580,
+    "order": 628,
     "type": "checkbox",
     "label": "Twitch: Hype Train Level: an",
     "value": true,
@@ -9072,7 +9844,7 @@
     }
   },
   "v_tw-hypetrain-level": {
-    "order": 581,
+    "order": 629,
     "type": "videoupload",
     "label": "Twitch: Hype Train Level: eigenes Video",
     "value": "",
@@ -9085,7 +9857,7 @@
     }
   },
   "l_tw-hypetrain-level": {
-    "order": 582,
+    "order": 630,
     "type": "slider",
     "label": "Twitch: Hype Train Level: Lautstärke",
     "value": 100,
@@ -9103,7 +9875,7 @@
     }
   },
   "an_tw-hypetrain-ende": {
-    "order": 583,
+    "order": 631,
     "type": "checkbox",
     "label": "Twitch: Hype Train Ende: an",
     "value": true,
@@ -9115,7 +9887,7 @@
     }
   },
   "v_tw-hypetrain-ende": {
-    "order": 584,
+    "order": 632,
     "type": "videoupload",
     "label": "Twitch: Hype Train Ende: eigenes Video",
     "value": "",
@@ -9128,7 +9900,7 @@
     }
   },
   "l_tw-hypetrain-ende": {
-    "order": 585,
+    "order": 633,
     "type": "slider",
     "label": "Twitch: Hype Train Ende: Lautstärke",
     "value": 100,
@@ -9146,7 +9918,7 @@
     }
   },
   "an_tw-raid": {
-    "order": 586,
+    "order": 634,
     "type": "checkbox",
     "label": "Twitch: Raid: an",
     "value": true,
@@ -9158,7 +9930,7 @@
     }
   },
   "v_tw-raid": {
-    "order": 587,
+    "order": 635,
     "type": "videoupload",
     "label": "Twitch: Raid: eigenes Video",
     "value": "",
@@ -9171,7 +9943,7 @@
     }
   },
   "l_tw-raid": {
-    "order": 588,
+    "order": 636,
     "type": "slider",
     "label": "Twitch: Raid: Lautstärke",
     "value": 100,
@@ -9189,7 +9961,7 @@
     }
   },
   "an_xmas-schlitten": {
-    "order": 589,
+    "order": 637,
     "type": "checkbox",
     "label": "Schlitten: an",
     "value": true,
@@ -9201,7 +9973,7 @@
     }
   },
   "v_xmas-schlitten": {
-    "order": 590,
+    "order": 638,
     "type": "videoupload",
     "label": "Schlitten: eigenes Video (hochkant)",
     "value": "",
@@ -9214,7 +9986,7 @@
     }
   },
   "vq_xmas-schlitten": {
-    "order": 591,
+    "order": 639,
     "type": "videoupload",
     "label": "Schlitten: eigenes Video (quer 16:9)",
     "value": "",
@@ -9227,7 +9999,7 @@
     }
   },
   "l_xmas-schlitten": {
-    "order": 592,
+    "order": 640,
     "type": "slider",
     "label": "Schlitten: Lautstärke",
     "value": 100,
@@ -9245,7 +10017,7 @@
     }
   },
   "an_xmas-schnee": {
-    "order": 593,
+    "order": 641,
     "type": "checkbox",
     "label": "Schneegestöber: an",
     "value": true,
@@ -9257,7 +10029,7 @@
     }
   },
   "v_xmas-schnee": {
-    "order": 594,
+    "order": 642,
     "type": "videoupload",
     "label": "Schneegestöber: eigenes Video (hochkant)",
     "value": "",
@@ -9270,7 +10042,7 @@
     }
   },
   "vq_xmas-schnee": {
-    "order": 595,
+    "order": 643,
     "type": "videoupload",
     "label": "Schneegestöber: eigenes Video (quer 16:9)",
     "value": "",
@@ -9283,7 +10055,7 @@
     }
   },
   "l_xmas-schnee": {
-    "order": 596,
+    "order": 644,
     "type": "slider",
     "label": "Schneegestöber: Lautstärke",
     "value": 100,
@@ -9301,7 +10073,7 @@
     }
   },
   "an_xmas-geschenke": {
-    "order": 597,
+    "order": 645,
     "type": "checkbox",
     "label": "Geschenkeregen: an",
     "value": true,
@@ -9313,7 +10085,7 @@
     }
   },
   "v_xmas-geschenke": {
-    "order": 598,
+    "order": 646,
     "type": "videoupload",
     "label": "Geschenkeregen: eigenes Video (hochkant)",
     "value": "",
@@ -9326,7 +10098,7 @@
     }
   },
   "vq_xmas-geschenke": {
-    "order": 599,
+    "order": 647,
     "type": "videoupload",
     "label": "Geschenkeregen: eigenes Video (quer 16:9)",
     "value": "",
@@ -9339,7 +10111,7 @@
     }
   },
   "l_xmas-geschenke": {
-    "order": 600,
+    "order": 648,
     "type": "slider",
     "label": "Geschenkeregen: Lautstärke",
     "value": 100,
@@ -9357,7 +10129,7 @@
     }
   },
   "an_xmas-baum": {
-    "order": 601,
+    "order": 649,
     "type": "checkbox",
     "label": "Weihnachtsbaum: an",
     "value": true,
@@ -9369,7 +10141,7 @@
     }
   },
   "v_xmas-baum": {
-    "order": 602,
+    "order": 650,
     "type": "videoupload",
     "label": "Weihnachtsbaum: eigenes Video (hochkant)",
     "value": "",
@@ -9382,7 +10154,7 @@
     }
   },
   "vq_xmas-baum": {
-    "order": 603,
+    "order": 651,
     "type": "videoupload",
     "label": "Weihnachtsbaum: eigenes Video (quer 16:9)",
     "value": "",
@@ -9395,7 +10167,7 @@
     }
   },
   "l_xmas-baum": {
-    "order": 604,
+    "order": 652,
     "type": "slider",
     "label": "Weihnachtsbaum: Lautstärke",
     "value": 100,
@@ -9413,7 +10185,7 @@
     }
   },
   "an_xmas-schneemann": {
-    "order": 605,
+    "order": 653,
     "type": "checkbox",
     "label": "Schneemann: an",
     "value": true,
@@ -9425,7 +10197,7 @@
     }
   },
   "v_xmas-schneemann": {
-    "order": 606,
+    "order": 654,
     "type": "videoupload",
     "label": "Schneemann: eigenes Video (hochkant)",
     "value": "",
@@ -9438,7 +10210,7 @@
     }
   },
   "vq_xmas-schneemann": {
-    "order": 607,
+    "order": 655,
     "type": "videoupload",
     "label": "Schneemann: eigenes Video (quer 16:9)",
     "value": "",
@@ -9451,7 +10223,7 @@
     }
   },
   "l_xmas-schneemann": {
-    "order": 608,
+    "order": 656,
     "type": "slider",
     "label": "Schneemann: Lautstärke",
     "value": 100,
@@ -9469,7 +10241,7 @@
     }
   },
   "an_xmas-rentier": {
-    "order": 609,
+    "order": 657,
     "type": "checkbox",
     "label": "Rentier: an",
     "value": true,
@@ -9481,7 +10253,7 @@
     }
   },
   "v_xmas-rentier": {
-    "order": 610,
+    "order": 658,
     "type": "videoupload",
     "label": "Rentier: eigenes Video (hochkant)",
     "value": "",
@@ -9494,7 +10266,7 @@
     }
   },
   "vq_xmas-rentier": {
-    "order": 611,
+    "order": 659,
     "type": "videoupload",
     "label": "Rentier: eigenes Video (quer 16:9)",
     "value": "",
@@ -9507,7 +10279,7 @@
     }
   },
   "l_xmas-rentier": {
-    "order": 612,
+    "order": 660,
     "type": "slider",
     "label": "Rentier: Lautstärke",
     "value": 100,
@@ -9525,7 +10297,7 @@
     }
   },
   "an_xmas-lebkuchen": {
-    "order": 613,
+    "order": 661,
     "type": "checkbox",
     "label": "Lebkuchenmann: an",
     "value": true,
@@ -9537,7 +10309,7 @@
     }
   },
   "v_xmas-lebkuchen": {
-    "order": 614,
+    "order": 662,
     "type": "videoupload",
     "label": "Lebkuchenmann: eigenes Video (hochkant)",
     "value": "",
@@ -9550,7 +10322,7 @@
     }
   },
   "vq_xmas-lebkuchen": {
-    "order": 615,
+    "order": 663,
     "type": "videoupload",
     "label": "Lebkuchenmann: eigenes Video (quer 16:9)",
     "value": "",
@@ -9563,7 +10335,7 @@
     }
   },
   "l_xmas-lebkuchen": {
-    "order": 616,
+    "order": 664,
     "type": "slider",
     "label": "Lebkuchenmann: Lautstärke",
     "value": 100,
@@ -9581,7 +10353,7 @@
     }
   },
   "an_xmas-kugeln": {
-    "order": 617,
+    "order": 665,
     "type": "checkbox",
     "label": "Christbaumkugeln: an",
     "value": true,
@@ -9593,7 +10365,7 @@
     }
   },
   "v_xmas-kugeln": {
-    "order": 618,
+    "order": 666,
     "type": "videoupload",
     "label": "Christbaumkugeln: eigenes Video (hochkant)",
     "value": "",
@@ -9606,7 +10378,7 @@
     }
   },
   "vq_xmas-kugeln": {
-    "order": 619,
+    "order": 667,
     "type": "videoupload",
     "label": "Christbaumkugeln: eigenes Video (quer 16:9)",
     "value": "",
@@ -9619,7 +10391,7 @@
     }
   },
   "l_xmas-kugeln": {
-    "order": 620,
+    "order": 668,
     "type": "slider",
     "label": "Christbaumkugeln: Lautstärke",
     "value": 100,
@@ -9637,7 +10409,7 @@
     }
   },
   "an_xmas-sternschnuppe": {
-    "order": 621,
+    "order": 669,
     "type": "checkbox",
     "label": "Weihnachtsstern: an",
     "value": true,
@@ -9649,7 +10421,7 @@
     }
   },
   "v_xmas-sternschnuppe": {
-    "order": 622,
+    "order": 670,
     "type": "videoupload",
     "label": "Weihnachtsstern: eigenes Video (hochkant)",
     "value": "",
@@ -9662,7 +10434,7 @@
     }
   },
   "vq_xmas-sternschnuppe": {
-    "order": 623,
+    "order": 671,
     "type": "videoupload",
     "label": "Weihnachtsstern: eigenes Video (quer 16:9)",
     "value": "",
@@ -9675,7 +10447,7 @@
     }
   },
   "l_xmas-sternschnuppe": {
-    "order": 624,
+    "order": 672,
     "type": "slider",
     "label": "Weihnachtsstern: Lautstärke",
     "value": 100,
@@ -9693,7 +10465,7 @@
     }
   },
   "an_xmas-elfen": {
-    "order": 625,
+    "order": 673,
     "type": "checkbox",
     "label": "Wichtel: an",
     "value": true,
@@ -9705,7 +10477,7 @@
     }
   },
   "v_xmas-elfen": {
-    "order": 626,
+    "order": 674,
     "type": "videoupload",
     "label": "Wichtel: eigenes Video (hochkant)",
     "value": "",
@@ -9718,7 +10490,7 @@
     }
   },
   "vq_xmas-elfen": {
-    "order": 627,
+    "order": 675,
     "type": "videoupload",
     "label": "Wichtel: eigenes Video (quer 16:9)",
     "value": "",
@@ -9731,7 +10503,7 @@
     }
   },
   "l_xmas-elfen": {
-    "order": 628,
+    "order": 676,
     "type": "slider",
     "label": "Wichtel: Lautstärke",
     "value": 100,
@@ -9749,7 +10521,7 @@
     }
   },
   "an_xa-folgen": {
-    "order": 629,
+    "order": 677,
     "type": "checkbox",
     "label": "Weihnachten: Neuer Follower: an",
     "value": true,
@@ -9761,7 +10533,7 @@
     }
   },
   "v_xa-folgen": {
-    "order": 630,
+    "order": 678,
     "type": "videoupload",
     "label": "Weihnachten: Neuer Follower: eigenes Video (hochkant)",
     "value": "",
@@ -9774,7 +10546,7 @@
     }
   },
   "vq_xa-folgen": {
-    "order": 631,
+    "order": 679,
     "type": "videoupload",
     "label": "Weihnachten: Neuer Follower: eigenes Video (quer 16:9)",
     "value": "",
@@ -9787,7 +10559,7 @@
     }
   },
   "l_xa-folgen": {
-    "order": 632,
+    "order": 680,
     "type": "slider",
     "label": "Weihnachten: Neuer Follower: Lautstärke",
     "value": 100,
@@ -9805,7 +10577,7 @@
     }
   },
   "an_xa-teilen": {
-    "order": 633,
+    "order": 681,
     "type": "checkbox",
     "label": "Weihnachten: Live geteilt: an",
     "value": true,
@@ -9817,7 +10589,7 @@
     }
   },
   "v_xa-teilen": {
-    "order": 634,
+    "order": 682,
     "type": "videoupload",
     "label": "Weihnachten: Live geteilt: eigenes Video (hochkant)",
     "value": "",
@@ -9830,7 +10602,7 @@
     }
   },
   "vq_xa-teilen": {
-    "order": 635,
+    "order": 683,
     "type": "videoupload",
     "label": "Weihnachten: Live geteilt: eigenes Video (quer 16:9)",
     "value": "",
@@ -9843,7 +10615,7 @@
     }
   },
   "l_xa-teilen": {
-    "order": 636,
+    "order": 684,
     "type": "slider",
     "label": "Weihnachten: Live geteilt: Lautstärke",
     "value": 100,
@@ -9861,7 +10633,7 @@
     }
   },
   "an_xa-superfan": {
-    "order": 637,
+    "order": 685,
     "type": "checkbox",
     "label": "Weihnachten: Superfan: an",
     "value": true,
@@ -9873,7 +10645,7 @@
     }
   },
   "v_xa-superfan": {
-    "order": 638,
+    "order": 686,
     "type": "videoupload",
     "label": "Weihnachten: Superfan: eigenes Video (hochkant)",
     "value": "",
@@ -9886,7 +10658,7 @@
     }
   },
   "vq_xa-superfan": {
-    "order": 639,
+    "order": 687,
     "type": "videoupload",
     "label": "Weihnachten: Superfan: eigenes Video (quer 16:9)",
     "value": "",
@@ -9899,7 +10671,7 @@
     }
   },
   "l_xa-superfan": {
-    "order": 640,
+    "order": 688,
     "type": "slider",
     "label": "Weihnachten: Superfan: Lautstärke",
     "value": 100,
@@ -9917,7 +10689,7 @@
     }
   },
   "an_xa-likeziel": {
-    "order": 641,
+    "order": 689,
     "type": "checkbox",
     "label": "Weihnachten: Like-Ziel: an",
     "value": true,
@@ -9929,7 +10701,7 @@
     }
   },
   "v_xa-likeziel": {
-    "order": 642,
+    "order": 690,
     "type": "videoupload",
     "label": "Weihnachten: Like-Ziel: eigenes Video (hochkant)",
     "value": "",
@@ -9942,7 +10714,7 @@
     }
   },
   "vq_xa-likeziel": {
-    "order": 643,
+    "order": 691,
     "type": "videoupload",
     "label": "Weihnachten: Like-Ziel: eigenes Video (quer 16:9)",
     "value": "",
@@ -9955,7 +10727,7 @@
     }
   },
   "l_xa-likeziel": {
-    "order": 644,
+    "order": 692,
     "type": "slider",
     "label": "Weihnachten: Like-Ziel: Lautstärke",
     "value": 100,
@@ -9973,7 +10745,7 @@
     }
   },
   "an_xa-stufe-klein": {
-    "order": 645,
+    "order": 693,
     "type": "checkbox",
     "label": "Weihnachten: kleine Geschenke: an",
     "value": true,
@@ -9985,7 +10757,7 @@
     }
   },
   "v_xa-stufe-klein": {
-    "order": 646,
+    "order": 694,
     "type": "videoupload",
     "label": "Weihnachten: kleine Geschenke: eigenes Video (hochkant)",
     "value": "",
@@ -9998,7 +10770,7 @@
     }
   },
   "vq_xa-stufe-klein": {
-    "order": 647,
+    "order": 695,
     "type": "videoupload",
     "label": "Weihnachten: kleine Geschenke: eigenes Video (quer 16:9)",
     "value": "",
@@ -10011,7 +10783,7 @@
     }
   },
   "l_xa-stufe-klein": {
-    "order": 648,
+    "order": 696,
     "type": "slider",
     "label": "Weihnachten: kleine Geschenke: Lautstärke",
     "value": 100,
@@ -10029,7 +10801,7 @@
     }
   },
   "an_yt-abo": {
-    "order": 649,
+    "order": 697,
     "type": "checkbox",
     "label": "YouTube: neues Abo: an",
     "value": true,
@@ -10041,7 +10813,7 @@
     }
   },
   "v_yt-abo": {
-    "order": 650,
+    "order": 698,
     "type": "videoupload",
     "label": "YouTube: neues Abo: eigenes Video (hochkant)",
     "value": "",
@@ -10054,7 +10826,7 @@
     }
   },
   "vq_yt-abo": {
-    "order": 651,
+    "order": 699,
     "type": "videoupload",
     "label": "YouTube: neues Abo: eigenes Video (quer 16:9)",
     "value": "",
@@ -10067,7 +10839,7 @@
     }
   },
   "l_yt-abo": {
-    "order": 652,
+    "order": 700,
     "type": "slider",
     "label": "YouTube: neues Abo: Lautstärke",
     "value": 100,
@@ -10085,7 +10857,7 @@
     }
   },
   "an_yt-mitglied": {
-    "order": 653,
+    "order": 701,
     "type": "checkbox",
     "label": "YouTube: neues Mitglied: an",
     "value": true,
@@ -10097,7 +10869,7 @@
     }
   },
   "v_yt-mitglied": {
-    "order": 654,
+    "order": 702,
     "type": "videoupload",
     "label": "YouTube: neues Mitglied: eigenes Video (hochkant)",
     "value": "",
@@ -10110,7 +10882,7 @@
     }
   },
   "vq_yt-mitglied": {
-    "order": 655,
+    "order": 703,
     "type": "videoupload",
     "label": "YouTube: neues Mitglied: eigenes Video (quer 16:9)",
     "value": "",
@@ -10123,7 +10895,7 @@
     }
   },
   "l_yt-mitglied": {
-    "order": 656,
+    "order": 704,
     "type": "slider",
     "label": "YouTube: neues Mitglied: Lautstärke",
     "value": 100,
@@ -10141,7 +10913,7 @@
     }
   },
   "an_yt-treue": {
-    "order": 657,
+    "order": 705,
     "type": "checkbox",
     "label": "YouTube: Mitglied verlängert: an",
     "value": true,
@@ -10153,7 +10925,7 @@
     }
   },
   "v_yt-treue": {
-    "order": 658,
+    "order": 706,
     "type": "videoupload",
     "label": "YouTube: Mitglied verlängert: eigenes Video (hochkant)",
     "value": "",
@@ -10166,7 +10938,7 @@
     }
   },
   "vq_yt-treue": {
-    "order": 659,
+    "order": 707,
     "type": "videoupload",
     "label": "YouTube: Mitglied verlängert: eigenes Video (quer 16:9)",
     "value": "",
@@ -10179,7 +10951,7 @@
     }
   },
   "l_yt-treue": {
-    "order": 660,
+    "order": 708,
     "type": "slider",
     "label": "YouTube: Mitglied verlängert: Lautstärke",
     "value": 100,
@@ -10197,7 +10969,7 @@
     }
   },
   "an_yt-geschenk": {
-    "order": 661,
+    "order": 709,
     "type": "checkbox",
     "label": "YouTube: Mitgliedschaften verschenkt: an",
     "value": true,
@@ -10209,7 +10981,7 @@
     }
   },
   "v_yt-geschenk": {
-    "order": 662,
+    "order": 710,
     "type": "videoupload",
     "label": "YouTube: Mitgliedschaften verschenkt: eigenes Video (hochkant)",
     "value": "",
@@ -10222,7 +10994,7 @@
     }
   },
   "vq_yt-geschenk": {
-    "order": 663,
+    "order": 711,
     "type": "videoupload",
     "label": "YouTube: Mitgliedschaften verschenkt: eigenes Video (quer 16:9)",
     "value": "",
@@ -10235,7 +11007,7 @@
     }
   },
   "l_yt-geschenk": {
-    "order": 664,
+    "order": 712,
     "type": "slider",
     "label": "YouTube: Mitgliedschaften verschenkt: Lautstärke",
     "value": 100,
@@ -10253,7 +11025,7 @@
     }
   },
   "an_yt-sc-klein": {
-    "order": 665,
+    "order": 713,
     "type": "checkbox",
     "label": "YouTube: Super Chat klein: an",
     "value": true,
@@ -10265,7 +11037,7 @@
     }
   },
   "v_yt-sc-klein": {
-    "order": 666,
+    "order": 714,
     "type": "videoupload",
     "label": "YouTube: Super Chat klein: eigenes Video (hochkant)",
     "value": "",
@@ -10278,7 +11050,7 @@
     }
   },
   "vq_yt-sc-klein": {
-    "order": 667,
+    "order": 715,
     "type": "videoupload",
     "label": "YouTube: Super Chat klein: eigenes Video (quer 16:9)",
     "value": "",
@@ -10291,7 +11063,7 @@
     }
   },
   "l_yt-sc-klein": {
-    "order": 668,
+    "order": 716,
     "type": "slider",
     "label": "YouTube: Super Chat klein: Lautstärke",
     "value": 100,
@@ -10309,7 +11081,7 @@
     }
   },
   "an_yt-sc-mittel": {
-    "order": 669,
+    "order": 717,
     "type": "checkbox",
     "label": "YouTube: Super Chat mittel: an",
     "value": true,
@@ -10321,7 +11093,7 @@
     }
   },
   "v_yt-sc-mittel": {
-    "order": 670,
+    "order": 718,
     "type": "videoupload",
     "label": "YouTube: Super Chat mittel: eigenes Video (hochkant)",
     "value": "",
@@ -10334,7 +11106,7 @@
     }
   },
   "vq_yt-sc-mittel": {
-    "order": 671,
+    "order": 719,
     "type": "videoupload",
     "label": "YouTube: Super Chat mittel: eigenes Video (quer 16:9)",
     "value": "",
@@ -10347,7 +11119,7 @@
     }
   },
   "l_yt-sc-mittel": {
-    "order": 672,
+    "order": 720,
     "type": "slider",
     "label": "YouTube: Super Chat mittel: Lautstärke",
     "value": 100,
@@ -10365,7 +11137,7 @@
     }
   },
   "an_yt-sc-gross": {
-    "order": 673,
+    "order": 721,
     "type": "checkbox",
     "label": "YouTube: Super Chat groß: an",
     "value": true,
@@ -10377,7 +11149,7 @@
     }
   },
   "v_yt-sc-gross": {
-    "order": 674,
+    "order": 722,
     "type": "videoupload",
     "label": "YouTube: Super Chat groß: eigenes Video (hochkant)",
     "value": "",
@@ -10390,7 +11162,7 @@
     }
   },
   "vq_yt-sc-gross": {
-    "order": 675,
+    "order": 723,
     "type": "videoupload",
     "label": "YouTube: Super Chat groß: eigenes Video (quer 16:9)",
     "value": "",
@@ -10403,7 +11175,7 @@
     }
   },
   "l_yt-sc-gross": {
-    "order": 676,
+    "order": 724,
     "type": "slider",
     "label": "YouTube: Super Chat groß: Lautstärke",
     "value": 100,
@@ -10421,7 +11193,7 @@
     }
   },
   "an_yt-sc-episch": {
-    "order": 677,
+    "order": 725,
     "type": "checkbox",
     "label": "YouTube: Super Chat episch: an",
     "value": true,
@@ -10433,7 +11205,7 @@
     }
   },
   "v_yt-sc-episch": {
-    "order": 678,
+    "order": 726,
     "type": "videoupload",
     "label": "YouTube: Super Chat episch: eigenes Video (hochkant)",
     "value": "",
@@ -10446,7 +11218,7 @@
     }
   },
   "vq_yt-sc-episch": {
-    "order": 679,
+    "order": 727,
     "type": "videoupload",
     "label": "YouTube: Super Chat episch: eigenes Video (quer 16:9)",
     "value": "",
@@ -10459,7 +11231,7 @@
     }
   },
   "l_yt-sc-episch": {
-    "order": 680,
+    "order": 728,
     "type": "slider",
     "label": "YouTube: Super Chat episch: Lautstärke",
     "value": 100,
@@ -10477,7 +11249,7 @@
     }
   },
   "an_yt-sticker": {
-    "order": 681,
+    "order": 729,
     "type": "checkbox",
     "label": "YouTube: Super Sticker: an",
     "value": true,
@@ -10489,7 +11261,7 @@
     }
   },
   "v_yt-sticker": {
-    "order": 682,
+    "order": 730,
     "type": "videoupload",
     "label": "YouTube: Super Sticker: eigenes Video (hochkant)",
     "value": "",
@@ -10502,7 +11274,7 @@
     }
   },
   "vq_yt-sticker": {
-    "order": 683,
+    "order": 731,
     "type": "videoupload",
     "label": "YouTube: Super Sticker: eigenes Video (quer 16:9)",
     "value": "",
@@ -10515,7 +11287,7 @@
     }
   },
   "l_yt-sticker": {
-    "order": 684,
+    "order": 732,
     "type": "slider",
     "label": "YouTube: Super Sticker: Lautstärke",
     "value": 100,
@@ -10533,7 +11305,7 @@
     }
   },
   "an_silv-raketen": {
-    "order": 685,
+    "order": 733,
     "type": "checkbox",
     "label": "Raketensalve: an",
     "value": true,
@@ -10545,7 +11317,7 @@
     }
   },
   "v_silv-raketen": {
-    "order": 686,
+    "order": 734,
     "type": "videoupload",
     "label": "Raketensalve: eigenes Video (hochkant)",
     "value": "",
@@ -10558,7 +11330,7 @@
     }
   },
   "vq_silv-raketen": {
-    "order": 687,
+    "order": 735,
     "type": "videoupload",
     "label": "Raketensalve: eigenes Video (quer 16:9)",
     "value": "",
@@ -10571,7 +11343,7 @@
     }
   },
   "l_silv-raketen": {
-    "order": 688,
+    "order": 736,
     "type": "slider",
     "label": "Raketensalve: Lautstärke",
     "value": 100,
@@ -10589,7 +11361,7 @@
     }
   },
   "an_silv-jahr": {
-    "order": 689,
+    "order": 737,
     "type": "checkbox",
     "label": "Goldene 2027: an",
     "value": true,
@@ -10601,7 +11373,7 @@
     }
   },
   "v_silv-jahr": {
-    "order": 690,
+    "order": 738,
     "type": "videoupload",
     "label": "Goldene 2027: eigenes Video (hochkant)",
     "value": "",
@@ -10614,7 +11386,7 @@
     }
   },
   "vq_silv-jahr": {
-    "order": 691,
+    "order": 739,
     "type": "videoupload",
     "label": "Goldene 2027: eigenes Video (quer 16:9)",
     "value": "",
@@ -10627,7 +11399,7 @@
     }
   },
   "l_silv-jahr": {
-    "order": 692,
+    "order": 740,
     "type": "slider",
     "label": "Goldene 2027: Lautstärke",
     "value": 100,
@@ -10645,7 +11417,7 @@
     }
   },
   "an_silv-korken": {
-    "order": 693,
+    "order": 741,
     "type": "checkbox",
     "label": "Sektkorken: an",
     "value": true,
@@ -10657,7 +11429,7 @@
     }
   },
   "v_silv-korken": {
-    "order": 694,
+    "order": 742,
     "type": "videoupload",
     "label": "Sektkorken: eigenes Video (hochkant)",
     "value": "",
@@ -10670,7 +11442,7 @@
     }
   },
   "vq_silv-korken": {
-    "order": 695,
+    "order": 743,
     "type": "videoupload",
     "label": "Sektkorken: eigenes Video (quer 16:9)",
     "value": "",
@@ -10683,7 +11455,7 @@
     }
   },
   "l_silv-korken": {
-    "order": 696,
+    "order": 744,
     "type": "slider",
     "label": "Sektkorken: Lautstärke",
     "value": 100,
@@ -10701,7 +11473,7 @@
     }
   },
   "an_silv-anstossen": {
-    "order": 697,
+    "order": 745,
     "type": "checkbox",
     "label": "Anstoßen: an",
     "value": true,
@@ -10713,7 +11485,7 @@
     }
   },
   "v_silv-anstossen": {
-    "order": 698,
+    "order": 746,
     "type": "videoupload",
     "label": "Anstoßen: eigenes Video (hochkant)",
     "value": "",
@@ -10726,7 +11498,7 @@
     }
   },
   "vq_silv-anstossen": {
-    "order": 699,
+    "order": 747,
     "type": "videoupload",
     "label": "Anstoßen: eigenes Video (quer 16:9)",
     "value": "",
@@ -10739,7 +11511,7 @@
     }
   },
   "l_silv-anstossen": {
-    "order": 700,
+    "order": 748,
     "type": "slider",
     "label": "Anstoßen: Lautstärke",
     "value": 100,
@@ -10757,7 +11529,7 @@
     }
   },
   "an_silv-wunderkerzen": {
-    "order": 701,
+    "order": 749,
     "type": "checkbox",
     "label": "Wunderkerzen: an",
     "value": true,
@@ -10769,7 +11541,7 @@
     }
   },
   "v_silv-wunderkerzen": {
-    "order": 702,
+    "order": 750,
     "type": "videoupload",
     "label": "Wunderkerzen: eigenes Video (hochkant)",
     "value": "",
@@ -10782,7 +11554,7 @@
     }
   },
   "vq_silv-wunderkerzen": {
-    "order": 703,
+    "order": 751,
     "type": "videoupload",
     "label": "Wunderkerzen: eigenes Video (quer 16:9)",
     "value": "",
@@ -10795,7 +11567,7 @@
     }
   },
   "l_silv-wunderkerzen": {
-    "order": 704,
+    "order": 752,
     "type": "slider",
     "label": "Wunderkerzen: Lautstärke",
     "value": 100,
@@ -10813,7 +11585,7 @@
     }
   },
   "an_silv-schwein": {
-    "order": 705,
+    "order": 753,
     "type": "checkbox",
     "label": "Glücksschwein: an",
     "value": true,
@@ -10825,7 +11597,7 @@
     }
   },
   "v_silv-schwein": {
-    "order": 706,
+    "order": 754,
     "type": "videoupload",
     "label": "Glücksschwein: eigenes Video (hochkant)",
     "value": "",
@@ -10838,7 +11610,7 @@
     }
   },
   "vq_silv-schwein": {
-    "order": 707,
+    "order": 755,
     "type": "videoupload",
     "label": "Glücksschwein: eigenes Video (quer 16:9)",
     "value": "",
@@ -10851,7 +11623,7 @@
     }
   },
   "l_silv-schwein": {
-    "order": 708,
+    "order": 756,
     "type": "slider",
     "label": "Glücksschwein: Lautstärke",
     "value": 100,
@@ -10869,7 +11641,7 @@
     }
   },
   "an_silv-glocke": {
-    "order": 709,
+    "order": 757,
     "type": "checkbox",
     "label": "Mitternachts-Glocke: an",
     "value": true,
@@ -10881,7 +11653,7 @@
     }
   },
   "v_silv-glocke": {
-    "order": 710,
+    "order": 758,
     "type": "videoupload",
     "label": "Mitternachts-Glocke: eigenes Video (hochkant)",
     "value": "",
@@ -10894,7 +11666,7 @@
     }
   },
   "vq_silv-glocke": {
-    "order": 711,
+    "order": 759,
     "type": "videoupload",
     "label": "Mitternachts-Glocke: eigenes Video (quer 16:9)",
     "value": "",
@@ -10907,7 +11679,7 @@
     }
   },
   "l_silv-glocke": {
-    "order": 712,
+    "order": 760,
     "type": "slider",
     "label": "Mitternachts-Glocke: Lautstärke",
     "value": 100,
@@ -10925,7 +11697,7 @@
     }
   },
   "an_silv-herz": {
-    "order": 713,
+    "order": 761,
     "type": "checkbox",
     "label": "Feuerwerk-Herz: an",
     "value": true,
@@ -10937,7 +11709,7 @@
     }
   },
   "v_silv-herz": {
-    "order": 714,
+    "order": 762,
     "type": "videoupload",
     "label": "Feuerwerk-Herz: eigenes Video (hochkant)",
     "value": "",
@@ -10950,7 +11722,7 @@
     }
   },
   "vq_silv-herz": {
-    "order": 715,
+    "order": 763,
     "type": "videoupload",
     "label": "Feuerwerk-Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -10963,7 +11735,7 @@
     }
   },
   "l_silv-herz": {
-    "order": 716,
+    "order": 764,
     "type": "slider",
     "label": "Feuerwerk-Herz: Lautstärke",
     "value": 100,
@@ -10981,7 +11753,7 @@
     }
   },
   "an_silv-kanone": {
-    "order": 717,
+    "order": 765,
     "type": "checkbox",
     "label": "Konfettikanonen: an",
     "value": true,
@@ -10993,7 +11765,7 @@
     }
   },
   "v_silv-kanone": {
-    "order": 718,
+    "order": 766,
     "type": "videoupload",
     "label": "Konfettikanonen: eigenes Video (hochkant)",
     "value": "",
@@ -11006,7 +11778,7 @@
     }
   },
   "vq_silv-kanone": {
-    "order": 719,
+    "order": 767,
     "type": "videoupload",
     "label": "Konfettikanonen: eigenes Video (quer 16:9)",
     "value": "",
@@ -11019,7 +11791,7 @@
     }
   },
   "l_silv-kanone": {
-    "order": 720,
+    "order": 768,
     "type": "slider",
     "label": "Konfettikanonen: Lautstärke",
     "value": 100,
@@ -11037,7 +11809,7 @@
     }
   },
   "an_silv-kleeblatt": {
-    "order": 721,
+    "order": 769,
     "type": "checkbox",
     "label": "Kleeblatt-Regen: an",
     "value": true,
@@ -11049,7 +11821,7 @@
     }
   },
   "v_silv-kleeblatt": {
-    "order": 722,
+    "order": 770,
     "type": "videoupload",
     "label": "Kleeblatt-Regen: eigenes Video (hochkant)",
     "value": "",
@@ -11062,7 +11834,7 @@
     }
   },
   "vq_silv-kleeblatt": {
-    "order": 723,
+    "order": 771,
     "type": "videoupload",
     "label": "Kleeblatt-Regen: eigenes Video (quer 16:9)",
     "value": "",
@@ -11075,7 +11847,7 @@
     }
   },
   "l_silv-kleeblatt": {
-    "order": 724,
+    "order": 772,
     "type": "slider",
     "label": "Kleeblatt-Regen: Lautstärke",
     "value": 100,
@@ -11093,7 +11865,7 @@
     }
   },
   "an_seifenherzen": {
-    "order": 725,
+    "order": 773,
     "type": "checkbox",
     "label": "Herz-Seifenblasen: an",
     "value": true,
@@ -11105,7 +11877,7 @@
     }
   },
   "v_seifenherzen": {
-    "order": 726,
+    "order": 774,
     "type": "videoupload",
     "label": "Herz-Seifenblasen: eigenes Video (hochkant)",
     "value": "",
@@ -11118,7 +11890,7 @@
     }
   },
   "vq_seifenherzen": {
-    "order": 727,
+    "order": 775,
     "type": "videoupload",
     "label": "Herz-Seifenblasen: eigenes Video (quer 16:9)",
     "value": "",
@@ -11131,7 +11903,7 @@
     }
   },
   "l_seifenherzen": {
-    "order": 728,
+    "order": 776,
     "type": "slider",
     "label": "Herz-Seifenblasen: Lautstärke",
     "value": 100,
@@ -11149,7 +11921,7 @@
     }
   },
   "an_gluehherz": {
-    "order": 729,
+    "order": 777,
     "type": "checkbox",
     "label": "Glühwürmchen-Herz: an",
     "value": true,
@@ -11161,7 +11933,7 @@
     }
   },
   "v_gluehherz": {
-    "order": 730,
+    "order": 778,
     "type": "videoupload",
     "label": "Glühwürmchen-Herz: eigenes Video (hochkant)",
     "value": "",
@@ -11174,7 +11946,7 @@
     }
   },
   "vq_gluehherz": {
-    "order": 731,
+    "order": 779,
     "type": "videoupload",
     "label": "Glühwürmchen-Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11187,7 +11959,7 @@
     }
   },
   "l_gluehherz": {
-    "order": 732,
+    "order": 780,
     "type": "slider",
     "label": "Glühwürmchen-Herz: Lautstärke",
     "value": 100,
@@ -11205,7 +11977,7 @@
     }
   },
   "an_herzballons": {
-    "order": 733,
+    "order": 781,
     "type": "checkbox",
     "label": "Herz-Luftballons: an",
     "value": true,
@@ -11217,7 +11989,7 @@
     }
   },
   "v_herzballons": {
-    "order": 734,
+    "order": 782,
     "type": "videoupload",
     "label": "Herz-Luftballons: eigenes Video (hochkant)",
     "value": "",
@@ -11230,7 +12002,7 @@
     }
   },
   "vq_herzballons": {
-    "order": 735,
+    "order": 783,
     "type": "videoupload",
     "label": "Herz-Luftballons: eigenes Video (quer 16:9)",
     "value": "",
@@ -11243,7 +12015,7 @@
     }
   },
   "l_herzballons": {
-    "order": 736,
+    "order": 784,
     "type": "slider",
     "label": "Herz-Luftballons: Lautstärke",
     "value": 100,
@@ -11261,7 +12033,7 @@
     }
   },
   "an_rosenherz": {
-    "order": 737,
+    "order": 785,
     "type": "checkbox",
     "label": "Rosenblätter-Herz: an",
     "value": true,
@@ -11273,7 +12045,7 @@
     }
   },
   "v_rosenherz": {
-    "order": 738,
+    "order": 786,
     "type": "videoupload",
     "label": "Rosenblätter-Herz: eigenes Video (hochkant)",
     "value": "",
@@ -11286,7 +12058,7 @@
     }
   },
   "vq_rosenherz": {
-    "order": 739,
+    "order": 787,
     "type": "videoupload",
     "label": "Rosenblätter-Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11299,7 +12071,7 @@
     }
   },
   "l_rosenherz": {
-    "order": 740,
+    "order": 788,
     "type": "slider",
     "label": "Rosenblätter-Herz: Lautstärke",
     "value": 100,
@@ -11317,7 +12089,7 @@
     }
   },
   "an_neonherz": {
-    "order": 741,
+    "order": 789,
     "type": "checkbox",
     "label": "Neon-Herz: an",
     "value": true,
@@ -11329,7 +12101,7 @@
     }
   },
   "v_neonherz": {
-    "order": 742,
+    "order": 790,
     "type": "videoupload",
     "label": "Neon-Herz: eigenes Video (hochkant)",
     "value": "",
@@ -11342,7 +12114,7 @@
     }
   },
   "vq_neonherz": {
-    "order": 743,
+    "order": 791,
     "type": "videoupload",
     "label": "Neon-Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11355,7 +12127,7 @@
     }
   },
   "l_neonherz": {
-    "order": 744,
+    "order": 792,
     "type": "slider",
     "label": "Neon-Herz: Lautstärke",
     "value": 100,
@@ -11373,7 +12145,7 @@
     }
   },
   "an_herzkanone": {
-    "order": 745,
+    "order": 793,
     "type": "checkbox",
     "label": "Herz-Konfettikanone: an",
     "value": true,
@@ -11385,7 +12157,7 @@
     }
   },
   "v_herzkanone": {
-    "order": 746,
+    "order": 794,
     "type": "videoupload",
     "label": "Herz-Konfettikanone: eigenes Video (hochkant)",
     "value": "",
@@ -11398,7 +12170,7 @@
     }
   },
   "vq_herzkanone": {
-    "order": 747,
+    "order": 795,
     "type": "videoupload",
     "label": "Herz-Konfettikanone: eigenes Video (quer 16:9)",
     "value": "",
@@ -11411,7 +12183,7 @@
     }
   },
   "l_herzkanone": {
-    "order": 748,
+    "order": 796,
     "type": "slider",
     "label": "Herz-Konfettikanone: Lautstärke",
     "value": 100,
@@ -11429,7 +12201,7 @@
     }
   },
   "an_herzpokal": {
-    "order": 749,
+    "order": 797,
     "type": "checkbox",
     "label": "Herz-Pokal: an",
     "value": true,
@@ -11441,7 +12213,7 @@
     }
   },
   "v_herzpokal": {
-    "order": 750,
+    "order": 798,
     "type": "videoupload",
     "label": "Herz-Pokal: eigenes Video (hochkant)",
     "value": "",
@@ -11454,7 +12226,7 @@
     }
   },
   "vq_herzpokal": {
-    "order": 751,
+    "order": 799,
     "type": "videoupload",
     "label": "Herz-Pokal: eigenes Video (quer 16:9)",
     "value": "",
@@ -11467,7 +12239,7 @@
     }
   },
   "l_herzpokal": {
-    "order": 752,
+    "order": 800,
     "type": "slider",
     "label": "Herz-Pokal: Lautstärke",
     "value": 100,
@@ -11485,7 +12257,7 @@
     }
   },
   "an_herzfeuerwerk": {
-    "order": 753,
+    "order": 801,
     "type": "checkbox",
     "label": "Herz-Feuerwerk: an",
     "value": true,
@@ -11497,7 +12269,7 @@
     }
   },
   "v_herzfeuerwerk": {
-    "order": 754,
+    "order": 802,
     "type": "videoupload",
     "label": "Herz-Feuerwerk: eigenes Video (hochkant)",
     "value": "",
@@ -11510,7 +12282,7 @@
     }
   },
   "vq_herzfeuerwerk": {
-    "order": 755,
+    "order": 803,
     "type": "videoupload",
     "label": "Herz-Feuerwerk: eigenes Video (quer 16:9)",
     "value": "",
@@ -11523,7 +12295,7 @@
     }
   },
   "l_herzfeuerwerk": {
-    "order": 756,
+    "order": 804,
     "type": "slider",
     "label": "Herz-Feuerwerk: Lautstärke",
     "value": 100,
@@ -11541,7 +12313,7 @@
     }
   },
   "an_phoenixkueken": {
-    "order": 757,
+    "order": 805,
     "type": "checkbox",
     "label": "Phönix-Küken: an",
     "value": true,
@@ -11553,7 +12325,7 @@
     }
   },
   "v_phoenixkueken": {
-    "order": 758,
+    "order": 806,
     "type": "videoupload",
     "label": "Phönix-Küken: eigenes Video (hochkant)",
     "value": "",
@@ -11566,7 +12338,7 @@
     }
   },
   "vq_phoenixkueken": {
-    "order": 759,
+    "order": 807,
     "type": "videoupload",
     "label": "Phönix-Küken: eigenes Video (quer 16:9)",
     "value": "",
@@ -11579,7 +12351,7 @@
     }
   },
   "l_phoenixkueken": {
-    "order": 760,
+    "order": 808,
     "type": "slider",
     "label": "Phönix-Küken: Lautstärke",
     "value": 100,
@@ -11597,7 +12369,7 @@
     }
   },
   "an_kristallherz": {
-    "order": 761,
+    "order": 809,
     "type": "checkbox",
     "label": "Kristallherz: an",
     "value": true,
@@ -11609,7 +12381,7 @@
     }
   },
   "v_kristallherz": {
-    "order": 762,
+    "order": 810,
     "type": "videoupload",
     "label": "Kristallherz: eigenes Video (hochkant)",
     "value": "",
@@ -11622,7 +12394,7 @@
     }
   },
   "vq_kristallherz": {
-    "order": 763,
+    "order": 811,
     "type": "videoupload",
     "label": "Kristallherz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11635,7 +12407,7 @@
     }
   },
   "l_kristallherz": {
-    "order": 764,
+    "order": 812,
     "type": "slider",
     "label": "Kristallherz: Lautstärke",
     "value": 100,
@@ -11653,7 +12425,7 @@
     }
   },
   "an_roboterherz": {
-    "order": 765,
+    "order": 813,
     "type": "checkbox",
     "label": "Roboter mit Herz: an",
     "value": true,
@@ -11665,7 +12437,7 @@
     }
   },
   "v_roboterherz": {
-    "order": 766,
+    "order": 814,
     "type": "videoupload",
     "label": "Roboter mit Herz: eigenes Video (hochkant)",
     "value": "",
@@ -11678,7 +12450,7 @@
     }
   },
   "vq_roboterherz": {
-    "order": 767,
+    "order": 815,
     "type": "videoupload",
     "label": "Roboter mit Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11691,7 +12463,7 @@
     }
   },
   "l_roboterherz": {
-    "order": 768,
+    "order": 816,
     "type": "slider",
     "label": "Roboter mit Herz: Lautstärke",
     "value": 100,
@@ -11709,7 +12481,7 @@
     }
   },
   "an_drachenbaby": {
-    "order": 769,
+    "order": 817,
     "type": "checkbox",
     "label": "Drachenbaby: an",
     "value": true,
@@ -11721,7 +12493,7 @@
     }
   },
   "v_drachenbaby": {
-    "order": 770,
+    "order": 818,
     "type": "videoupload",
     "label": "Drachenbaby: eigenes Video (hochkant)",
     "value": "",
@@ -11734,7 +12506,7 @@
     }
   },
   "vq_drachenbaby": {
-    "order": 771,
+    "order": 819,
     "type": "videoupload",
     "label": "Drachenbaby: eigenes Video (quer 16:9)",
     "value": "",
@@ -11747,7 +12519,7 @@
     }
   },
   "l_drachenbaby": {
-    "order": 772,
+    "order": 820,
     "type": "slider",
     "label": "Drachenbaby: Lautstärke",
     "value": 100,
@@ -11765,7 +12537,7 @@
     }
   },
   "an_goldregen": {
-    "order": 773,
+    "order": 821,
     "type": "checkbox",
     "label": "Goldregen: an",
     "value": true,
@@ -11777,7 +12549,7 @@
     }
   },
   "v_goldregen": {
-    "order": 774,
+    "order": 822,
     "type": "videoupload",
     "label": "Goldregen: eigenes Video (hochkant)",
     "value": "",
@@ -11790,7 +12562,7 @@
     }
   },
   "vq_goldregen": {
-    "order": 775,
+    "order": 823,
     "type": "videoupload",
     "label": "Goldregen: eigenes Video (quer 16:9)",
     "value": "",
@@ -11803,7 +12575,7 @@
     }
   },
   "l_goldregen": {
-    "order": 776,
+    "order": 824,
     "type": "slider",
     "label": "Goldregen: Lautstärke",
     "value": 100,
@@ -11821,7 +12593,7 @@
     }
   },
   "an_blitzherz": {
-    "order": 777,
+    "order": 825,
     "type": "checkbox",
     "label": "Blitz-Herz: an",
     "value": true,
@@ -11833,7 +12605,7 @@
     }
   },
   "v_blitzherz": {
-    "order": 778,
+    "order": 826,
     "type": "videoupload",
     "label": "Blitz-Herz: eigenes Video (hochkant)",
     "value": "",
@@ -11846,7 +12618,7 @@
     }
   },
   "vq_blitzherz": {
-    "order": 779,
+    "order": 827,
     "type": "videoupload",
     "label": "Blitz-Herz: eigenes Video (quer 16:9)",
     "value": "",
@@ -11859,7 +12631,7 @@
     }
   },
   "l_blitzherz": {
-    "order": 780,
+    "order": 828,
     "type": "slider",
     "label": "Blitz-Herz: Lautstärke",
     "value": 100,
@@ -11877,7 +12649,7 @@
     }
   },
   "an_phoenix": {
-    "order": 781,
+    "order": 829,
     "type": "checkbox",
     "label": "Phönix: an",
     "value": true,
@@ -11889,7 +12661,7 @@
     }
   },
   "v_phoenix": {
-    "order": 782,
+    "order": 830,
     "type": "videoupload",
     "label": "Phönix: eigenes Video (hochkant)",
     "value": "",
@@ -11902,7 +12674,7 @@
     }
   },
   "vq_phoenix": {
-    "order": 783,
+    "order": 831,
     "type": "videoupload",
     "label": "Phönix: eigenes Video (quer 16:9)",
     "value": "",
@@ -11915,7 +12687,7 @@
     }
   },
   "l_phoenix": {
-    "order": 784,
+    "order": 832,
     "type": "slider",
     "label": "Phönix: Lautstärke",
     "value": 100,
@@ -11933,7 +12705,7 @@
     }
   },
   "an_golddrache": {
-    "order": 785,
+    "order": 833,
     "type": "checkbox",
     "label": "Goldener Drache: an",
     "value": true,
@@ -11945,7 +12717,7 @@
     }
   },
   "v_golddrache": {
-    "order": 786,
+    "order": 834,
     "type": "videoupload",
     "label": "Goldener Drache: eigenes Video (hochkant)",
     "value": "",
@@ -11958,7 +12730,7 @@
     }
   },
   "vq_golddrache": {
-    "order": 787,
+    "order": 835,
     "type": "videoupload",
     "label": "Goldener Drache: eigenes Video (quer 16:9)",
     "value": "",
@@ -11971,7 +12743,7 @@
     }
   },
   "l_golddrache": {
-    "order": 788,
+    "order": 836,
     "type": "slider",
     "label": "Goldener Drache: Lautstärke",
     "value": 100,
@@ -11989,7 +12761,7 @@
     }
   },
   "an_meteore": {
-    "order": 789,
+    "order": 837,
     "type": "checkbox",
     "label": "Meteorschauer: an",
     "value": true,
@@ -12001,7 +12773,7 @@
     }
   },
   "v_meteore": {
-    "order": 790,
+    "order": 838,
     "type": "videoupload",
     "label": "Meteorschauer: eigenes Video (hochkant)",
     "value": "",
@@ -12014,7 +12786,7 @@
     }
   },
   "vq_meteore": {
-    "order": 791,
+    "order": 839,
     "type": "videoupload",
     "label": "Meteorschauer: eigenes Video (quer 16:9)",
     "value": "",
@@ -12027,7 +12799,7 @@
     }
   },
   "l_meteore": {
-    "order": 792,
+    "order": 840,
     "type": "slider",
     "label": "Meteorschauer: Lautstärke",
     "value": 100,
@@ -12045,7 +12817,7 @@
     }
   },
   "an_eisdrache": {
-    "order": 793,
+    "order": 841,
     "type": "checkbox",
     "label": "Eisdrache: an",
     "value": true,
@@ -12057,7 +12829,7 @@
     }
   },
   "v_eisdrache": {
-    "order": 794,
+    "order": 842,
     "type": "videoupload",
     "label": "Eisdrache: eigenes Video (hochkant)",
     "value": "",
@@ -12070,7 +12842,7 @@
     }
   },
   "vq_eisdrache": {
-    "order": 795,
+    "order": 843,
     "type": "videoupload",
     "label": "Eisdrache: eigenes Video (quer 16:9)",
     "value": "",
@@ -12083,7 +12855,7 @@
     }
   },
   "l_eisdrache": {
-    "order": 796,
+    "order": 844,
     "type": "slider",
     "label": "Eisdrache: Lautstärke",
     "value": 100,
@@ -12101,7 +12873,7 @@
     }
   },
   "an_lavatitan": {
-    "order": 797,
+    "order": 845,
     "type": "checkbox",
     "label": "Lava-Titan: an",
     "value": true,
@@ -12113,7 +12885,7 @@
     }
   },
   "v_lavatitan": {
-    "order": 798,
+    "order": 846,
     "type": "videoupload",
     "label": "Lava-Titan: eigenes Video (hochkant)",
     "value": "",
@@ -12126,7 +12898,7 @@
     }
   },
   "vq_lavatitan": {
-    "order": 799,
+    "order": 847,
     "type": "videoupload",
     "label": "Lava-Titan: eigenes Video (quer 16:9)",
     "value": "",
@@ -12139,7 +12911,7 @@
     }
   },
   "l_lavatitan": {
-    "order": 800,
+    "order": 848,
     "type": "slider",
     "label": "Lava-Titan: Lautstärke",
     "value": 100,
@@ -12157,7 +12929,7 @@
     }
   },
   "an_kristallpalast": {
-    "order": 801,
+    "order": 849,
     "type": "checkbox",
     "label": "Kristallpalast: an",
     "value": true,
@@ -12169,7 +12941,7 @@
     }
   },
   "v_kristallpalast": {
-    "order": 802,
+    "order": 850,
     "type": "videoupload",
     "label": "Kristallpalast: eigenes Video (hochkant)",
     "value": "",
@@ -12182,7 +12954,7 @@
     }
   },
   "vq_kristallpalast": {
-    "order": 803,
+    "order": 851,
     "type": "videoupload",
     "label": "Kristallpalast: eigenes Video (quer 16:9)",
     "value": "",
@@ -12195,7 +12967,7 @@
     }
   },
   "l_kristallpalast": {
-    "order": 804,
+    "order": 852,
     "type": "slider",
     "label": "Kristallpalast: Lautstärke",
     "value": 100,
@@ -12213,7 +12985,7 @@
     }
   },
   "an_sternenwal": {
-    "order": 805,
+    "order": 853,
     "type": "checkbox",
     "label": "Sternenwal: an",
     "value": true,
@@ -12225,7 +12997,7 @@
     }
   },
   "v_sternenwal": {
-    "order": 806,
+    "order": 854,
     "type": "videoupload",
     "label": "Sternenwal: eigenes Video (hochkant)",
     "value": "",
@@ -12238,7 +13010,7 @@
     }
   },
   "vq_sternenwal": {
-    "order": 807,
+    "order": 855,
     "type": "videoupload",
     "label": "Sternenwal: eigenes Video (quer 16:9)",
     "value": "",
@@ -12251,7 +13023,7 @@
     }
   },
   "l_sternenwal": {
-    "order": 808,
+    "order": 856,
     "type": "slider",
     "label": "Sternenwal: Lautstärke",
     "value": 100,
@@ -12269,7 +13041,7 @@
     }
   },
   "an_supernova": {
-    "order": 809,
+    "order": 857,
     "type": "checkbox",
     "label": "Supernova: an",
     "value": true,
@@ -12281,7 +13053,7 @@
     }
   },
   "v_supernova": {
-    "order": 810,
+    "order": 858,
     "type": "videoupload",
     "label": "Supernova: eigenes Video (hochkant)",
     "value": "",
@@ -12294,7 +13066,7 @@
     }
   },
   "vq_supernova": {
-    "order": 811,
+    "order": 859,
     "type": "videoupload",
     "label": "Supernova: eigenes Video (quer 16:9)",
     "value": "",
@@ -12307,7 +13079,7 @@
     }
   },
   "l_supernova": {
-    "order": 812,
+    "order": 860,
     "type": "slider",
     "label": "Supernova: Lautstärke",
     "value": 100,
@@ -12325,7 +13097,7 @@
     }
   },
   "an_kroenung": {
-    "order": 813,
+    "order": 861,
     "type": "checkbox",
     "label": "Krönung: an",
     "value": true,
@@ -12337,7 +13109,7 @@
     }
   },
   "v_kroenung": {
-    "order": 814,
+    "order": 862,
     "type": "videoupload",
     "label": "Krönung: eigenes Video (hochkant)",
     "value": "",
@@ -12350,7 +13122,7 @@
     }
   },
   "vq_kroenung": {
-    "order": 815,
+    "order": 863,
     "type": "videoupload",
     "label": "Krönung: eigenes Video (quer 16:9)",
     "value": "",
@@ -12363,7 +13135,7 @@
     }
   },
   "l_kroenung": {
-    "order": 816,
+    "order": 864,
     "type": "slider",
     "label": "Krönung: Lautstärke",
     "value": 100,
@@ -12381,7 +13153,7 @@
     }
   },
   "an_drachephoenix": {
-    "order": 817,
+    "order": 865,
     "type": "checkbox",
     "label": "Drache & Phönix: an",
     "value": true,
@@ -12393,7 +13165,7 @@
     }
   },
   "v_drachephoenix": {
-    "order": 818,
+    "order": 866,
     "type": "videoupload",
     "label": "Drache & Phönix: eigenes Video (hochkant)",
     "value": "",
@@ -12406,7 +13178,7 @@
     }
   },
   "vq_drachephoenix": {
-    "order": 819,
+    "order": 867,
     "type": "videoupload",
     "label": "Drache & Phönix: eigenes Video (quer 16:9)",
     "value": "",
@@ -12419,7 +13191,7 @@
     }
   },
   "l_drachephoenix": {
-    "order": 820,
+    "order": 868,
     "type": "slider",
     "label": "Drache & Phönix: Lautstärke",
     "value": 100,

@@ -37,7 +37,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', zuschauer: 'Zuschauer-Marken (mehr als 10, 25, 50, 100)', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -243,6 +243,8 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
     z('Art', { type: 'dropdown', label: 'Was wird gezählt?', value: art, options: arten });
     z('Wert', { type: 'number', label: 'Ziel (Anzahl)', value: wert });
     z('Weiter', { type: 'dropdown', label: 'Nach dem Erreichen', value: 'weiter', options: { weiter: 'nächstes Ziel: noch einmal so viel (' + bsp + ')', aus: 'Balken bleibt voll („geschafft“)' } });
+    for (let i = 2; i <= 5; i++) { z(i + 'Art', { type: 'dropdown', label: i + '. Ziel (im Wechsel)', value: 'aus', options: { aus: 'keins', ...arten } }); z(i + 'Wert', { type: 'number', label: i + '. Ziel: Anzahl', value: 50 }); }
+    z('Wechsel', { type: 'slider', label: 'Bei mehreren Zielen: jedes steht … Sekunden', value: 15, options: { min: 5, max: 300, step: 5, suffix: ' s' } });
     z('Titel', { type: 'input', label: 'Beschriftung ({ZIEL} = Ziel, {EINHEIT} = Likes/Abos/Bits …, {STUFE} = Ziel-Nummer)', value: '🎯 Tagesziel: {ZIEL} {EINHEIT}' });
     z('Anim', { type: 'dropdown', label: 'Animation beim Erreichen', value: 'likeziel', options: zAnim });
     z('Text', { type: 'input', label: 'Text beim Erreichen ({ZIEL}, {EINHEIT})', value: '{ZIEL} {EINHEIT} – danke euch! 🎉' });
@@ -306,6 +308,17 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
   add('wunschQX', { type: 'slider', label: 'Quer · Kasten: Mitte von links', value: 82, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis('wunsch') });
   add('wunschQY', { type: 'slider', label: 'Quer · Kasten: Mitte von oben', value: 30, options: { min: 2, max: 98, step: 0.5, suffix: ' %' }, ...vis('wunsch') });
 
+  add('topAnzahl', { type: 'slider', label: 'So viele Plätze zeigen', value: 3, options: { min: 1, max: 10, step: 1, suffix: '' }, ...vis('top') });
+  add('topSek', { type: 'number', label: 'Jede Anzeige steht … Sekunden, dann kommt die nächste', value: 12, ...vis('top') });
+  add('topSchrift', { type: 'slider', label: 'Textgröße (die Schrift passt sich dem Fenster an, hier zusätzlich größer oder kleiner)', value: 100, options: { min: 50, max: 160, step: 5, suffix: ' %' }, ...vis('top') });
+  add('topPauseSek', { type: 'slider', label: 'Nach einer Runde … Sekunden Pause (0 = läuft durchgehend)', value: 0, options: { min: 0, max: 300, step: 5, suffix: ' s' }, ...vis('top') });
+  for (const [q, b, std, kan] of [['', 'top', ['unterstuetzer', 'liker'], 'nur TikTok'], ['Q', 'topq', ['unterstuetzer', 'bits'], 'nur Twitch und YouTube']]) {
+    for (const [id, l] of [['unterstuetzer', 'Top-Unterstützer (Geschenke, Bits, Abos, Super Chats, Raids)'], ['liker', 'Top-Liker (TikTok)'], ['muenzen', 'Top-Geschenke (TikTok-Münzen)'], ['bits', 'Top-Bits (Twitch)']]) add(`top${q}_${id}`, { type: 'checkbox', label: 'Zeigen: ' + l, value: std.includes(id), ...vis(b) });
+    for (const [id, l] of [['ziel', 'Tagesziel'], ['glas', 'Danke-Glas'], ['sp', 'Bondrucker']]) add(`top${q}_mit_${id}`, { type: 'checkbox', label: `Im Wechsel mit: ${l} (ist dann nur zu sehen, wenn es an der Reihe ist)`, value: false, ...vis(b) });
+    add(`top${q}Kanal`, { type: 'dropdown', label: 'Wer zählt mit?', value: 'alle', options: { alle: 'Zuschauer von allen Plattformen', eigen: kan }, ...vis(b) });
+  }
+  for (const [id, l, t] of [['unterstuetzer', 'Unterstützer', '🏆 Top {N} Unterstützer'], ['liker', 'Liker', '❤️ Top {N} Liker'], ['muenzen', 'Geschenke', '🎁 Top {N} Geschenke'], ['bits', 'Bits', '💎 Top {N} Bits']]) add('topTitel_' + id, { type: 'input', label: `Überschrift ${l} ({N} = Anzahl)`, value: t, ...vis('top') });
+  pos('top', 'top', 'Top 3', 74, 34, 14, 28, 100, 100);
   add('abspannAn', { type: 'checkbox', label: 'Bei der Ende-Ansage die Top-Unterstützer als Abspann zeigen', value: true, ...vis('abspann') });
   add('abspannTitel', { type: 'input', label: 'Überschrift', value: '💖 Danke an eure Unterstützung', ...vis('abspann') });
   add('abspannAnzahl', { type: 'number', label: 'Wie viele Namen (max. 50)', value: 10, ...vis('abspann') });

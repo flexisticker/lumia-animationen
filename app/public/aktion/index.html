@@ -125,6 +125,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .skz i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; background: #4a3f66; color: #fff; } .skz.ok i { background: #1f9d57; } .skz.gelb i { background: #ffb020; color: #1b1200; } .skz.rot i { background: #ff4d5e; }
 .nf.clip.bereit { box-shadow: inset 0 0 0 2px #3ddc84; } .cliplist { display: grid; gap: 6px; }
 @media (max-width: 640px) { .skfeld { top: 110px; left: 8px; width: calc(100% - 16px); } }
+
+.leeren { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; opacity: .92; }
+.leeren button { min-height: 44px; padding: 0 14px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.leeren button[data-sicher] { background: #b3261e; border-color: #b3261e; color: #fff; }
 </style></head>
 <body><main class="az" id="az" data-tab="looks">
   <header>
@@ -209,7 +213,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   window.MM_START = async function (start) {
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
     Overlay.data = s[BEREICH] || {}; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
-    window.MM_LAGEN = s.lagen || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
+    window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) Overlay.data.lautstaerke = 0;
     start(); if (ANSICHT) return;
     let busy = () => window.MM && window.MM.busy && window.MM.busy();
@@ -221,8 +225,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('hallo', e => { const d = JSON.parse(e.data);
         // Neuer Programmstand (Update) → Seite neu laden, sobald nichts läuft (sonst lief alter Code weiter, bis man in OBS neu lädt)
         if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+      es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
-      es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
+      es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
@@ -277,7 +282,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -290,7 +295,7 @@ function button(box, { id, label, ico }, extra = {}) {
 }
 
 const SCENES = [['szene:start', 'Startet gleich', '⏳'], ['szene:pause', 'Kurze Pause', '☕'], ['szene:gleich', 'Gleich weiter', '⏱️'],
-  ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['schatz', 'Schatzkiste: jetzt teilen', '💰'], ['tuete', 'Geschenketüte: jetzt teilen', '🛍️'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
+  ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['top:zeigen', 'Top 3 einmal zeigen', '🥇'], ['schatz', 'Schatzkiste: jetzt teilen', '💰'], ['tuete', 'Geschenketüte: jetzt teilen', '🛍️'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
 const sceneBox = document.getElementById('scenes');
 SCENES.forEach(([id, label, ico]) => {
   const b = button(sceneBox, { id, label, ico });
@@ -479,12 +484,13 @@ if (window.MM_MUSIK) {
 
 // Kameras & Fenster: große Kacheln oben rechts, zeigen an, was gerade zu sehen ist
 const fensterBox = document.getElementById('fenster');
-const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Schreibtisch', '🖥️'], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: Drucker-Kamera', '🖨️'], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
+const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Schreibtisch', '🖥️'], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: Drucker-Kamera', '🖨️'], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['top', 'Top 3', '🏆'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
   const b = document.createElement('button'); b.className = 'btn';
   b.innerHTML = '<span class="ico"></span><span></span><span class="zu"></span>'; b.children[0].textContent = ico; b.children[1].textContent = label;
   b.onclick = () => send({ id: typeof nr === 'string' ? nr : nr === 1 ? 'fenster' : 'fenster' + nr, label: label + ' ein/aus' }, b);
   (['licht', 'ruhe', 'dienste', 'ziel', 'logo'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
 });
+{ const r = document.createElement('div'); r.className = 'leeren'; r.append('Leeren:'); for (const [id, l] of [['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { if (b.dataset.sicher) { clearTimeout(b.t); delete b.dataset.sicher; b.textContent = l; send({ id, label: l + ' leeren' }, b); } else { b.dataset.sicher = 1; b.textContent = 'Wirklich leeren?'; b.t = setTimeout(() => { delete b.dataset.sicher; b.textContent = l; }, 3500); } }; r.append(b); } fensterBox.after(r); }
 function fensterZeigen(sicht) {
   if (silvUhrKnopf) silvUhrKnopf.classList.toggle('active', !!(sicht && sicht.silvUhr));
   for (const f of FENSTER) {

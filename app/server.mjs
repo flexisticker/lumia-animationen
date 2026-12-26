@@ -3,12 +3,13 @@
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
-import { lagePruefen, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
+import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
 import { startklar } from './startklar.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
+import { ranglisten, gewaehlt as rangGewaehlt, ARTEN as RANG_ARTEN } from './rangliste.mjs';
 import { felderAus, ziehen, farbe, ausgeloest, aktionAus, plattformVon, tafel, symbol } from './rad.mjs';
 import { phase as silvPhase, naechstesJahr, probeJahr, mitternacht, geschenkWert } from './silvester.mjs';
 import { lokalDa, lokalSprechen, vorwaermen } from './stimme.mjs';
@@ -122,7 +123,7 @@ saved.alarmquellen = { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia', ...(s
 saved.streamerbot = { host: '127.0.0.1', port: 8080, ...(saved.streamerbot || {}) };
 saved.tikfinity = { host: '127.0.0.1', port: 21213, ...(saved.tikfinity || {}) };
 saved.modus ||= 'party';
-saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) };   // Bildschirm-Ansicht
+saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) }; saved.auftritt = { hoch: {}, quer: {}, ...(saved.auftritt || {}) };   // Bildschirm-Ansicht
 saved.spiele ||= [{ id: 'standard', name: 'Allgemein', video: '', videoQuer: '', szene: '' }];
 // Musik-Bibliothek (medien/musik, erzeugt mit fal.ai / ElevenLabs Music) – „standard“ = Musik aus den Hintergrund-Einstellungen
 const MUSIK = [
@@ -434,6 +435,7 @@ async function modApi(p, req, res) {
 // bleibt den ganzen Stream erhalten (auch über Neustart/Update), neuer Stream = nach mehr als `monPauseStd` (6) Stunden ohne Ereignis
 const letzte = Array.isArray(saved.letzte) ? saved.letzte : [];
 const streamPause = () => (Number(settingsFor('hinten').monPauseStd) || 6) * 3600e3;
+const monitorListe = () => letzte.filter(e => e.at > (saved.monLeer || 0));   // „leeren“ blendet nur aus, Ereignisliste und Statistik bleiben
 function monitorEintrag(a, source) {
   const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0;
   const name = String(s.displayname || s.username || '').slice(0, 40), al = a.alert;
@@ -465,7 +467,7 @@ function monitorEintrag(a, source) {
   letzte.unshift({ id: crypto.randomBytes(4).toString('hex'), at: Date.now(), plattform: al === 'mm-zuschauer' ? (ZU_KANAELE.includes(s.kanal) ? s.kanal : 'alle') : tw ? 'twitch' : yt ? 'youtube' : 'tiktok', icon, name: name || (al === 'mm-community' || al === 'mm-zuschauer' ? 'Ihr alle' : 'Hype Train'), text: String(text).slice(0, 60), test: source === 'test', ...(al === 'twitch-raid' ? { raid: String(s.username || name).slice(0, 40) } : {}), gross: bonGroesse(a, s, d, yt), ...(yt === 'superchat' && s.message ? { nachricht: String(s.message).slice(0, 120) } : {}) });
   letzte.length = Math.min(letzte.length, 50);
   saved.letzte = letzte; saveSettings();
-  broadcast('letzte', letzte, ['hinten', 'aktion']);
+  broadcast('letzte', letzte, ['aktion']); broadcast('letzte', monitorListe(), ['hinten']);
   broadcast('extra', { typ: 'bon', bon: letzte[0] }, ['vorne']);
 }
 // Zettelgröße im eingebauten Bondrucker: 1 klein … 4 riesig, nach Wert
@@ -519,14 +521,21 @@ for (const k of Object.keys(saved.ziel.stufen)) if (!k.includes(':')) { saved.zi
 let zielSpeichern = null;
 const zielMerken = () => { clearTimeout(zielSpeichern); zielSpeichern = setTimeout(saveSettings, 3000); };
 const zielAn = () => (saved.ziel.aus === null || saved.ziel.aus === undefined ? settingsFor('vorne').zielAn !== false : !saved.ziel.aus);
+// Alle Ziele eines Formats: das erste immer, dazu bis zu vier weitere (jede Art nur einmal)
+function zielCfgs(f) {
+  const v = settingsFor('vorne'), q = f === 'quer' ? 'Q' : '', l = [zielCfg(f)];
+  for (let i = 2; i <= 5; i++) { const art = v['ziel' + q + i + 'Art']; if (Object.hasOwn(ZIEL_ARTEN, art) && !l.some(x => x.art === art)) l.push({ art, schritt: Math.max(1, Math.round(Number(v['ziel' + q + i + 'Wert']) || 1)), weiter: l[0].weiter }); }
+  return l;
+}
 function zielCfg(f) {
   const v = settingsFor('vorne'), q = f === 'quer' ? 'Q' : '', art = v['ziel' + q + 'Art'];
   return { art: Object.hasOwn(ZIEL_ARTEN, art) ? art : q ? 'tw-abos' : 'likes', schritt: Math.max(1, Math.round(Number(v['ziel' + q + 'Wert']) || (q ? 10 : 10000))), weiter: v['ziel' + q + 'Weiter'] !== 'aus' };
 }
 // Neuer Stream (länger als die Monitor-Pause nichts los) → Zähler von vorn
 function zielNeuerStream() { if (saved.ziel.letzt && Date.now() - saved.ziel.letzt > streamPause()) { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = 0; } }
-function zielFormat(f) {
-  const c = zielCfg(f), [einheit, plattform] = ZIEL_ARTEN[c.art], wert = Math.max(0, Math.floor((saved.ziel.werte[c.art] || 0) + 1e-6)), stufe = saved.ziel.stufen[f + ':' + c.art] || 0;
+const zielFormat = f => { const liste = zielCfgs(f).map(c => zielEins(f, c)); return { ...liste[0], liste, wechsel: Math.max(5, Math.min(300, Number(settingsFor('vorne')[f === 'quer' ? 'zielQWechsel' : 'zielWechsel']) || 15)) }; };
+function zielEins(f, c) {
+  const [einheit, plattform] = ZIEL_ARTEN[c.art], wert = Math.max(0, Math.floor((saved.ziel.werte[c.art] || 0) + 1e-6)), stufe = saved.ziel.stufen[f + ':' + c.art] || 0;
   return { an: zielAn(), art: c.art, einheit, plattform, wert, ziel: c.weiter ? c.schritt * (stufe + 1) : c.schritt, vorher: c.weiter ? c.schritt * stufe : 0, stufe, geschafft: !c.weiter && stufe > 0 };
 }
 function zielInfo() { zielNeuerStream(); return { an: zielAn(), hoch: zielFormat('hoch'), quer: zielFormat('quer') }; }
@@ -537,18 +546,18 @@ function zielAddieren(add) {
   if (geaendert) zielPruefen();
 }
 function zielPruefen() {
-  const feiern = {};
-  for (const f of ['hoch', 'quer']) {
-    const c = zielCfg(f), k = f + ':' + c.art, wert = (saved.ziel.werte[c.art] || 0) + 1e-6; let stufe = saved.ziel.stufen[k] || 0;
-    if (c.weiter) { const neu = Math.floor(wert / c.schritt); if (neu > stufe) { stufe = neu; feiern[f] = c.schritt * neu; } }
-    else if (!stufe && wert >= c.schritt) { stufe = 1; feiern[f] = c.schritt; }
+  const feiern = [];
+  for (const f of ['hoch', 'quer']) for (const [i, c] of zielCfgs(f).entries()) {
+    const k = f + ':' + c.art, wert = (saved.ziel.werte[c.art] || 0) + 1e-6; let stufe = saved.ziel.stufen[k] || 0;
+    if (c.weiter) { const neu = Math.floor(wert / c.schritt); if (neu > stufe) { stufe = neu; feiern.push([f, i, c.schritt * neu]); } }
+    else if (!stufe && wert >= c.schritt) { stufe = 1; feiern.push([f, i, c.schritt]); }
     if (stufe) saved.ziel.stufen[k] = stufe;
   }
   saved.ziel.letzt = Date.now(); zielMerken();
   const vv = settingsFor('vorne'), info = zielInfo();
-  for (const [f, feier] of Object.entries(feiern)) {
-    info[f].feier = feier; if (info[f].art === 'likes' && vv.communityAn !== false && feier % communitySchritt(vv) === 0) info[f].ohneAnim = true;   // feiert schon der Community-Alarm
-    remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft (' + (f === 'hoch' ? 'hochkant' : 'quer') + '): ' + feier.toLocaleString('de-DE') + ' ' + info[f].einheit + ({ tiktok: ' auf TikTok', twitch: ' auf Twitch', youtube: ' auf YouTube' }[info[f].plattform] || '') });
+  for (const [f, i, feier] of feiern) {
+    const z = info[f].liste[i]; z.feier = feier; if (z.art === 'likes' && vv.communityAn !== false && feier % communitySchritt(vv) === 0) z.ohneAnim = true;   // feiert schon der Community-Alarm
+    remember({ art: 'aktion', quelle: 'ziel', text: '🎯 Tagesziel geschafft (' + (f === 'hoch' ? 'hochkant' : 'quer') + '): ' + feier.toLocaleString('de-DE') + ' ' + z.einheit + ({ tiktok: ' auf TikTok', twitch: ' auf Twitch', youtube: ' auf YouTube' }[z.plattform] || '') });
   }
   broadcast('ziel', info, ZIEL_ROLLEN);
 }
@@ -598,19 +607,31 @@ function topEintrag(a, source) {
   else return;
   const k = plattform + ':' + name.toLowerCase();
   const u = saved.top.nutzer[k] ||= { name, plattform, punkte: 0, test };
+  if (/^https:\/\//.test(s.avatar || '') && String(s.avatar).length < 600) u.bild = String(s.avatar);
   for (const [x, v] of Object.entries(add)) u[x] = (u[x] || 0) + v;
   if (!test) u.test = false;
   const keys = Object.keys(saved.top.nutzer); if (keys.length > 2000) { keys.sort((x, y) => saved.top.nutzer[x].punkte - saved.top.nutzer[y].punkte); delete saved.top.nutzer[keys[0]]; }
-  saved.top.letzt = Date.now(); clearTimeout(topSpeichern); topSpeichern = setTimeout(saveSettings, 3000);
+  saved.top.letzt = Date.now(); clearTimeout(topSpeichern); topSpeichern = setTimeout(saveSettings, 3000); rangMelden();
 }
 function topListe(max = 10) {
   if (saved.top.letzt && Date.now() - saved.top.letzt > streamPause()) return [];
   const z = v => Math.round(v).toLocaleString('de-DE');
-  return Object.values(saved.top.nutzer).filter(u => u.punkte >= 1).sort((a, b) => b.punkte - a.punkte).slice(0, Math.max(1, Math.min(50, max))).map(u => ({
+  return Object.values(saved.top.nutzer).filter(u => u.punkte >= 1 && !modAusgeblendet(u.plattform, u.name)).sort((a, b) => b.punkte - a.punkte).slice(0, Math.max(1, Math.min(50, max))).map(u => ({
     name: u.name, plattform: u.plattform, punkte: Math.round(u.punkte),
     text: [u.muenzen && z(u.muenzen) + ' Münzen', u.bits && z(u.bits) + ' Bits', u.subs && z(u.subs) + (u.plattform === 'youtube' ? ' Mitgliedschaft(en)' : ' Sub(s)'), u.betrag && u.betrag.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' € Super Chat',
       u.raid && 'Raid mit ' + z(u.raid), u.superfan && 'Superfan', u.likes && z(u.likes) + ' Likes', u.follow && 'Follow', u.teilen && 'geteilt'].filter(Boolean).slice(0, 3).join(' · ') }));
 }
+
+// ---------- Top 3 (Unterstützer, Liker, Geschenke, Bits): abwechselnd eingeblendet, Rechenlogik in rangliste.mjs ----------
+saved.rang ||= { an: false };
+function rangStand() {
+  const v = settingsFor('vorne'), alt = !saved.top.letzt || Date.now() - saved.top.letzt > streamPause(), nutzer = alt ? [] : Object.values(saved.top.nutzer).filter(u => !modAusgeblendet(u.plattform, u.name)), n = Math.max(1, Math.min(10, Math.round(Number(v.topAnzahl)) || 3));
+  return { an: !!saved.rang.an, hoch: ranglisten(nutzer, n, v.topKanal === 'eigen' ? ['tiktok'] : null), quer: ranglisten(nutzer, n, v.topQKanal === 'eigen' ? ['twitch', 'youtube'] : null) };
+}
+let rangTimer = null, rangLetzt = '';
+function rangSenden(immer) { const st = rangStand(), t = JSON.stringify(st); if (!immer && t === rangLetzt) return; rangLetzt = t; broadcast('extra', { typ: 'top', stand: st }, ['vorne']); }
+function rangMelden() { rangTimer ||= setTimeout(() => { rangTimer = null; rangSenden(); }, 1500); }   // höchstens alle 1,5 s, Likes kommen in Massen
+setInterval(rangSenden, 60000).unref();   // neuer Stream → Listen leeren sich auch ohne Ereignis
 
 // ---------- Chat-Extras: erster Chatter, Musikwunsch per Befehl ----------
 saved.chatTag ||= { letzt: 0, erster: '', gesehen: [] };
@@ -956,7 +977,7 @@ function silvNull(x) {
 function silvMusikZurueck() { if (saved.musik.titel === 'neujahr' && silv.musikVorher) setMusik({ titel: silv.musikVorher, vonSpiel: silv.musikVorher === 'silvester' }); silv.musikVorher = ''; }
 // STOPP beendet Probe und Feier; der echte Countdown läuft weiter (aus: Knopf „Countdown-Uhr“)
 function silvStopp() { const lief = silv.hand || silv.froh || silv.folge.length; silv.hand = 0; silv.froh = 0; silv.folge.forEach(clearTimeout); silv.folge = []; if (lief) silvMusikZurueck(); silvTakt(); }
-function silvDanke(jahr) { const n = topListe(saved.top || { liste: {} }, 10).length; if (n) broadcast('aktion', { id: 'abspann', titel: '💖 Danke für ' + (jahr - 1) + '!' }, ['vorne']); return n; }
+function silvDanke(jahr) { const n = topListe(10).length; if (n) broadcast('aktion', { id: 'abspann', titel: '💖 Danke für ' + (jahr - 1) + '!' }, ['vorne']); return n; }
 function silvKnopf(was) {
   const jetzt = Date.now();
   if (was === '10' || was === '60') { silv.folge.forEach(clearTimeout); silv.folge = []; Object.assign(silv, { froh: 0, handJahr: probeJahr(jetzt), hand: jetzt + (was === '10' ? 11000 : 60500) }); silvTakt(); return was === '10' ? 'Countdown läuft: letzte 10 Sekunden' : 'Countdown läuft: letzte Minute (STOPP bricht ab)'; }
@@ -1085,7 +1106,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -2341,14 +2362,14 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), stand: STAND })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), stand: STAND })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      lagen: saved.lagen, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       datenDauerhaft, programm: programm.info(),
@@ -2366,11 +2387,16 @@ const server = http.createServer(async (req, res) => {
         broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k === 'vorne' ? 'vorne' : k === 'hinten' ? 'hinten' : 'aktion']);
         if (k === 'hinten') { clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); }
       }
-      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') saved.lagen = { hoch: {}, quer: {} }; cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
+      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') { saved.lagen = { hoch: {}, quer: {} }; saved.auftritt = { hoch: {}, quer: {} }; } cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
       if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
       saveSettings(); return json(res, 200, { ok: true });
     }
     // Bildschirm-Ansicht: eine Einblendung verschoben, gedreht oder in der Größe geändert – gilt sofort, ohne dass die Quelle neu lädt
+    if (p === '/api/auftritt' && req.method === 'POST') {
+      const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || ''), a = auftrittPruefen(id, b.auftritt);
+      if (!fmt || !a) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
+      if (a.art === 'blenden' && !a.alle) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
+    }
     if (p === '/api/lage' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
       if (!fmt || !(TEILE.includes(id) || FENSTER_TEILE.includes(id) || id === 'alle')) return json(res, 400, { ok: false, fehler: 'Unbekannte Einblendung' });
@@ -2381,7 +2407,7 @@ const server = http.createServer(async (req, res) => {
         else {   // Kamera-Fenster und Wand-Monitor: normale Hintergrund-Einstellungen, damit OBS die Quelle darunter mitführt
           const quer = fmt === 'quer', n = quer ? id + 'Q' : id, h = settingsFor('hinten'), std = defaultsFor(saved.profil, 'hinten'), setze = (k, w) => { if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; };
           if (quer && id !== 'mon' && h[id + 'QuerEigen'] === false) { for (const k of ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format']) setze(n + k, h[id + k]); setze(id + 'QuerEigen', true); }
-          for (const [k, w] of l ? [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h], ...(l.format ? [['Format', l.format]] : [])] : ['X', 'Y', 'Breite', 'Hoehe', 'Format'].map(k => [k, std[n + k]])) setze(n + k, w);
+          for (const [k, w] of l ? [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h], ...(l.format ? [['Format', l.format]] : []), ...(l.e ? [['Ecken', l.e.join(' ')]] : [])] : ['X', 'Y', 'Breite', 'Hoehe', 'Format', 'Ecken'].map(k => [k, std[n + k]])) setze(n + k, w);
           clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']);
         }
       }
@@ -2584,6 +2610,18 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         saved.ziel.aus = !an; a.an = an; saveSettings(); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']);
         a.label = 'Tagesziel ' + (an ? 'an' : 'aus');
       }
+      if (a.id === 'monitor:leeren' || a.id === 'bon:leeren') {
+        const bon = a.id === 'bon:leeren', label = bon ? 'Bondrucker ist leer' : 'Unterstützer-Monitor ist leer'; saved[bon ? 'bonLeer' : 'monLeer'] = Date.now(); saveSettings();
+        if (bon) broadcast('extra', { typ: 'bonleer' }, ['vorne']); else broadcast('letzte', monitorListe(), ['hinten']); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label });
+      }
+      if (a.id === 'top') {
+        saved.rang.an = a.an === undefined || a.an === null ? !saved.rang.an : !!a.an; saveSettings(); rangSenden(true); fensterMelden(); const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length));
+        const label = 'Top ' + (Math.round(Number(v.topAnzahl)) || 3) + ' ' + (saved.rang.an ? 'an' + (da ? '' : ' – erscheint, sobald jemand etwas schickt') : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.rang.an });
+      }
+      if (a.id === 'top:zeigen') {
+        const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length)); if (!da) return json(res, 200, { ok: true, label: 'Noch steht niemand in der Liste' });
+        broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });
+      }
       if (a.id === 'glas' || a.id === 'glas:leeren') {
         if (a.id === 'glas') saved.glas.an = a.an === undefined || a.an === null ? !saved.glas.an : !!a.an; else saved.glas = { ...leeresGlas(), an: saved.glas.an, naechste: saved.glas.naechste };
         saveSettings(); glasSenden(); fensterMelden(); const label = a.id === 'glas' ? 'Danke-Glas ' + (saved.glas.an ? 'an' : 'aus') : 'Danke-Glas geleert';
@@ -2771,13 +2809,13 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       } catch (e) { return json(res, 502, { fehler: 'ElevenLabs nicht erreichbar' }); }
     }
     if (p.startsWith('/tts/') && /^\/tts\/[0-9a-f]{32}\.(mp3|wav)$/.test(p)) { const f = path.join(TTS_DIR, path.basename(p)); return fs.existsSync(f) ? sendFile(req, res, f) : json(res, 404, {}); }
-    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, rad: radInfo(), gaeste: gaesteInfo(), zuschauer: zuschauerInfo() });
+    if (p === '/api/live' && req.method === 'GET') return json(res, 200, { chat: chatLog, letzte, bonAb: saved.bonLeer || 0, rad: radInfo(), gaeste: gaesteInfo(), zuschauer: zuschauerInfo() });
     if (p === '/api/top' && req.method === 'GET') return json(res, 200, { liste: topListe(Number(settingsFor('vorne').abspannAnzahl) || 10), erster: saved.chatTag.erster || '' });
     if (p === '/api/ziel' && req.method === 'GET') return json(res, 200, zielInfo());
     if (p === '/api/ziel' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       if (b.aktion === 'reset') { saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = Date.now(); saveSettings(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']); remember({ art: 'aktion', quelle: 'knopf', text: 'Tagesziel zurückgesetzt' }); }
-      else if (b.aktion === 'plus') { const c = zielCfg(b.format === 'quer' ? 'quer' : 'hoch'); zielAddieren({ [c.art]: Math.max(1, Math.round(c.schritt / 10)) }); }
+      else if (b.aktion === 'plus') { const l = zielCfgs(b.format === 'quer' ? 'quer' : 'hoch'), c = l[Number(b.nr)] || l[0]; zielAddieren({ [c.art]: Math.max(1, Math.round(c.schritt / 10)) }); }
       else return json(res, 400, { fehler: 'aktion fehlt' });
       return json(res, 200, zielInfo());
     }

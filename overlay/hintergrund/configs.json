@@ -1643,6 +1643,8 @@
   },
   "order": 80.075
  },
+ "monEcken": {"type": "input", "label": "Hochkant: Ecken (stellst du in der Bildschirm-Ansicht ein)", "value": "", "visibleIf": {"key": "bereich", "equals": ["mon"]}, "order": 80.16},
+ "monQEcken": {"type": "input", "label": "Quer: Ecken (stellst du in der Bildschirm-Ansicht ein)", "value": "", "visibleIf": {"key": "bereich", "equals": ["mon"]}, "order": 80.16},
  "monPerspektive": {
   "type": "slider",
   "label": "Hochkant: Neigung oben (rechte obere Ecke tiefer, − = höher)",
