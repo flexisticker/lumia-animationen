@@ -1,6 +1,13 @@
-# Werbefilm „Micha’s Saugut Live“ (zurückgestellt am 26.12.2026, Michael: „merks dir für später“)
+# Werbefilm „Micha’s Saugut Live“ (gebaut in der Nacht zum 27.12.2026, Freigabe Michael bis 25 $)
 
-Noch nichts erzeugt, noch **kein OK für Kosten**. Vor dem Bauen Preise neu prüfen und Freigabe holen.
+Fertig: 45,5 s, 1080×1920 (TikTok) und 1920×1080 (YouTube), je ca. 40 MB. Die fertigen Filme bekam Michael im Chat, sie liegen nicht im Repo.
+Kosten bei fal.ai laut Preisliste rund 11,80 $ (12 Clips 9,60 $, 13 Bilder 1,56 $, Sprecher, Musik, Geräusche, Kontroll-Transkript).
+**Echt** sind alle Programmszenen (in Zeitlupe aufgenommen, darum flüssig). **Nachgebaut** ist die OBS-Oberfläche; die beiden Streamer sind frei erfunden (KI).
+„Selbst erzeugen“ lief gegen den fal-Nachbau, gezeigt wird danach der vorhandene Hintergrund Jump & Run.
+
+Ändern ohne neue Kosten: `werkzeuge/werbefilm/` in einen Arbeitsordner kopieren (dazu `baloo.woff2`, beide Logos `michas-saugut-live*.png`, Ordner `auf`, `still`, `mock` mit film.mp4/ton.wav/bild.png), `chaos.mp3`/`beat.mp3` nach WAV wandeln, dann:
+`buehne.cjs hoch|quer` und `ui.cjs` (Aufnahmen; vorher s4/s5-Clips als WebM), `rahmen.py`, `grafik.cjs <format> 0 1365` (Texte, OBS, Logo), `ton.py 6`, `schnitt.py <format> 12`. Zeiten der Sprechersätze in `schnitt.json`, Schnittliste in `schnitt.py`.
+
 45 s, hochkant (TikTok) + quer (YouTube). Erst Chaos, dann harter Schnitt auf ruhig und aufgeräumt.
 
 | Zeit | Bild | Sprecher | Text im Bild |

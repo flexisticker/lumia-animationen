@@ -1,0 +1,60 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Baloo;src:url(baloo.woff2);font-weight:400 800}
+*{box-sizing:border-box;margin:0}html,body{background:transparent;overflow:hidden;width:100vw;height:100vh;font-family:Inter,sans-serif;color:#fff}
+#b{position:absolute;inset:0}.voll{position:absolute;inset:0}
+.cap{position:absolute;left:50%;text-align:center;font:800 88px/1.02 Baloo;white-space:nowrap;-webkit-text-stroke:16px #14062e;paint-order:stroke fill;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}
+.cap .g{color:#ffc531}.cap .r{color:#ff5a6e}.cap .t{color:#35e0ff}
+.quer .cap{font-size:78px}.pf{display:flex;gap:26px;justify-content:center}.pf span{font:800 64px/1 Baloo;padding:20px 34px 16px;border-radius:60px;-webkit-text-stroke:0;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.quer .pf span{font-size:60px}
+/* vereinfachte Streaming-Oberfläche */
+.ob{position:absolute;inset:0;background:#1d1f26;display:grid;gap:14px;padding:18px}.hoch .ob{grid-template-rows:auto 650px 1fr;padding:380px 18px 200px}.quer .ob{grid-template-columns:1fr 560px;grid-template-rows:44px 1fr;padding:18px 18px 170px}
+.ob .kopf{font:600 24px Inter;color:#9aa0b2;padding:4px 8px;display:flex;gap:34px;align-items:center}.quer .ob .kopf{grid-column:1/3}
+.vor{position:relative;background:#000;border-radius:10px;overflow:hidden;border:2px solid #343846}.dock{background:#272a34;border-radius:10px;border:2px solid #343846;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.dock h3{font:700 30px Inter;padding:16px 22px;background:#313543;color:#d9dcea;display:flex;justify-content:space-between}.lis{position:relative;flex:1;overflow:hidden}
+.q{height:58px;padding:0 20px;font:500 28px/58px Inter;border-bottom:1px solid #333746;color:#cfd3e2;display:flex;gap:16px;white-space:nowrap;overflow:hidden}.q i{font-style:normal;width:36px}.q.w{color:#ff8f8f;background:#3a2530}.q.neu{height:120px;font:700 40px/120px Inter;color:#fff;background:linear-gradient(90deg,#7c4dff66,#ff3d7f44);border-radius:12px;margin:12px;border:0}
+.kast{position:absolute;border:4px solid;background:#0009;font:700 24px Inter;padding:8px 12px;border-radius:6px;overflow:hidden;white-space:nowrap}
+.knopf{position:absolute;font:800 58px/1 Baloo;padding:34px 54px 26px;border-radius:26px;background:linear-gradient(100deg,#ff3d7f,#7c4dff);box-shadow:0 20px 60px #000b;white-space:nowrap}
+.maus{position:absolute;width:74px;height:74px}
+.pop{position:absolute;background:#2b2f3c;border:3px solid #596078;border-radius:12px;box-shadow:0 20px 50px #000a;width:520px}.pop b{display:block;background:#ff5a6e;padding:12px 18px;font:700 26px Inter;border-radius:9px 9px 0 0}.pop p{padding:22px 18px;font:500 28px/1.3 Inter}
+.nacht{background:radial-gradient(circle at 50% 42%,#4b2196,#1c0a3e 55%,#0d0420)}.logo{position:absolute;left:50%;top:50%}
+</style><div id=b></div><script>
+const Q=new URLSearchParams(location.search).get('f')==='quer',B=document.getElementById('b');document.body.className=Q?'quer':'hoch';const BW=Q?1920:1080,BH=Q?1080:1920;
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),r=(t,a,b)=>cl((t-a)/(b-a)),aus=x=>1-Math.pow(1-x,3),feder=x=>x<=0?0:x>=1?1:1+Math.pow(2,-9*x)*Math.sin((x*8-.75)*2.094),zuf=i=>{const s=Math.sin(i*127.1+3)*43758.5453;return s-Math.floor(s)},f2=n=>n.toFixed(2);
+const cap=(t,a,b,h,o={})=>{if(t<a||t>=b)return'';const e=feder(r(t,a,a+.38)),w=1-r(t,b-.12,b),y=o.y??(Q?905:235);return`<div class=cap style="top:${y}px;left:${o.x||50}%;opacity:${f2(Math.min(1,r(t,a,a+.08))*w)};transform:translate(-50%,-50%) scale(${f2((.6+.4*e)*(o.s||1))}) rotate(${o.rot||0}deg)">${h}</div>`};
+const br=Q?' ':'<br>';
+const N=['Follower Alarm','Follower Alarm NEU','Chat links','Chat links (2)','Rahmen oben','herz.gif','Alarm_final','Alarm_final_v2','Alarm FINAL ECHT','NICHT LÖSCHEN','Browserquelle 47','Ton ???','Rahmen unten','Donation alt','Like-Zähler','Like-Zähler kaputt','Sub-Ziel März','Browserquelle 48','Logo (dreht)','Logo (dreht nicht)','Test','Test 2','test test','Bild 113'];
+const ICO=['🌐','🌐','💬','💬','🖼️','🎞️','🔔','🔔','🔔','⚠️','🌐','🔊'];
+function chaos(t){const p=r(t,1.3,3.25),n=p<.35?12+136*Math.pow(p/.35,1.6):148+852*Math.pow((p-.35)/.65,2),scr=n*58*.55;let l='';const h=Q?900:900,i0=Math.floor(scr/58);for(let i=0;i<Math.ceil(h/58)+1;i++){const k=i0+i;l+=`<div class="q${zuf(k)>.72?' w':''}"><i>${ICO[k%ICO.length]}</i>${N[(k*7)%N.length]}${k>30?' ('+(k%9+2)+')':''}</div>`}
+ let k='';const m=Math.round(5+p*34);for(let i=0;i<m;i++){const c=['#ff5a6e','#35e0ff','#ffc531','#9b6bff','#59e38b'][i%5];k+=`<div class=kast style="left:${f2(zuf(i)*78)}%;top:${f2(zuf(i+50)*80)}%;width:${f2(12+zuf(i+9)*22)}%;height:${f2(9+zuf(i+77)*20)}%;border-color:${c};color:${c}">${N[i%N.length]}</div>`}
+ const z=Math.round(n),zz=z>=1000?'1.000':z;return`<div class="ob voll"><div class=kopf><span>Datei</span><span>Ansicht</span><span>Docks</span><span>Profil</span></div><div class=vor><img src=hg-wow.jpg style="width:100%;height:100%;object-fit:cover;opacity:.5">${k}</div><div class=dock><h3><span>Quellen</span><span style="color:#ff8f8f">${zz}</span></h3><div class=lis><div style="transform:translateY(${f2(-(scr%58))}px)">${l}</div></div></div></div>`+cap(t,1.3,3.25,`Quellen: <span class=r>${zz}</span>`,{s:1+p*.35,rot:Math.sin(t*40)*p*1.6})}
+const maus=(x,y,d)=>`<svg class=maus style="left:${f2(x)}px;top:${f2(y)}px;transform:scale(${d?.82:1})" viewBox="0 0 24 24"><path d="M4 2l15 11-7 .8 4 7.4-3 1.5-3.8-7.5L4 20z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg>`;
+function sauber(t){const a=11,kl=11.75,s1=12.0,s2=12.45,e1=feder(r(t,s1,s1+.4)),e2=feder(r(t,s2,s2+.4)),kx=Q?640:540,ky=Q?560:1360,mx=kx+60+(1-aus(r(t,a+.1,kl-.1)))*(Q?620:380),my=ky+20+(1-aus(r(t,a+.1,kl-.1)))*(Q?380:420),dr=t>=kl&&t<kl+.12,kw=1-r(t,kl+.15,kl+.35),ks=feder(r(t,a,a+.35))*(dr?.93:1);
+ const bild=Q?'still/obs-quer.jpg':'still/obs-hoch.jpg',hg=Q?'still/obs-hg-quer.jpg':'still/obs-hg-hoch.jpg',stil=Q?'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover':'height:100%;position:absolute;left:50%;transform:translateX(-50%)';
+ return`<div class="ob voll"><div class=kopf><span>Datei</span><span>Ansicht</span><span>Docks</span><span>Profil</span></div><div class=vor>${t>=s1?`<img src=${hg} style="${stil};opacity:${f2(r(t,s1,s1+.25))}">`:''}${t>=s2?`<img src=${bild} style="${stil};opacity:${f2(r(t,s2,s2+.2))}">`:''}</div><div class=dock><h3><span>Quellen</span><span style="color:#59e38b">${t>=s2?2:t>=s1?1:0}</span></h3><div class=lis>${t>=s2?`<div class="q neu" style="transform:translateX(${f2((1-e2)*600)}px)"><i>🎉</i>&nbsp;Animationen</div>`:''}${t>=s1?`<div class="q neu" style="transform:translateX(${f2((1-e1)*600)}px)"><i>🖼️</i>&nbsp;Hintergrund</div>`:''}</div></div></div>`
+ +(kw>0?`<div class=knopf style="left:${kx}px;top:${ky}px;opacity:${f2(kw)};transform:translate(-50%,-50%) scale(${f2(ks)})">✨ In OBS anlegen</div>`:'')+(t<kl+.5?maus(mx,my,dr):'')
+ +cap(t,12.0,14.2,`Zwei Quellen.${br}<span class=g>Fertig.</span>`)}
+function logoKarte(t,a,ende){const e=feder(r(t,a,a+.55)),w=Q?820:860,z=1+.03*r(t,a,ende),dy=ende===LOGO2?(Q?-110:-170):(Q?-70:-90);return`<div class="voll nacht"></div>${[...Array(14)].map((_,i)=>{const p=((t-a)*.12+zuf(i))%1;return`<div style="position:absolute;left:${f2(zuf(i+20)*100)}%;top:${f2(105-p*115)}%;width:${10+zuf(i)*18}px;height:${10+zuf(i)*18}px;border-radius:50%;background:${['#ff3d7f','#ffc531','#35e0ff','#9b6bff'][i%4]};opacity:.55"></div>`}).join('')}<img class=logo src=${Q?'michas-saugut-live-quer.png':'michas-saugut-live.png'} style="width:${Q?1180:w}px;transform:translate(-50%,-50%) translateY(${dy}px) scale(${f2(Math.max(.01,e*z))})">`}
+const LOGO2=45.5,P=Q?{}:{y:430};
+const PF=[['TikTok','#111',19.5],['Twitch','#8a3ffc',20.3],['YouTube','#e3142b',21.1]];
+window.zeig=t=>{let h='';
+ if(t<1.3)h=cap(t,.15,1.3,'Quellen: <span class=r>12</span>');
+ else if(t<3.25)h=chaos(t);
+ else if(t<4.4){h='';[['Stream reagiert nicht','Noch eine Quelle laden?'],['Achtung','Browserquelle 48 antwortet nicht.'],['Fehler','Zu viele Quellen.']].forEach(([a,b],i)=>{const s=3.3+i*.2;if(t>=s)h+=`<div class=pop style="left:${(Q?[180,1220,700]:[40,480,240])[i]}px;top:${(Q?[620,560,120]:[1180,1350,1530])[i]}px;transform:scale(${f2(feder(r(t,s,s+.25)))})"><b>${a}</b><p>${b}</p></div>`});h+=cap(t,3.3,4.4,'Und noch eine <span class=r>…</span>')}
+ else if(t<7.1){h=cap(t,6.3,7.1,'<span class=r>Bild steht.</span>',{s:1.25,rot:-3});if(t>=6.3){const k=Math.floor(t*12);for(let i=0;i<5;i++)h+=`<div style="position:absolute;left:0;right:0;top:${f2(zuf(k*7+i)*96)}%;height:${f2(4+zuf(k+i)*26)}px;background:${['#ff00557a','#00f0ff66','#ffffff44'][i%3]};transform:translateX(${f2((zuf(k*3+i)-.5)*300)}px)"></div>`;}}
+ else if(t<7.22)h=`<div class=voll style="background:#fff;opacity:${f2(1-r(t,7.1,7.22))}"></div>`;
+ else if(t<9)h=cap(t,7.85,8.98,'Schluss damit.',{y:BH/2,s:1.25});
+ else if(t<11){h=logoKarte(t,9,11);if(t<9.15)h+=`<div class=voll style="background:#fff;opacity:${f2(1-r(t,9,9.15))}"></div>`}
+ else if(t<14.2)h=sauber(t);
+ else if(t<15.7)h=cap(t,14.3,15.7,`Läuft <span class=g>einfach.</span>`);
+ else if(t<19.45)h=cap(t,15.8,17.45,'Alarme',P)+cap(t,17.55,19.45,'Chat <span class=g>&</span> Ziele',P);
+ else if(t<22.4){h=`<div style="position:absolute;left:50%;top:${Q?905:430}px;transform:translate(-50%,-50%)"><div class=pf>${PF.map(([n,c,s])=>`<span style="background:${c};${n==='TikTok'?'box-shadow:-5px 0 0 #25f4ee,5px 0 0 #fe2c55;':''}opacity:${t>=s?1:0};transform:scale(${f2(feder(r(t,s,s+.35)))})">${n}</span>`).join('')}</div></div>`}
+ else if(t<28)h=cap(t,23.3,24.4,'<span class=g>Ein Tipp.</span>')+cap(t,24.45,28,'Alles wechselt.',Q?{x:36,y:960}:P);
+ else if(t<31)h=cap(t,28.15,29.9,`<span class=g>Mitmachen</span>`,Q?{y:955}:{y:1500})
+ else if(t<33.9)h=cap(t,31.6,33.9,`Einfach <span class=g>hinschieben</span>`,Q?{x:34,y:930}:{});
+ else if(t<35)h='';
+ else if(t<38)h=cap(t,35.2,36.3,'Neuer Hintergrund?',Q?{y:985}:{y:1590})+cap(t,36.3,38,`<span class=t>Beschreiben,</span> erzeugen …`,Q?{y:985}:{y:1590,s:.9});
+ else if(t<39.8)h=cap(t,38.05,39.8,'<span class=g>Fertig!</span>',Q?{s:1.3,y:890}:{s:1.3,y:420})+`<div style="position:absolute;left:0;right:0;top:${Q?975:505}px;text-align:center;font:600 ${Q?34:36}px Inter;text-shadow:0 3px 8px #000,0 0 3px #000;opacity:${f2(r(t,38.3,38.5))}">Mit deinem eigenen fal.ai-Konto</div>`;
+ else if(t<41.9)h=cap(t,40.35,41.9,`Micha’s <span class=g>Saugut Live</span>`,{s:Q?1.15:1.05});
+ else {h=logoKarte(t,41.9,LOGO2);const e=feder(r(t,42.8,43.2));if(t>=42.8)h+=`<div style="position:absolute;left:50%;top:${Q?870:1480}px;transform:translate(-50%,-50%) scale(${f2(e)});background:#5865f2;border-radius:32px;padding:32px 56px;text-align:center;box-shadow:0 14px 44px #0008;white-space:nowrap"><div style="font:600 38px Inter">Komm auf unseren Discord</div><div style="font:800 ${Q?72:74}px/1.05 Baloo;margin-top:6px">discord.gg/bWTCzz6VUr</div></div>`}
+ if(B.dataset.h===h)return false;B.dataset.h=h;B.innerHTML=h;return true};
+</script>
