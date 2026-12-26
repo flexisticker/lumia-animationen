@@ -270,4 +270,5 @@ if (window.Overlay) Overlay.on('overlaycontent', d => {
   if (c.startsWith('spiel:')) { try { setSpiel(JSON.parse(c.slice(6))); } catch (e) {} }
   if (c.startsWith('musik:')) { try { setMusik(JSON.parse(c.slice(6))); } catch (e) {} }
 });
+if (window.Overlay) Overlay.on('lage', () => { letzterStand = ''; });   // Fenster in der Bildschirm-Ansicht verschoben
 window.MMBG = { setMode };

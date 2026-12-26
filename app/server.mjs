@@ -2,6 +2,8 @@
 // Verwaltung (/studio), Aktionszentrale (/aktion), Browserquellen (/quelle/vorne, /quelle/hinten).
 // Empfängt TikTok-Ereignisse von Lumia Stream (WebSocket) und verteilt alles live per Server-Sent Events.
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
+import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
+import { lagePruefen, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
 import { startklar } from './startklar.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
@@ -90,6 +92,7 @@ for (const p of Object.keys(PRESETS)) { saved.profile[p] ||= {}; for (const k of
 saved.profil = PRESETS[saved.profil] ? saved.profil : (PRESETS[String(process.env.KANAL || '').toLowerCase()] ? String(process.env.KANAL).toLowerCase() : 'michamodus');
 saved.lumia ||= { host: '', port: 39231, an: false };
 saved.modus ||= 'party';
+saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) };   // Bildschirm-Ansicht
 saved.spiele ||= [{ id: 'standard', name: 'Allgemein', video: '', videoQuer: '', szene: '' }];
 // Musik-Bibliothek (medien/musik, erzeugt mit fal.ai / ElevenLabs Music) – „standard“ = Musik aus den Hintergrund-Einstellungen
 const MUSIK = [
@@ -777,7 +780,7 @@ function fireAlert(alert, source) {
   forwardStreamPrint(alert, source);
   geschenkGesehen(alert, source);
   zielZaehlen(alert, source);
-  topEintrag(alert, source);
+  topEintrag(alert, source); glasRein(alert, source);
   gastAlarm(alert, source);
   effektVonGeschenk(alert);
   mitmachenAlarm(alert, source);
@@ -786,6 +789,21 @@ function fireAlert(alert, source) {
   const s = alert.extraSettings || {};
   if (alert.alert === 'tiktok-like' && source !== 'test') return;   // einzelne Likes würden das Protokoll fluten
   remember({ art: 'alert', quelle: source, alert: alert.alert, text: [s.username || s.displayname, s.giftName, s.giftAmount && '× ' + s.giftAmount, s.stufe && Number(s.stufe).toLocaleString('de-DE') + (alert.alert === 'mm-zuschauer' ? ' Zuschauer (' + s.kanal + ')' : ' Likes'), s.amount && !s.giftName ? s.amount : ''].filter(Boolean).join(' ') });
+}
+
+// ---------- Danke-Glas: Geschenke, Bits, Abos … aller Kanäle fallen hinein (sammelt immer mit, zu sehen per Knopf) ----------
+saved.glas = { ...leeresGlas(), ...(saved.glas || {}) };
+let glasSpeichern = null;
+const glasInfo = () => ({ an: !!saved.glas.an, nr: saved.glas.nr, gesamt: saved.glas.gesamt, stuecke: saved.glas.stuecke });
+const glasSenden = () => broadcast('extra', { typ: 'glas', stand: glasInfo() }, ['vorne']);
+function glasRein(a, source) {
+  const s = a.extraSettings || {}, v = settingsFor('vorne'), yt = ytArt(a.alert);
+  const neu = stueckeAus(a, { yt, betrag: yt ? ytBetrag(s, a.dynamic || {}) || 0 : 0, symbol, bild: a.alert === 'tiktok-gift' ? geschenkBild(s) : '', follower: v.glasFollower === true });
+  if (!neu.length) return;
+  const e = einwerfen(saved.glas, neu, { test: source === 'test', faktor: (Number(v.glasStuecke) || 100) / 100, pause: streamPause() });
+  clearTimeout(glasSpeichern); glasSpeichern = setTimeout(saveSettings, 2000);
+  if (e.bereinigt && !e.voll) glasSenden(); else broadcast('extra', { typ: 'glas', neu: e.neu, voll: e.voll, nr: saved.glas.nr, gesamt: saved.glas.gesamt }, ['vorne']);
+  if (e.voll && saved.glas.an) { remember({ art: 'info', quelle: 'glas', text: 'Danke-Glas ist voll, Glas ' + saved.glas.nr + ' beginnt' }); if (v.glasFeier !== false) setTimeout(() => effektStarten('konfetti', { immer: true, sek: 12 }), 2500); }
 }
 
 // ---------- Glücksrad, Infotafeln, Zuschauer-Licht ----------
@@ -1012,7 +1030,7 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, ziel: zielAn(), silvUhr: silvUhrAn() });
+const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
@@ -1718,8 +1736,11 @@ async function pcEmpfang(umstellen) {
     await obsRequest('SetSourceFilterEnabled', { sourceName: name, filterName: 'Volle Größe', filterEnabled: aw !== w });
     log.push('✓ Quelle „' + name + '“ (' + w + '×' + h + (f === tonF ? ', mit Ton' : '') + ')');
   }
-  if (umstellen) log.push(...await pcQuellenTauschen(umstellen));
+  if (umstellen === 'srt') log.push(...await pcQuellenTauschen(umstellen));
   const pr = await empfangPruefen(); log.push(...pr.log);
+  // Browserquellen erst ausblenden, wenn das Bild vom Server wirklich da ist – sonst stünde der Stream ohne Hintergrund da
+  if (umstellen === 'einsetzen') log.push(...(pr.kommtAn ? await empfangEinsetzen() : ['⚠️ Deine Szenen sind unverändert: Es kommt noch kein Bild vom Server an. Erst die Meldung oben beheben, dann nochmal drücken.']));
+  log.push(...await empfangSzenen());
   return { ok: true, log, bilder: pr.bilder };
 }
 // Ganze Strecke prüfen: Render-OBS (sendet? was zeichnet es?) → Medienquelle am PC → LS-Quellen → liegen sie sichtbar in der laufenden Szene?
@@ -1758,43 +1779,84 @@ async function empfangPruefen() {
   const tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
   if (z !== 'FEHLT' && sendet) for (const f of R.formate) { await foto(obsRequest, 'LS ' + f, '3. LS ' + f);
     if (f === tonF) { const m = await obsRequest('GetInputMute', { inputName: 'LS ' + f }); if (m.ok && m.data.inputMuted) log.push('⚠️ 3. „LS ' + f + '“ ist in OBS stumm geschaltet – darüber kommt der Ton'); } }
-  // 4. Liegen sie sichtbar in den eigenen Szenen?
-  const sl2 = await obsRequest('GetSceneList', {}), laufend = sl2.ok ? sl2.data.currentProgramSceneName : '', wo = {}; let da = false;
-  for (const sz of await obsSzenenAlle()) { if (sz.name === hilfe) continue;
-    const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
+  return { ok: true, log, bilder, kommtAn: sendet && z === 'PLAYING' };
+}
+// Hochkant-Plugins (Restream Vertical, Aitum Vertical): beide legen eine echte OBS-Leinwand an und verraten über denselben Namen ihre laufende Szene
+async function hochkantSzene() {
+  const r = await obsRequest('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'current_scene', requestData: {} });
+  const d = r.ok ? r.data.responseData || {} : {}; return d.success === true && typeof d.scene === 'string' ? d.scene : '';
+}
+const leinwandText = sz => (sz.leinwand.haupt ? '' : ' [' + (sz.leinwand.name || 'Hochkant') + ']');
+// Liegen die LS-Quellen sichtbar in den eigenen Szenen – in der normalen und in der Hochkant-Leinwand?
+async function empfangSzenen() {
+  const log = [], hilfe = 'Live-Studio Empfang', R = saved.render, tonF = R.formate.find(f => /hoch/.test(f)) || R.formate[0];
+  const sl2 = await obsRequest('GetSceneList', {}), laufend = sl2.ok ? sl2.data.currentProgramSceneName : '', hochLaufend = await hochkantSzene(), wo = {}, alle = await obsSzenenAlle();
+  const lw = new Map(); let ton = false;
+  for (const sz of alle) { if (sz.name === hilfe) continue; if (!lw.has(sz.leinwand.id)) lw.set(sz.leinwand.id, { sz, da: false, bekannt: sz.leinwand.haupt ? laufend : hochLaufend });
+    const L = lw.get(sz.leinwand.id), r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
     const posten = [...(r.data.sceneItems || [])];
     for (const it of r.data.sceneItems || []) if (it.isGroup) { const g = await obsRequest('GetGroupSceneItemList', it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName });
       if (g.ok) posten.push(...(g.data.sceneItems || []).map(x => ({ ...x, sceneItemEnabled: x.sceneItemEnabled !== false && it.sceneItemEnabled !== false }))); }
     for (const it of posten) if (/^LS (vorne|hinten)-(hoch|quer)$/.test(it.sourceName)) { const an = it.sceneItemEnabled !== false;
-      if (an && sz.name === laufend) da = true;
-      (wo[it.sourceName] ||= []).push(sz.name + (an ? '' : ' (ausgeblendet)')); } }
+      if (an && sz.name === L.bekannt) { L.da = true; if (it.sourceName === 'LS ' + tonF) ton = true; }
+      (wo[it.sourceName] ||= []).push(sz.name + leinwandText(sz) + (an ? '' : ' (ausgeblendet)')); } }
   for (const [n, l] of Object.entries(wo)) log.push('4. „' + n + '“ liegt in: ' + l.join(', '));
-  if (!Object.keys(wo).length) log.push('⚠️ 4. In deinen eigenen Szenen liegt noch keine „LS …“-Quelle, darum siehst und hörst du dort nichts. In OBS die Szene „' + hilfe + '“ öffnen, „LS hinten-…“ kopieren (Strg+C) und in deiner Szene einfügen (Rechtsklick → „Einfügen (Referenz)“), dann einblenden.');
-  else if (laufend && !da) log.push('⚠️ 4. In der gerade laufenden Szene „' + laufend + '“ ist keine LS-Quelle eingeblendet – dort das Auge einschalten oder die Quelle einfügen.');
-  return { ok: true, log, bilder };
+  if (!Object.keys(wo).length) log.push('⚠️ 4. In deinen eigenen Szenen liegt noch keine „LS …“-Quelle, darum siehst und hörst du dort nichts. Knopf „Empfang einrichten + in meine Szenen einsetzen“ drücken. Von Hand: in OBS die Szene „' + hilfe + '“ öffnen, „LS hinten-…“ kopieren (Strg+C) und in deiner Szene einfügen (Rechtsklick → „Einfügen (Referenz)“).');
+  else {
+    for (const L of lw.values()) if (L.bekannt && !L.da) log.push('⚠️ 4. In der gerade laufenden Szene „' + L.bekannt + '“' + leinwandText(L.sz) + ' ist keine LS-Quelle eingeblendet – dort das Auge einschalten oder die Quelle einfügen.');
+    if (!ton && laufend) log.push('⚠️ 4. Der Ton kommt über „LS ' + tonF + '“, und die ist in keiner laufenden Szene eingeblendet – so bleibt der Hintergrund stumm.');
+  }
+  if (![...lw.values()].some(L => !L.sz.leinwand.haupt) && R.formate.some(f => /hoch/.test(f))) log.push('ℹ️ Keine Hochkant-Leinwand gefunden. Restream Vertical oder Aitum Vertical muss in OBS geladen sein und OBS mindestens Version 32 haben, sonst sieht Live-Studio dort keine Szenen.');
+  return log;
+}
+// Browserquellen durch die Quellen vom Server ersetzen; liegt in der laufenden Hochkant-Szene noch gar nichts von Live-Studio, dort neu einsetzen
+async function empfangEinsetzen() {
+  const log = await pcQuellenTauschen('srt', 'browser'), R = saved.render, hoch = await hochkantSzene(), A = R.atlas || atlasLayout(R), browser = new Map();
+  const vonUns = async n => { if (/^LS (vorne|hinten)-/.test(n)) return true; if (!browser.has(n)) browser.set(n, !!(await liveStudioBrowser(n))); return browser.get(n); };
+  for (const sz of await obsSzenenAlle()) {
+    if (sz.leinwand.haupt || !hoch || sz.name !== hoch) continue; const { w, h } = sz.leinwand, fmt = w > h ? 'quer' : 'hoch', r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) { log.push('⚠️ ' + sz.name + leinwandText(sz) + ': ' + r.fehler); continue; }
+    const namen = (r.data.sceneItems || []).map(x => x.sourceName);
+    for (const teil of ['hinten', 'vorne']) {
+      const f = teil + '-' + fmt; if (!R.formate.includes(f) || !A.pos[f]) continue; let da = false; for (const n of namen) if (n === 'LS ' + f || (!/^LS /.test(n) && await vonUns(n) && (await liveStudioBrowser(n)).startsWith(teil))) da = true; if (da) continue;
+      const c = await obsRequest('CreateSceneItem', { ...sz.ref, sourceName: 'LS ' + f, sceneItemEnabled: true }); if (!c.ok) { log.push('⚠️ ' + sz.name + leinwandText(sz) + ': ' + c.fehler); continue; }
+      const [bw, bh] = RENDER_FORMATE[f], id = { ...sz.ref, sceneItemId: c.data.sceneItemId };
+      if (w && h) await obsRequest('SetSceneItemTransform', { ...id, sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, rotation: 0, scaleX: w / bw, scaleY: h / bh } });
+      if (teil === 'hinten') await obsRequest('SetSceneItemIndex', { ...id, sceneItemIndex: 0 });
+      log.push('✓ ' + sz.name + leinwandText(sz) + ': „LS ' + f + '“ neu eingesetzt, ' + (teil === 'hinten' ? 'ganz unten. Spiel und Kameras müssen unter den Hintergrund, du selbst darüber – bitte einmal in die richtige Reihenfolge ziehen.' : 'ganz oben'));
+    }
+  }
+  return log;
+}
+// Format einer Live-Studio-Browserquelle aus ihrer Adresse ('' = keine von uns); ohne -hoch/-quer entscheidet die Größe der Quelle
+async function liveStudioBrowser(name) {
+  const r = await obsRequest('GetInputSettings', { inputName: name }); if (!r.ok || r.data.inputKind !== 'browser_source') return '';
+  const s = r.data.inputSettings || {}, m = /\/quelle\/(vorne|hinten)(?:-(hoch|quer))?(?:[/?#]|$)/i.exec(String(s.url || '')); if (!m) return '';
+  return (m[1] + '-' + (m[2] || ((Number(s.width) || 800) > (Number(s.height) || 600) ? 'quer' : 'hoch'))).toLowerCase();
 }
 // NDI-Quellen ⇄ neue SRT-Quellen in allen Szenen (auch Hochkant-Leinwand und Gruppen). richtung 'srt' oder 'ndi'.
-async function pcQuellenTauschen(richtung) {
+async function pcQuellenTauschen(richtung, art = 'ndi') {
   const log = [], szenen = await obsSzenenAlle(), artCache = {};
-  const ndiFormat = async (quelle) => {
+  const pos = (saved.render.atlas || atlasLayout(saved.render)).pos, ndiFormat = async (quelle) => {
+    if (art === 'browser') { if (!(quelle in artCache)) { const f = await liveStudioBrowser(quelle); artCache[quelle] = saved.render.formate.includes(f) && pos[f] ? f : ''; } return artCache[quelle]; }
     if (!(quelle in artCache)) { const r = await obsRequest('GetInputSettings', { inputName: quelle });
       const n = r.ok && /ndi/i.test(r.data.inputKind || '') ? String((r.data.inputSettings || {}).ndi_source_name || '') : '';
       artCache[quelle] = Object.keys(RENDER_FORMATE).find(f => n.toLowerCase().includes(ndiName(f).toLowerCase())) || ''; }
     return artCache[quelle];
   };
   const liste = []; // { ref, items }
-  for (const sz of szenen) {
+  for (const sz of szenen) { if (sz.name === 'Live-Studio Empfang') continue; const lt = sz.name + leinwandText(sz);
     const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
-    liste.push({ ref: sz.ref, name: sz.name, items: r.data.sceneItems || [] });
+    liste.push({ ref: sz.ref, name: lt, items: r.data.sceneItems || [] });
     for (const it of r.data.sceneItems || []) if (it.isGroup) {
       const gref = it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName };
-      const g = await obsRequest('GetGroupSceneItemList', gref); if (g.ok) liste.push({ ref: gref, name: sz.name + ' / ' + it.sourceName, items: g.data.sceneItems || [], gruppe: true });
+      const g = await obsRequest('GetGroupSceneItemList', gref); if (g.ok) liste.push({ ref: gref, name: lt + ' / ' + it.sourceName, items: g.data.sceneItems || [], gruppe: true });
     }
   }
   let n = 0;
   for (const sz of liste) for (const it of sz.items) {
     const f = await ndiFormat(it.sourceName); if (!f) continue;
     const neu = 'LS ' + f; let neuItem = sz.items.find(x => x.sourceName === neu);
+    if (art === 'browser' && (richtung === 'srt' ? it.sceneItemEnabled === false : !neuItem || neuItem.sceneItemEnabled === false)) continue;   // Ausgeblendetes bleibt, wie es ist
     if (richtung === 'srt') {
       if (!neuItem) {
         const c = await obsRequest('CreateSceneItem', { ...sz.ref, sourceName: neu, sceneItemEnabled: it.sceneItemEnabled }); if (!c.ok) { log.push('⚠️ ' + sz.name + ': ' + c.fehler); continue; }
@@ -1817,7 +1879,8 @@ async function pcQuellenTauschen(richtung) {
     }
     n++; log.push('✓ ' + sz.name + ': ' + (richtung === 'srt' ? it.sourceName + ' → ' + neu : neu + ' → ' + it.sourceName));
   }
-  if (!n) log.push('Keine NDI-Quellen von Live-Studio in deinen Szenen gefunden – füge die Quellen „LS …“ selbst hinzu (Rechtsklick → Hinzufügen → Bestehende).');
+  if (!n && art === 'browser') log.push('Keine sichtbaren Browserquellen von Live-Studio zum Umschalten gefunden.');
+  else if (!n) log.push('Keine NDI-Quellen von Live-Studio in deinen Szenen gefunden – füge die Quellen „LS …“ selbst hinzu (Rechtsklick → Hinzufügen → Bestehende).');
   return log;
 }
 // Animationen (vorne) am PC direkt als Browserquelle statt über den Render-Server (keine Verzögerung bei Alerts/Knöpfen).
@@ -2194,14 +2257,14 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), stand: STAND })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte, logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), stand: STAND })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(lumia)}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      lagen: saved.lagen, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: lumia, log,
       datenDauerhaft,
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
@@ -2218,9 +2281,27 @@ const server = http.createServer(async (req, res) => {
         broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k === 'vorne' ? 'vorne' : k === 'hinten' ? 'hinten' : 'aktion']);
         if (k === 'hinten') { clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); }
       }
-      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
+      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') saved.lagen = { hoch: {}, quer: {} }; cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
       if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
       saveSettings(); return json(res, 200, { ok: true });
+    }
+    // Bildschirm-Ansicht: eine Einblendung verschoben, gedreht oder in der Größe geändert – gilt sofort, ohne dass die Quelle neu lädt
+    if (p === '/api/lage' && req.method === 'POST') {
+      const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
+      if (!fmt || !(TEILE.includes(id) || FENSTER_TEILE.includes(id) || id === 'alle')) return json(res, 400, { ok: false, fehler: 'Unbekannte Einblendung' });
+      if (id === 'alle') { if (b.lage !== null) return json(res, 400, { ok: false, fehler: 'Nur Zurücksetzen möglich' }); saved.lagen[fmt] = {}; }
+      else {
+        const l = b.lage === null ? null : lagePruefen(id, b.lage); if (b.lage !== null && !l) return json(res, 400, { ok: false, fehler: 'Ungültige Lage' });
+        if (TEILE.includes(id)) { if (l) saved.lagen[fmt][id] = l; else delete saved.lagen[fmt][id]; }
+        else {   // Kamera-Fenster und Wand-Monitor: normale Hintergrund-Einstellungen, damit OBS die Quelle darunter mitführt
+          const quer = fmt === 'quer', n = quer ? id + 'Q' : id, h = settingsFor('hinten'), std = defaultsFor(saved.profil, 'hinten'), setze = (k, w) => { if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; };
+          if (quer && id !== 'mon' && h[id + 'QuerEigen'] === false) { for (const k of ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format']) setze(n + k, h[id + k]); setze(id + 'QuerEigen', true); }
+          for (const [k, w] of l ? [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h], ...(l.format ? [['Format', l.format]] : [])] : ['X', 'Y', 'Breite', 'Hoehe', 'Format'].map(k => [k, std[n + k]])) setze(n + k, w);
+          clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']);
+        }
+      }
+      saveSettings(); if (!FENSTER_TEILE.includes(id)) broadcast('lage', { lagen: saved.lagen }, ['vorne']);
+      return json(res, 200, { ok: true, lagen: saved.lagen, hinten: settingsFor('hinten') });
     }
     if (p === '/api/lumia' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
@@ -2275,7 +2356,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/render/empfang' && req.method === 'POST' && istStreamlabs()) return json(res, 200, { ok: false, fehler: 'Mit Streamlabs nicht möglich – Streamlabs kann die nötigen OBS-Plugins (Shaderfilter, Source Clone) nicht laden. Die Live-Studio-Quellen laufen dort direkt als Browserquellen am PC.' });
     if (p === '/api/render/empfang' && req.method === 'POST') { const b = JSON.parse((await body(req)).toString() || '{}');
-      const r = b.pruefen ? (obs.status === 'verbunden' ? await empfangPruefen() : { ok: false, fehler: 'Live-Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi') } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen ? 'srt' : '');
+      const r = b.pruefen ? (obs.status === 'verbunden' ? await (async () => { const e = await empfangPruefen(); e.log.push(...await empfangSzenen()); return e; })() : { ok: false, fehler: 'Live-Studio ist nicht mit dem OBS am PC verbunden' }) : typeof b.vorneLokal === 'boolean' ? (obs.status === 'verbunden' ? { ok: true, log: await pcVorneLokal(b.vorneLokal) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : b.nurTauschen ? (obs.status === 'verbunden' ? { ok: true, log: await (b.richtung === 'browser' ? pcQuellenTauschen('zurueck', 'browser') : pcQuellenTauschen(b.richtung === 'srt' ? 'srt' : 'ndi')) } : { ok: false, fehler: 'OBS am PC nicht verbunden' }) : await pcEmpfang(b.umstellen === 'einsetzen' ? 'einsetzen' : b.umstellen ? 'srt' : '');
       remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? (b.pruefen ? 'Empfang am PC geprüft' : 'Empfang am PC eingerichtet') : 'Empfang am PC: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/einrichten' && req.method === 'POST') { const r = await renderEinrichten('http://' + (req.headers.host || '')); if (r.ok) { saved.render.aktiv = saved.render.modus === 'srt'; saveSettings(); } remember({ art: r.ok ? 'aktion' : 'fehler', quelle: 'render', text: r.ok ? 'Render-Server eingerichtet' : 'Render-Server: ' + r.fehler }); return json(res, 200, r); }
     if (p === '/api/render/neuladen' && req.method === 'POST') return json(res, 200, await renderNeuLaden());
@@ -2367,6 +2448,11 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         const an = a.an === undefined || a.an === null ? !zielAn() : !!a.an;
         saved.ziel.aus = !an; a.an = an; saveSettings(); fensterMelden(); broadcast('ziel', zielInfo(), ['vorne', 'aktion', 'studio']);
         a.label = 'Tagesziel ' + (an ? 'an' : 'aus');
+      }
+      if (a.id === 'glas' || a.id === 'glas:leeren') {
+        if (a.id === 'glas') saved.glas.an = a.an === undefined || a.an === null ? !saved.glas.an : !!a.an; else saved.glas = { ...leeresGlas(), an: saved.glas.an, naechste: saved.glas.naechste };
+        saveSettings(); glasSenden(); fensterMelden(); const label = a.id === 'glas' ? 'Danke-Glas ' + (saved.glas.an ? 'an' : 'aus') : 'Danke-Glas geleert';
+        remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.glas.an });
       }
       // Ruhe beim Zocken: Hintergrund als Standbild + keine Dauer-Animationen (Logo, Banner, Rahmen), solange das Spielfenster offen ist
       if (a.id === 'ruhe') {

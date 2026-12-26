@@ -281,3 +281,19 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
 @keyframes silvZahl { from { transform: scale(2.2); opacity: 0; } 25% { opacity: 1; } }
 .orakel { position: fixed; z-index: 9; left: 50%; top: 42%; translate: -50% -50%; width: min(84vw, 62vh); padding: 2.6vh 3vh 3vh; text-align: center; color: #fff; border-radius: 3vh; border: .4vh solid #b388ff; background: radial-gradient(circle at 50% 0, #4a2a8a, #160b30 75%); opacity: 0; transform: scale(.7); transition: opacity .35s, transform .45s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
 .orakel.show { opacity: 1; transform: none; } .or-kugel { font-size: 9vh; line-height: 1.1; } .or-kopf { font-size: 2.4vh; font-weight: 700; color: #ffd76a; overflow-wrap: anywhere; } .or-text { font-size: 3.5vh; font-weight: 800; line-height: 1.25; margin-top: 1vh; }
+
+/* Bildschirm-Ansicht: jede Einblendung steckt in einer bildschirmgroßen Hülle, die verschoben, gedreht und vergrößert wird */
+.lage { position: fixed; inset: 0; pointer-events: none; }
+#scene .lage { position: absolute; }
+body.mit-abspann .lage.fest .scene-box { top: var(--szY, 50%) !important; }
+body.ansicht .lage, body.ansicht .lage * { animation: none !important; transition: none !important; }
+body.ansicht .sp { opacity: 1 !important; }
+
+/* Danke-Glas */
+.glas { position: fixed; z-index: 2; left: var(--glX, 80%); top: var(--glY, 85%); translate: -50% -50%; width: 16vh; height: 23vh; opacity: 0; transition: opacity .6s; pointer-events: none; }
+body.quer .glas { width: 21vh; height: 30.2vh; }
+.glas.show { opacity: 1; }
+.glas canvas { position: absolute; left: -10%; width: 120%; bottom: -4%; }
+.glas-text { position: absolute; left: 50%; top: 101%; translate: -50% 0; white-space: nowrap; font-weight: 800; font-size: 1.7vh; color: #fff; text-shadow: 0 .15em .4em #000, 0 0 .5em rgba(0,0,0,.8); }
+.glas.wackelt { animation: glasWackeln .16s linear 9; }
+@keyframes glasWackeln { 0%, 100% { rotate: 0deg; } 25% { rotate: -2.4deg; } 75% { rotate: 2.4deg; } }

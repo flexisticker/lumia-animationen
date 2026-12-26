@@ -13,7 +13,7 @@ async function load() {
 }
 const NAV = [
   ['Live', [['start', '🏠', 'Übersicht'], ['geschenke', '🎁', 'Geschenke'], ['mitmachen', '🎡', 'Glücksrad & Mitmachen'], ['test', '🧪', 'Testen'], ['protokoll', '📋', 'Alarm-Protokoll'], ['galerie', '🎬', 'Animationen ansehen']]],
-  ['Aussehen', [['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
+  ['Aussehen', [['ansicht', '📐', 'Bildschirm-Ansicht'], ['vorne', '✨', 'Animationen & Einblendungen'], ['hinten', '🖼️', 'Hintergrund & Kameras'], ['spiele', '🎮', 'Was läuft gerade'], ['aktion', '📱', 'Tablet-Steuerung']]],
   ['Verbindungen', [['lumia', '🔌', 'Lumia'], ['moderation', '🛡️', 'Moderation (Twitch, YouTube)'], ['obs', '🎥', 'OBS / Streamlabs & Quellen'], ['deck', '🎛️', 'Stream Deck & Clips'], ['licht', '💡', 'Licht (Hue)'], ['sprache', '🗣️', 'Sprachausgabe'], ['dienste', '🧠', 'Server-Dienste (Stream-Pause)'], ['render', '🖥️', 'Render-Server (NDI)'], ['quellen', '🔗', 'Browserquellen für OBS']]],
 ];
 // Ampel je Verbindung (für Menü und Übersicht): ok | warn | err | aus
@@ -56,7 +56,7 @@ function render() {
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
   ({ start, lumia: lumiaPage, vorne: () => settingsPage('vorne', 'Animationen & Einblendungen', 'Alles, was vor dir im Bild erscheint.'),
-    galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
+    ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten', 'Hintergrund, Modi & Kamera-Fenster', 'Alles hinter dir – Hintergründe für beide Modi, Musik, drei Fenster (Spiel, Drucker-Kamera, Schreibtisch) und der Wand-Monitor, durch die man die OBS-Quelle darunter sieht.'),
     aktion: () => settingsPage('aktion', 'Tablet-Steuerung', 'Was auf dem Tablet zu sehen ist.'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, protokoll: protokollPage, deck: deckPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
@@ -89,7 +89,7 @@ function start(m) {
   const fk = [['fenster', 1, '🪟 Spielfenster'], ['fenster2', 2, '🖨️ Drucker'], ['fenster3', 3, '🖥️ Schreibtisch']];
   fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: Drucker']);
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
-  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']);
+  fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas']);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
   fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']);
   fk.push(['ziel', 'ziel', '🎯 Tagesziel']);
@@ -164,10 +164,13 @@ async function renderPage(m) {
     h('div', { class: 'card' },
       h('p', {}, '1. In deinem OBS am PC zwei kostenlose Plugins installieren (beide von exeldro, obsproject.com → Plugins): „Shaderfilter“ (obs-shaderfilter) und „Source Clone“. Danach OBS neu starten.'),
       h('p', {}, '2. „Empfang einrichten“ legt in deinem OBS die Szene „Live-Studio Empfang“ an: eine Medienquelle, die den Stream empfängt, und vier Quellen „LS vorne-hoch“, „LS hinten-hoch“, „LS vorne-quer“, „LS hinten-quer“ (gleiche Größe wie bisher, mit Durchsichtigkeit).'),
+      h('p', {}, '„… in meine Szenen einsetzen“ ersetzt danach deine sichtbaren Live-Studio-Browserquellen durch die vom Server (gleiche Lage, Größe und Ebene), auch in der Hochkant-Leinwand von Restream Vertical oder Aitum Vertical. Die Browserquellen werden nur ausgeblendet, und nur wenn wirklich ein Bild ankommt.'),
       h('p', {}, '3. „NDI-Quellen ersetzen“ setzt in allen Szenen (auch Hochkant) die passende LS-Quelle an die Stelle der NDI-Quelle und blendet NDI nur aus – zurück geht jederzeit mit „Zurück zu NDI“.'),
       h('p', { class: 'hint' }, 'Dein OBS wählt sich beim Render-Server ein und verbindet sich nach einem Abbruch selbst neu. Reihenfolge egal – beide Knöpfe dürfen jederzeit wiederholt werden.'),
       h('div', { class: 'row' },
-        h('button', { class: 'b p', onclick: ablauf({}, 'Empfang am PC eingerichtet', speichern) }, 'Empfang einrichten'),
+        h('button', { class: 'b p', onclick: ablauf({ umstellen: 'einsetzen' }, 'Empfang eingerichtet und in deine Szenen eingesetzt', speichern) }, 'Empfang einrichten + in meine Szenen einsetzen'),
+        h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'browser' }, 'Zurück zu den Browserquellen') }, 'Zurück zu Browserquellen'),
+        h('button', { class: 'b', onclick: ablauf({}, 'Empfang am PC eingerichtet', speichern) }, 'Nur Empfang einrichten'),
         h('button', { class: 'b', onclick: ablauf({ umstellen: true }, 'Empfang eingerichtet und NDI-Quellen ersetzt', speichern) }, 'Empfang einrichten + NDI-Quellen ersetzen'),
         h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI'),
         h('button', { class: 'b', onclick: ablauf({ pruefen: true }, 'Prüfung fertig') }, '🔍 Bild & Ton prüfen')),
@@ -426,6 +429,10 @@ function settingsPage(bereich, title, hint) {
     m.append(h('div', { class: 'tabs' }, ...Object.entries(groupField.options).map(([k, l]) => h('button', { class: k === cur ? 'on' : '', onclick: () => { page.tab[bereich] = k; render(); } }, l))));
     fields = fields.filter(([, f]) => !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur));
   }
+  // Lage und Größe gibt es nur noch an einer Stelle: in der Bildschirm-Ansicht (Fenster-Reiter behalten ihre Regler, beide ändern dieselben Werte)
+  const mitLage = bereich === 'vorne' ? fields.some(([k]) => LAGE_FELD.test(k)) : bereich === 'hinten' && /^(f[123]q?|monitor)$/.test(page.tab.hinten || '');
+  if (bereich === 'vorne') fields = fields.filter(([k]) => !LAGE_FELD.test(k));
+  if (mitLage || page.tab[bereich] === 'glas') m.append(h('div', { class: 'card info' }, '📐 Verschieben, drehen und Größe ändern geht mit der Maus.', h('button', { class: 'b p', onclick: () => go('ansicht') }, 'Bildschirm-Ansicht öffnen')));
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const t = page.tab[bereich], quer = t.endsWith('q'), ql = (S.quellenListe || []).filter(q => q.rolle === 'hinten');
@@ -842,3 +849,126 @@ es.addEventListener('geschenke', e => { if (!S) return; GESCHENKE = JSON.parse(e
 es.addEventListener('profil', async () => { if (!S) return; await reload(); renderNav(); });
 es.addEventListener('modus', e => { if (!S) return; S.modus = JSON.parse(e.data).modus; if (page.id === 'start') render(); });
 load();
+
+// ---------- Bildschirm-Ansicht: alle Einblendungen mit der Maus (oder dem Finger) schieben, drehen, vergrößern ----------
+// Gezeigt wird die echte Einblendungs-Seite (?ansicht=1) in Originalgröße, nur verkleinert; darüber liegen die Griffe.
+var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv)Q?(X|Y|Groesse))$/;
+const AN = { format: 'hoch', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true };
+const AN_FENSTER = [['f1', 'Spielfenster', '🪟'], ['f2', 'Drucker-Kamera', '🖨️'], ['f3', 'Schreibtisch-Kamera', '🖥️'], ['mon', 'Wand-Monitor', '📺']];
+function ansichtPage(m) {
+  const quer = AN.format === 'quer', W = quer ? 1920 : 1080, H = quer ? 1080 : 1920; let api = null, liste = [], f = 1, zug = null; const boxen = {};
+  m.append(h('h1', {}, 'Bildschirm-Ansicht'), h('p', { class: 'hint' }, 'Antippen und schieben. Ecken ändern die Größe, der runde Griff oben dreht. Alles gilt sofort im Stream, hochkant und quer getrennt.'));
+  const formatKnopf = (id, t) => h('button', { class: AN.format === id ? 'on' : '', onclick: () => { AN.format = id; AN.wahl = ''; AN.zurueck = []; render(); } }, t);
+  const undo = h('button', { class: 'b', onclick: () => rueckgaengig() }, '↶ Rückgängig'), rast = h('input', { type: 'checkbox' }); rast.checked = AN.einrasten; rast.onchange = () => (AN.einrasten = rast.checked);
+  m.append(h('div', { class: 'row an-leiste' }, h('div', { class: 'tabs' }, formatKnopf('hoch', 'Hochkant (TikTok)'), formatKnopf('quer', 'Quer (Twitch)')), undo, h('label', { class: 'mini' }, rast, 'Einrasten'),
+    h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Einblendungen im ' + (quer ? 'Quer' : 'Hochkant') + '-Bild auf die Standard-Lage zurücksetzen?')) return; const r = await post('/api/lage', { format: AN.format, id: 'alle', lage: null }); if (r.ok) { S.lagen[AN.format] = {}; AN.zurueck = []; render(); toast('Standard-Lage'); } } }, 'Alles auf Standard')));
+  const sp = (S.spiele || []).find(x => x.id === S.spiel) || {}, film = (quer ? sp.videoQuer || S.hinten.zockVideoQuer : sp.video || S.hinten.zockVideo) || '';
+  const buehne = h('div', { class: 'an-buehne ' + AN.format, tabindex: '0' }), flaeche = h('div', { class: 'an-flaeche' }), griffe = h('div', { class: 'an-griffe' }), linieX = h('i', { class: 'an-linie x' }), linieY = h('i', { class: 'an-linie y' });
+  const rahmen = h('iframe', { src: '/quelle/vorne-' + AN.format + '?ansicht=1', title: 'Einblendungen', tabindex: '-1' }); rahmen.style.cssText = `width:${W}px;height:${H}px`;
+  if (film) { const v = h('video', { src: vorschau(film), preload: 'metadata', playsinline: '' }); v.muted = true; flaeche.append(v); } flaeche.append(rahmen); buehne.append(flaeche, griffe, linieX, linieY);
+  const tafel = h('div', { class: 'an-tafel' }), detail = h('div', { class: 'card an-detail' }), auswahl = h('div', { class: 'an-liste' }); tafel.append(detail, auswahl); m.append(h('div', { class: 'an-raum ' + AN.format }, buehne, tafel));
+  const passen = () => { if (!buehne.isConnected) return; f = buehne.clientWidth / W; rahmen.style.transform = `scale(${f})`; }; const ro = new ResizeObserver(() => { if (!buehne.isConnected) return ro.disconnect(); passen(); alleZeichnen(); }); ro.observe(buehne);
+
+  // Fenster und Wand-Monitor kommen aus den Hintergrund-Einstellungen
+  const istF = id => /^(f[123]|mon)$/.test(id), num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
+  function fWerte(id) {
+    const g = k => { const q = S.hinten[id + 'Q' + k]; return quer && (id === 'mon' || S.hinten[id + 'QuerEigen'] !== false) && q !== undefined && q !== '' ? q : S.hinten[id + k]; };
+    const l = { x: num(g('X'), 50), y: num(g('Y'), 45), b: num(g('Breite'), 40), h: num(g('Hoehe'), 30) }; if (id !== 'mon') { l.format = g('Format') || 'frei'; const v = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 }[l.format]; if (v) l.h = l.b * W / v / H; } return l;
+  }
+  const lageJetzt = id => (istF(id) ? { ...(zug && zug.id === id && zug.neu ? zug.neu : fWerte(id)) } : api.mass(id).lage);
+  function rechteck(id) { if (istF(id)) { const l = lageJetzt(id); return { x: l.x - l.b / 2, y: l.y - l.h / 2, b: l.b, h: l.h, r: 0, px: l.x, py: l.y }; } const k = api.mass(id); return { x: k.x, y: k.y, b: k.b, h: k.h, r: k.lage.r, px: k.lage.x, py: k.lage.y }; }
+  const offen = id => AN.zu[AN.format][id] !== true;
+  function setzen(id, l) { if (!istF(id)) { if (l) (S.lagen[AN.format] ||= {})[id] = l; else delete (S.lagen[AN.format] || {})[id]; api.setze(id, l); if (id === 'logo') for (const x of ['banner']) zeichnen(x); } zeichnen(id); }
+  async function speichern(id, l, vorher) {
+    if (vorher !== undefined) { AN.zurueck.push([id, vorher]); if (AN.zurueck.length > 60) AN.zurueck.shift(); } undo.disabled = !AN.zurueck.length;
+    const r = await post('/api/lage', { format: AN.format, id, lage: l }).catch(() => null), d = r && (await r.json().catch(() => ({}))); if (!r || !r.ok) { toast((d && d.fehler) || 'Speichern hat nicht geklappt', 'warn'); return; }
+    if (istF(id)) S.hinten = d.hinten; zeichnen(id); if (id === AN.wahl) detailZeigen();
+  }
+  const gespeichert = id => { if (istF(id)) return fWerte(id); const l = (S.lagen[AN.format] || {})[id]; return l ? { ...l } : null; };
+  function rueckgaengig() { const z = AN.zurueck.pop(); if (!z) return; const [id, l] = z; AN.wahl = id; AN.zu[AN.format][id] = false; if (!istF(id)) { api.zeige(id, true); setzen(id, l); } speichern(id, l); listeZeigen(); }
+
+  function zeichnen(id) {
+    if (!api) return; const b = boxen[id]; if (!b) return; const an = offen(id); b.style.display = an ? '' : 'none'; if (!an) return;
+    const r = rechteck(id), px = v => v.toFixed(2) + '%'; b.style.left = px(r.x); b.style.top = px(r.y); b.style.width = px(r.b); b.style.height = px(r.h);
+    b.style.transformOrigin = r.b && r.h ? ((r.px - r.x) / r.b * 100) + '% ' + ((r.py - r.y) / r.h * 100) + '%' : ''; b.style.transform = r.r ? `rotate(${r.r}deg)` : '';
+    b.style.zIndex = id === AN.wahl ? 900 : Math.max(1, 800 - Math.round(r.b * r.h / 13)); b.classList.toggle('on', id === AN.wahl); b.classList.toggle('unten', r.y < 5);
+  }
+  function alleZeichnen() { if (api) for (const x of liste) zeichnen(x.id); }
+  function waehlen(id) { AN.wahl = id; alleZeichnen(); listeZeigen(); detailZeigen(); }
+
+  // ---- Ziehen ----
+  function start(e, id, art, sx = 0, sy = 0) {
+    if (e.button) return; e.preventDefault(); e.stopPropagation(); if (AN.wahl !== id) waehlen(id); buehne.focus({ preventScroll: true });
+    const l = lageJetzt(id), r = rechteck(id), box = buehne.getBoundingClientRect(); zug = { id, art, sx, sy, l, r, x0: e.clientX, y0: e.clientY, box, vorher: gespeichert(id), neu: null, zeiger: e.pointerId };
+    zug.mitte = { x: box.left + r.px / 100 * box.width, y: box.top + r.py / 100 * box.height }; zug.w0 = Math.atan2(e.clientY - zug.mitte.y, e.clientX - zug.mitte.x); try { griffe.setPointerCapture(e.pointerId); } catch {}
+  }
+  function bewegen(e) {
+    if (!zug || e.pointerId !== zug.zeiger) return; const { l, r, art, sx, sy, box, id } = zug, dx = (e.clientX - zug.x0) / box.width * 100, dy = (e.clientY - zug.y0) / box.height * 100; if (!zug.neu && Math.hypot(e.clientX - zug.x0, e.clientY - zug.y0) < 3) return;
+    const n = { ...l }, rasten = AN.einrasten && !e.altKey, grenze = v => Math.max(0, Math.min(100, v)); linieX.style.display = linieY.style.display = 'none';
+    if (art === 'schieben') {
+      n.x = grenze(l.x + dx); n.y = grenze(l.y + dy);
+      if (rasten) {   // Bildmitte, Rand (3 %), Mitte anderer Einblendungen
+        const nah = 7 / box.width * 100, nahY = 7 / box.height * 100, mx = r.x + r.b / 2 - r.px, my = r.y + r.h / 2 - r.py, andere = liste.filter(x => x.id !== id && offen(x.id)).map(x => rechteck(x.id));
+        const suche = (v, z, tol) => z.filter(([p]) => Math.abs(p - v) < tol).sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0];
+        const tx = suche(n.x, [[50 - mx, 50], [3 + r.px - r.x, 3], [97 - (r.x + r.b - r.px), 97], ...andere.map(o => [o.x + o.b / 2 - mx, o.x + o.b / 2])], nah), ty = suche(n.y, [[50 - my, 50], [3 + r.py - r.y, 3], [97 - (r.y + r.h - r.py), 97], ...andere.map(o => [o.y + o.h / 2 - my, o.y + o.h / 2])], nahY);
+        if (tx) { n.x = grenze(tx[0]); linieX.style.cssText = `display:block;left:${tx[1]}%`; } if (ty) { n.y = grenze(ty[0]); linieY.style.cssText = `display:block;top:${ty[1]}%`; }
+      }
+    } else if (art === 'drehen') {
+      let w = (l.r || 0) + (Math.atan2(e.clientY - zug.mitte.y, e.clientX - zug.mitte.x) - zug.w0) * 180 / Math.PI; w = ((w + 540) % 360) - 180; if (rasten) { const z = Math.round(w / 15) * 15; if (Math.abs(z - w) < 3) w = z; } n.r = w;
+    } else {   // Größe: der Griff folgt dem Zeiger, die gegenüberliegende Seite bleibt stehen (auch gedreht)
+      const a = (l.r || 0) * Math.PI / 180, X = e.clientX - zug.x0, Y = e.clientY - zug.y0, lx = X * Math.cos(a) + Y * Math.sin(a), ly = -X * Math.sin(a) + Y * Math.cos(a), bw = r.b / 100 * box.width, bh = r.h / 100 * box.height; let vx = 0, vy = 0;
+      if (art === 'ecke' && !istF(id)) { let k = ((bw + sx * lx) * bw + (bh + sy * ly) * bh) / (bw * bw + bh * bh); k = Math.max(.2 / l.s, Math.min(5 / l.s, k)); n.s = l.s * k; vx = sx * (k - 1) * bw / 2; vy = sy * (k - 1) * bh / 2; }
+      else {
+        let nb = Math.max(24, bw + sx * lx), nh = Math.max(16, bh + sy * ly); const fest = istF(id) && l.format && l.format !== 'frei';
+        if (art === 'ecke' && fest) { const k = Math.max(nb / bw, 24 / bw); nb = bw * k; nh = bh * k; } else if (fest) n.format = 'frei';
+        const s = l.s || 1; nb = Math.min(nb, box.width * s); nh = Math.min(nh, box.height * s); if (sx) n.b = nb / box.width * 100 / s; if (sy) n.h = nh / box.height * 100 / s; if (!sx && l.h !== undefined) n.b = l.b; vx = sx * (nb - bw) / 2; vy = sy * (nh - bh) / 2;
+      }
+      n.x = grenze(l.x + (vx * Math.cos(a) - vy * Math.sin(a)) / box.width * 100); n.y = grenze(l.y + (vx * Math.sin(a) + vy * Math.cos(a)) / box.height * 100);
+    }
+    zug.neu = n; setzen(id, istF(id) ? null : n); if (istF(id)) zeichnen(id); detailZeigen();
+  }
+  function ende(e) {
+    if (!zug || (e && e.pointerId !== zug.zeiger)) return; const z = zug; linieX.style.display = linieY.style.display = 'none';
+    if (e && e.type === 'pointercancel' && z.neu) { zug = null; if (!istF(z.id)) setzen(z.id, z.vorher); else zeichnen(z.id); return detailZeigen(); }
+    if (z.neu) speichern(z.id, z.neu, z.vorher).finally(() => { if (zug === z) zug = null; zeichnen(z.id); }); if (!z.neu || !istF(z.id)) zug = null;
+  }
+  griffe.addEventListener('pointermove', bewegen); griffe.addEventListener('pointerup', ende); griffe.addEventListener('pointercancel', ende);
+  griffe.addEventListener('pointerdown', e => { if (e.target === griffe) waehlen(''); });
+  let tastZeit = null, tastVor;
+  buehne.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return rueckgaengig(); } const id = AN.wahl, p = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || !p || !api || zug) return; e.preventDefault();
+    const l = lageJetzt(id), w = e.shiftKey ? 2 : .25; if (!tastZeit) tastVor = gespeichert(id); l.x = Math.max(0, Math.min(100, l.x + p[0] * w)); l.y = Math.max(0, Math.min(100, l.y + p[1] * w)); wertSetzen(id, l, true);
+  });
+  function wertSetzen(id, l, warten) {   // Tastatur und Zahlenfelder
+    if (istF(id)) { zug = { id, neu: l, zeiger: -1 }; zeichnen(id); } else setzen(id, l); if (!tastZeit && !warten) tastVor = tastVor === undefined ? gespeichert(id) : tastVor; clearTimeout(tastZeit);
+    tastZeit = setTimeout(() => { tastZeit = null; const v = tastVor; tastVor = undefined; if (zug && zug.zeiger === -1) zug = null; if (istF(id)) for (const [k, w] of [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h]]) S.hinten[id + (quer ? 'Q' : '') + k] = w; speichern(id, l, v === undefined ? null : v); }, 350);
+  }
+
+  // ---- Liste und Werte ----
+  function listeZeigen() {
+    const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–');
+      return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name), auge); };
+    const t = (n, l) => (l.length ? [h('h3', {}, n), ...l.map(zeile)] : []);
+    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Fenster im Hintergrund', liste.filter(x => istF(x.id))), h('p', { class: 'hint' }, 'Das Auge blendet nur hier in der Ansicht aus. Im Stream schaltest du am Tablet.'));
+  }
+  function umschalten(id, an) { AN.zu[AN.format][id] = !an; if (!istF(id)) api.zeige(id, an); if (!an && AN.wahl === id) AN.wahl = ''; alleZeichnen(); listeZeigen(); detailZeigen(); }
+  function detailZeigen() {
+    const x = liste.find(y => y.id === AN.wahl); if (!x) { detail.replaceChildren(h('b', {}, 'Nichts ausgewählt'), h('p', { class: 'hint' }, 'Tippe im Bild oder in der Liste etwas an.')); return; } if (detail.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && !zug) return;
+    const l = lageJetzt(x.id), feld = (name, k, faktor, min, max, einheit) => { const i = h('input', { type: 'number', value: String(Math.round(l[k] * faktor * 10) / 10), min, max, step: '0.5' }); i.onchange = () => { const v = Number(i.value); if (i.value === '' || !Number.isFinite(v)) return; i.blur(); wertSetzen(x.id, { ...lageJetzt(x.id), [k]: Math.max(min, Math.min(max, v)) / faktor, ...(istF(x.id) && x.id !== 'mon' && k === 'h' ? { format: 'frei' } : {}) }); }; return h('label', { class: 'an-wert' }, h('span', {}, name), i, h('small', {}, einheit)); };
+    const eigen = istF(x.id) || !!(S.lagen[AN.format] || {})[x.id];
+    detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
+      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Sitzt im Bildschirm der Zockerbude. Verschieben lohnt sich nur, wenn du einen anderen Hintergrund nutzt.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
+      h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: async () => { const v = gespeichert(x.id); if (!istF(x.id)) setzen(x.id, null); await speichern(x.id, null, v); detailZeigen(); } }, 'Auf Standard'));
+  }
+
+  rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; if (!a) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
+    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER.map(([id, name, ico]) => ({ id, name, ico }))]; AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])]));
+    for (const x of a.liste()) a.zeige(x.id, x.da && offen(x.id)); griffe.replaceChildren();
+    for (const x of liste) {
+      const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));
+      const griff = (k, art, sx, sy, t) => { const g = h('i', { class: 'an-griff ' + k, title: t }); g.addEventListener('pointerdown', e => start(e, x.id, art, sx, sy)); b.append(g); };
+      for (const [k, sx, sy] of [['ol', -1, -1], ['or', 1, -1], ['ul', -1, 1], ['ur', 1, 1]]) griff(k, 'ecke', sx, sy, 'Größe'); const seiten = istF(x.id) ? 'bh' : x.kasten || ''; if (seiten.includes('b')) { griff('l', 'seite', -1, 0, 'Breite'); griff('r', 'seite', 1, 0, 'Breite'); } if (seiten.includes('h')) { griff('o', 'seite', 0, -1, 'Höhe'); griff('u', 'seite', 0, 1, 'Höhe'); } if (!istF(x.id)) griff('dreh', 'drehen', 0, 0, 'Drehen');
+      boxen[x.id] = b; griffe.append(b);
+    }
+    passen(); alleZeichnen(); listeZeigen(); detailZeigen(); undo.disabled = !AN.zurueck.length; window.MM_AN = { rechteck, bereit: true }; for (const ms of [300, 1200]) setTimeout(() => { if (rahmen.isConnected && !zug) alleZeichnen(); }, ms); }; warte(); };
+}

@@ -1,6 +1,8 @@
 import http from 'node:http'; import crypto from 'node:crypto';
+const restream = [{ sourceName: 'Spiel-Vertikal', sceneItemId: 11, sceneItemEnabled: true }, ...(process.env.OBS_RESTREAM === 'browser' ? [{ sourceName: 'Hintergrund', sceneItemId: 12, sceneItemEnabled: true }] : [])];
 let cur = 'Just Chatting', live = false, puffer = false, clips = 0; const szenen = ['Just Chatting', 'Gaming', 'BRB', 'Vertikal'];
 const alle = []; const srv = http.createServer((req, res) => { const u = new URL(req.url, 'http://x'); if (u.pathname === '/stream') { live = u.searchParams.get('an') === '1'; for (const s of alle) s({ op: 5, d: { eventType: 'StreamStateChanged', eventData: { outputActive: live, outputState: live ? 'OBS_WEBSOCKET_OUTPUT_STARTED' : 'OBS_WEBSOCKET_OUTPUT_STOPPED' } } }); return res.end('stream ' + live); }
+  if (u.pathname === '/restream') return res.end(JSON.stringify(restream));
   if (u.pathname === '/wechsel') { cur = u.searchParams.get('name'); for (const s of alle) s({ op: 5, d: { eventType: 'CurrentProgramSceneChanged', eventData: { sceneName: cur } } }); } res.end(cur); }); srv.on('upgrade', (req, sock) => {
   const key = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + key + '\r\n\r\n');
@@ -16,8 +18,15 @@ const alle = []; const srv = http.createServer((req, res) => { const u = new URL
         const ok = d => send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: true, code: 100 }, responseData: d } });
         // OBS_CANVAS=1: zusätzlich eine Hochkant-Leinwand (wie Aitum Vertical in OBS 32) mit eigener Szene
         if (r.requestType === 'GetCanvasList') { if (process.env.OBS_CANVAS) ok({ canvases: [{ canvasName: 'Main', canvasUuid: 'main', canvasFlags: { MAIN: true }, canvasVideoSettings: { baseWidth: Number(process.env.OBS_B || 1080), baseHeight: Number(process.env.OBS_H || 1920) } },
-          { canvasName: 'Vertical', canvasUuid: 'v', canvasFlags: { MAIN: false }, canvasVideoSettings: { baseWidth: 1080, baseHeight: 1920 } }] });
+          { canvasName: process.env.OBS_RESTREAM ? 'Restream Vertical' : 'Vertical', canvasUuid: 'v', canvasFlags: { MAIN: false }, canvasVideoSettings: { baseWidth: 1080, baseHeight: 1920 } }] });
           else send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: false, code: 204, comment: 'unknown request' } } }); }
+        // OBS_RESTREAM=browser|leer: Leinwand „Restream Vertical“ (Plugin 1.2.2), mit Browserquelle bzw. ganz ohne Live-Studio; merkt sich Einsetzen und Augen
+        else if (process.env.OBS_RESTREAM && r.requestType === 'CallVendorRequest') ok({ vendorName: 'aitum-vertical-canvas', requestType: 'current_scene', responseData: r.requestData.vendorName === 'aitum-vertical-canvas' ? { scene: 'V-Gaming', success: true } : {} });
+        else if (process.env.OBS_RESTREAM && r.requestType === 'GetSceneItemList' && r.requestData.sceneUuid === 'u-vg') ok({ sceneItems: restream });
+        else if (process.env.OBS_RESTREAM && r.requestType === 'GetInputSettings' && r.requestData.inputName === 'Hintergrund') ok({ inputKind: 'browser_source', inputSettings: { url: 'http://192.168.1.10:8120/quelle/hinten', width: 1080, height: 1920 } });
+        else if (process.env.OBS_RESTREAM && r.requestData && r.requestData.sceneUuid === 'u-vg' && ['CreateSceneItem', 'SetSceneItemEnabled'].includes(r.requestType)) {
+          if (r.requestType === 'CreateSceneItem') { restream.push({ sourceName: r.requestData.sourceName, sceneItemId: 50 + restream.length, sceneItemEnabled: r.requestData.sceneItemEnabled }); ok({ sceneItemId: 49 + restream.length }); }
+          else { restream.find(x => x.sceneItemId === r.requestData.sceneItemId).sceneItemEnabled = r.requestData.sceneItemEnabled; ok({}); } }
         else if (r.requestType === 'GetSceneList' && (r.requestData || {}).canvasUuid === 'v') ok({ scenes: [{ sceneName: 'V-Gaming', sceneUuid: 'u-vg' }] });
         else if (r.requestType === 'GetSceneItemList' && (r.requestData || {}).sceneUuid === 'u-vg') ok({ sceneItems: [{ sourceName: 'Spiel-Vertikal', sceneItemId: 11 }, { sourceName: 'Drucker-Cam-Vertikal', sceneItemId: 12 }, { sourceName: 'NDI-Quer_Front', sceneItemId: 13 }] });
         else if (r.requestType === 'GetStreamStatus') ok({ outputActive: live });
@@ -52,4 +61,4 @@ const alle = []; const srv = http.createServer((req, res) => { const u = new URL
         else if (r.requestType === 'SetCurrentProgramScene') { const ok = szenen.includes(r.requestData.sceneName); if (ok) cur = r.requestData.sceneName;
           send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: ok ? { result: true, code: 100 } : { result: false, code: 600, comment: 'No source was found by the name of `' + r.requestData.sceneName + '`.' } } });
           if (ok) send({ op: 5, d: { eventType: 'CurrentProgramSceneChanged', eventData: { sceneName: cur } } }); } } } });
-}); srv.listen(4466, () => console.log('mock obs 4466'));
+}); srv.listen(Number(process.env.OBS_PORT) || 4466, () => console.log('mock obs 4466'));

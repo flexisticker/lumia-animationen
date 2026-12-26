@@ -45,6 +45,7 @@ function setLogo(an) {
     if (on('logoSlogans') && slogans.length) title = slogans[0]; else banner.classList.add('off');
   } else root.setProperty('--bannerTop', bannerTopStd);
   if (typeof fitBanner === 'function' && bannerText) { bannerText.textContent = title; fitBanner(); }
+  lageAlle();
 }
 setLogo(true);
 function fitBanner() {
@@ -382,7 +383,7 @@ function pfBadge(p) { const b = el('div', 'pf pf-' + p, PF_NAME[p] || 'TikTok');
 let likeTagEl = null, likeTagT = null;
 function likeTag(user, n) {
   if (!on('plattformAn', true)) return;
-  if (!likeTagEl) { likeTagEl = el('div', 'liketag'); document.body.append(likeTagEl); }
+  if (!likeTagEl) { likeTagEl = el('div', 'liketag'); (document.getElementById('likeplatz') || document.body).append(likeTagEl); }
   likeTagEl.replaceChildren(pfIcon('tiktok'), document.createTextNode((user ? String(user).slice(0, 20) + ' ' : '') + '+' + n + ' ❤'));
   likeTagEl.classList.add('show'); clearTimeout(likeTagT); likeTagT = setTimeout(() => likeTagEl.classList.remove('show'), 2500);
 }
@@ -726,6 +727,7 @@ function chatUpdate() {
   const aus = D.chatAusrichtung || 'links', br = num(D.chatBreite, 60), rand = num(D.chatX, 4);
   chatBox.classList.toggle('r', aus === 'rechts'); chatBox.classList.toggle('m', aus === 'mitte');
   Object.assign(chatBox.style, { left: (aus === 'rechts' ? Math.max(0, 100 - rand - br) : aus === 'mitte' ? (100 - br) / 2 : rand) + 'vw', top: num(D.chatY, 52) + 'vh', width: num(D.chatBreite, 60) + 'vw', height: num(D.chatHoehe, 30) + 'vh', fontSize: num(D.chatGroesse, 2.2) + 'vh' });
+  { const l = lageVon('chat'); if (l && (l.b || l.h)) { const b = l.b || br, h = l.h || num(D.chatHoehe, 30); Object.assign(chatBox.style, { left: parseFloat(chatBox.style.left) + br / 2 - b / 2 + 'vw', top: num(D.chatY, 52) + num(D.chatHoehe, 30) / 2 - h / 2 + 'vh', width: b + 'vw', height: h + 'vh' }); } }
   chatBox.classList.toggle('blasen', D.chatHintergrund !== false);
   chatBox.classList.toggle('show', show);
   // Beim Zocken (Spielfenster offen) alle Dauer-Animationen anhalten (Logo, Banner, Bondrucker-Rahmen): die Seite bleibt dann im Leerlauf
@@ -787,6 +789,7 @@ function spUpdate() {
   if (extern && show && !spFrame.src) spFrame.src = D.spUrl;
   spFrame.style.display = extern ? '' : 'none'; bonBox.style.display = extern ? 'none' : ''; bonBox.querySelector('b').firstChild.data = String(D.bannerText || 'LIVE').slice(0, 14).toUpperCase();
   Object.assign(sp.style, { left: num(spG('X'), 3) + 'vw', top: num(spG('Y'), 20) + 'vh', width: num(spG('Breite'), 32) + 'vw', height: num(spG('Hoehe'), 60) + 'vh' });
+  { const l = lageVon('sp'); if (l && (l.b || l.h)) { const b0 = num(spG('Breite'), 32), h0 = num(spG('Hoehe'), 60), b = l.b || b0, h = l.h || h0; Object.assign(sp.style, { left: num(spG('X'), 3) + (b0 - b) / 2 + 'vw', top: num(spG('Y'), 20) + (h0 - h) / 2 + 'vh', width: b + 'vw', height: h + 'vh' }); } }
   sp.style.setProperty('--spR', num(D.spRund, 18) + 'px');
   sp.classList.toggle('rahmen', extern && D.spRahmen !== false);
   sp.classList.toggle('show', show);
@@ -914,6 +917,7 @@ function extraZeigen(x) {
     return;
   }
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
+  if (x.typ === 'glas') return glasNeu(x);
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
   if (x.typ === 'tafel') return tafelZeigen(x);
@@ -1071,4 +1075,134 @@ function orakelZeigen(x) {
   clearTimeout(orakelT); radWeg(); tafelBox.classList.remove('show');
   orakelBox.replaceChildren(el('div', 'or-kugel', '🔮'), el('div', 'or-kopf', x.name ? 'Das Orakel für ' + x.name : 'Das Orakel spricht'), el('div', 'or-text', String(x.text || '').replace(/\{JAHR\}/g, x.jahr || '')));
   orakelBox.classList.add('show'); orakelT = setTimeout(() => orakelBox.classList.remove('show'), 10000);
+}
+
+// ---------- Danke-Glas: Stücke fallen mit einfacher Physik (Kugeln) hinein. Einheiten: Glasbreite = 100, y nach unten, Rand oben = 0 ----------
+var glasBox = document.getElementById('glas'), glasCv = glasBox.querySelector('canvas'), glasC = glasCv.getContext('2d');
+const GL = { l: 7, r: 93, unten: 138, ecke: 20, hoehe: 144, oben: -250 }, glasT = [], glasReihe = [];
+let glasTakt = null, glasRuhe = 0, glasWach = 0, glasPlatzt = 0, glasNaechstes = 0, glasLetzt = 0, glasStand = { nr: 1, gesamt: 0 };
+{ const q = FORMAT === 'quer'; glasBox.style.setProperty('--glX', (q ? 68 : 80) + '%'); glasBox.style.setProperty('--glY', (q ? 78 : 85) + '%'); }
+const glasBilder = new Map();
+function glasBild(s) {   // Symbol bzw. Originalbild einmal zeichnen und wiederverwenden
+  const k = s.b || s.i; if (glasBilder.has(k)) return glasBilder.get(k); if (glasBilder.size > 150) glasBilder.clear();
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '100px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.fillText(s.i || '🎁', 64, 70); glasBilder.set(k, c);
+  if (/^https:\/\//.test(s.b || '')) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { const f = 124 / Math.max(im.naturalWidth, im.naturalHeight, 1), w = im.naturalWidth * f, h = im.naturalHeight * f; x.clearRect(0, 0, 128, 128); x.drawImage(im, 64 - w / 2, 64 - h / 2, w, h); glasMalen(); }; im.src = s.b; }
+  return c;
+}
+function glasDazu(s, x, y) { const r = Math.max(4, Math.min(22, num(s.r, 7))); glasT.push({ x, y, px: x + (Math.random() - .5) * .5, py: y, r, a: (Math.random() - .5) * .8, b: glasBild(s) }); }
+function glasSchritt() {
+  const frei = glasPlatzt > 0;
+  for (let s = 0; s < 2; s++) {
+    for (const k of glasT) { const vx = (k.x - k.px) * .996, vy = Math.min(5, (k.y - k.py) * .998); k.px = k.x; k.py = k.y; k.x += vx; k.y += vy + .045; k.a += vx / k.r * .9; }
+    if (frei) continue;
+    for (let it = 0; it < 4; it++) {
+      for (let i = 0; i < glasT.length; i++) { const p = glasT[i]; for (let j = i + 1; j < glasT.length; j++) { const q = glasT[j], m = p.r + q.r, dx = q.x - p.x; if (dx > m || dx < -m) continue; const dy = q.y - p.y, d2 = dx * dx + dy * dy; if (d2 >= m * m || !d2) continue;
+        const d = Math.sqrt(d2), u = (m - d) / d, gp = q.r * q.r / (p.r * p.r + q.r * q.r); p.x -= dx * u * gp; p.y -= dy * u * gp; q.x += dx * u * (1 - gp); q.y += dy * u * (1 - gp);
+        p.px += (p.x - p.px) * .02; q.px += (q.x - q.px) * .02; } }
+      for (const k of glasT) {
+        if (k.x < GL.l + k.r) k.x = GL.l + k.r; if (k.x > GL.r - k.r) k.x = GL.r - k.r;
+        if (k.y > GL.unten - k.r) { k.y = GL.unten - k.r; k.px += (k.x - k.px) * .06; }
+        const ex = k.x < GL.l + GL.ecke ? GL.l + GL.ecke : k.x > GL.r - GL.ecke ? GL.r - GL.ecke : null, ey = GL.unten - GL.ecke;   // runder Boden
+        if (ex !== null && k.y > ey && k.r < GL.ecke) { const dx = k.x - ex, dy = k.y - ey, d = Math.hypot(dx, dy), max = GL.ecke - k.r; if (d > max && d) { k.x = ex + dx / d * max; k.y = ey + dy / d * max; } }
+      }
+    }
+  }
+}
+function glasGroesse() { const l = lageVon('glas'), w = Math.max(40, Math.min(900, Math.round(glasBox.offsetWidth * 1.2 * ((l && l.s) || 1)))), h = Math.round(w / 120 * (GL.hoehe + 6 - GL.oben)); if (glasCv.width !== w || glasCv.height !== h) { glasCv.width = w; glasCv.height = h; } glasCv.style.aspectRatio = w + ' / ' + h; }
+function glasForm(c) { c.beginPath(); c.moveTo(3, 4); c.lineTo(3, 118); c.arcTo(3, 142, 27, 142, 24); c.lineTo(73, 142); c.arcTo(97, 142, 97, 118, 24); c.lineTo(97, 4); }
+function glasMalen() {
+  glasGroesse(); const c = glasC, f = glasCv.width / 120; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, glasCv.width, glasCv.height); c.setTransform(f, 0, 0, f, 10 * f, -GL.oben * f);
+  glasForm(c); c.closePath(); let g = c.createLinearGradient(0, 0, 100, 0); g.addColorStop(0, 'rgba(190,225,255,.30)'); g.addColorStop(.2, 'rgba(120,150,210,.13)'); g.addColorStop(.8, 'rgba(120,150,210,.13)'); g.addColorStop(1, 'rgba(190,225,255,.30)'); c.fillStyle = g; c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(50, 3, 49, 5, 0, Math.PI, 0); c.stroke();
+  c.globalAlpha = glasPlatzt ? Math.max(0, Math.min(1, glasPlatzt / 25)) : 1; for (const k of glasT) { c.save(); c.translate(k.x, k.y); c.rotate(k.a); const d = k.r * 2.16; c.drawImage(k.b, -d / 2, -d / 2, d, d); c.restore(); } c.globalAlpha = 1;
+  glasForm(c); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2.2; c.stroke(); c.strokeStyle = 'rgba(120,190,255,.45)'; c.lineWidth = 5; c.stroke();
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(13, 20); c.lineTo(13, 96); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(20, 24); c.lineTo(20, 62); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(50, 3, 49, 5, 0, 0, Math.PI); c.stroke();
+}
+function glasTick() {
+  const jetzt = performance.now(); let n = Math.min(4, Math.round((jetzt - glasLetzt) / (1000 / 60))); if (n < 1) return; glasLetzt = jetzt;
+  if (glasReihe.length && jetzt > glasNaechstes && !glasPlatzt) { glasNaechstes = jetzt + 140; const s = glasReihe.shift(); glasDazu(s, 32 + Math.random() * 36, GL.oben + 25); glasRuhe = 0; glasWach = jetzt; }
+  const vor = glasT.map(k => [k.x, k.y]); while (n--) { glasSchritt(); if (glasPlatzt && !--glasPlatzt) glasT.length = 0; }
+  let weg = 0; glasT.forEach((k, i) => { if (vor[i]) weg = Math.max(weg, Math.abs(k.x - vor[i][0]) + Math.abs(k.y - vor[i][1])); }); glasRuhe = weg < .12 ? glasRuhe + 1 : 0; glasMalen();
+  if (!glasReihe.length && !glasPlatzt && (glasRuhe > 12 || jetzt - glasWach > 12000)) { clearInterval(glasTakt); glasTakt = null; for (const k of glasT) { k.px = k.x; k.py = k.y; } }   // alles liegt → nichts mehr zeichnen
+}
+function glasAn() { glasRuhe = 0; glasWach = performance.now(); if (!glasTakt && glasBox.classList.contains('show')) { glasLetzt = performance.now(); glasTakt = setInterval(glasTick, 33); } }
+function glasText() { glasBox.querySelector('.glas-text').textContent = String(D.glasTitel ?? 'Danke! {ANZAHL} drin').replace('{ANZAHL}', zielZahl(glasStand.gesamt)).replace('{GLAS}', String(glasStand.nr)); }
+function glasFuellen(liste) {   // nach dem (Neu-)Laden: vorhandene Stücke ohne Fallen ins Glas legen
+  glasT.length = 0; glasReihe.length = 0; glasPlatzt = 0; let y = GL.unten - 10, x = 20; for (const s of liste) { const r = num(s.r, 7); if (x + r > 88) { x = 14; y -= 15; } glasDazu(s, x + r, y); x += 2 * r; }
+  for (let i = 0; i < 260; i++) glasSchritt(); for (const k of glasT) { k.px = k.x; k.py = k.y; } glasMalen();
+}
+let glasIds = '';
+function glasNeu(x) {
+  if (x.stand) {
+    const ids = x.stand.stuecke.map(s => s.id).join(); Object.assign(glasStand, { nr: x.stand.nr, gesamt: x.stand.gesamt }); glasBox.classList.toggle('show', !!x.stand.an);
+    if (ids !== glasIds || !glasCv.style.aspectRatio) { glasIds = ids; glasFuellen(x.stand.stuecke); } glasText(); if (glasReihe.length) glasAn(); return;
+  }
+  Object.assign(glasStand, { nr: x.nr, gesamt: x.gesamt }); glasIds += (glasIds ? ',' : '') + x.neu.map(s => s.id).join(); glasText();
+  if (!glasBox.classList.contains('show')) { for (const s of x.neu) glasReihe.push(s); if (x.voll) { glasReihe.length = 0; glasT.length = 0; glasIds = ''; } return; }
+  glasReihe.push(...x.neu); glasAn();
+  if (x.voll) { glasIds = ''; const platzen = () => { if (glasReihe.length) return setTimeout(platzen, 200); glasBox.classList.add('wackelt'); setTimeout(() => { glasBox.classList.remove('wackelt'); for (const k of glasT) { k.px = k.x - (Math.random() - .5) * 1.6; k.py = k.y + 3 + Math.random() * 2.6; } glasPlatzt = 90; glasAn(); }, 1450); }; setTimeout(platzen, 900); }
+}
+addEventListener('resize', () => glasMalen());
+
+// ---------- Lage aus der Bildschirm-Ansicht (Studio): Mitte in %, Größe, Drehung; ohne Eintrag gelten die Standardwerte ----------
+function lageVon(id) { return ((window.MM_LAGEN || {})[FORMAT] || {})[id] || null; }
+const lgn = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d), qq = FORMAT === 'quer';
+var LAGEN = {
+  logo: { name: 'Logo', ico: '🏷️', el: '#logo', mess: '#logo', anker: () => [num(D.logoX, 50), num(D.logoY, 2) + num(D.logoGroesse, 18) / 2] },
+  banner: { name: 'Banner / Slogans', ico: '🔤', el: '#banner', mess: '#banner span', anker: () => (mitLogo ? [50, num(D.logoY, 2) + num(D.logoGroesse, 18) + .8 + num(D.bannerGroesse, 7) / 4] : [50, num(D.bannerAbstand, 3) + num(D.bannerGroesse, 7) / 2]) },
+  name: { name: 'Namenskarte (Alerts)', ico: '🎁', el: '#cards', mess: '.card', anker: () => [lgn('nameX', 'nameQX', 50), lgn('namePosition', 'nameQY', 62)] },
+  like: { name: 'Like-Schild', ico: '❤️', el: '#likeplatz', mess: '.liketag', anker: () => [lgn('likeTagX', 'likeTagQX', qq ? 88 : 82), lgn('likeTagY', 'likeTagQY', qq ? 75 : 73)] },
+  ziel: { name: 'Tagesziel', ico: '🎯', el: '#ziel', mess: '#ziel', kasten: 'b', anker: () => [lgn('zielX', 'zielQX', 50), lgn('zielY', 'zielQY', qq ? 16 : 14)], nach: l => zielBox.style.setProperty('--zielB', ((l && l.b) || lgn('zielBreite', 'zielQBreite', qq ? 36 : 72)) + '%') },
+  chat: { name: 'Chat', ico: '💬', el: '#chat', mess: '#chat', kasten: 'bh', anker: () => { const b = num(D.chatBreite, 60), r = num(D.chatX, 4), a = D.chatAusrichtung; return [a === 'mitte' ? 50 : a === 'rechts' ? Math.max(0, 100 - r - b) + b / 2 : r + b / 2, num(D.chatY, 52) + num(D.chatHoehe, 30) / 2]; }, nach: () => chatUpdate() },
+  sp: { name: 'Bondrucker', ico: '🧾', el: '#sp', mess: '#sp', kasten: 'bh', anker: () => [num(spG('X'), 3) + num(spG('Breite'), 32) / 2, num(spG('Y'), 20) + num(spG('Hoehe'), 60) / 2], nach: () => spUpdate() },
+  glas: { name: 'Danke-Glas', ico: '🫙', el: '#glas', mess: '#glas', anker: () => [qq ? 68 : 80, qq ? 78 : 85], nach: () => glasMalen() },
+  szene: { name: 'Ansagen (Pause, BRB …)', ico: '📣', el: '.scene-box', mess: '.scene-box', selten: 1, anker: () => [lgn('szeneX', 'szeneQX', 50), lgn('szeneY', 'szeneQY', 50)] },
+  tafel: { name: 'Infotafel', ico: 'ℹ️', el: '#tafel', mess: '#tafel', selten: 1, anker: () => [num(D[qq ? 'tafelQX' : 'tafelX'], 50), num(D[qq ? 'tafelQY' : 'tafelY'], 50)] },
+  rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
+  wunsch: { name: 'Musikwunsch', ico: '🎵', el: '#wunsch', mess: '#wunsch', selten: 1, anker: () => [lgn('wunschX', 'wunschQX', qq ? 82 : 50), lgn('wunschY', 'wunschQY', 30)] },
+  abspann: { name: 'Abspann (Unterstützer)', ico: '🏆', el: '#abspann', mess: '#abspann', selten: 1, anker: () => [50, lgn('abspannY', 'abspannQY', qq ? 74 : 72)] },
+  silv: { name: 'Silvester-Uhr', ico: '🎆', el: '.silv-uhr', mess: '.silv-uhr', selten: 1, anker: () => [lgn('silvX', 'silvQX', 50), lgn('silvY', 'silvQY', qq ? 24 : 21.5)] },
+  orakel: { name: 'Orakel', ico: '🔮', el: '#orakel', mess: '#orakel', selten: 1, anker: () => [50, 42] },
+};
+{ const p = el('div', 'lage'); p.id = 'likeplatz'; p.style.zIndex = 30; document.body.append(p); }
+for (const [id, t] of Object.entries(LAGEN)) {
+  const e = document.querySelector(t.el); if (id === 'like') { t.huelle = e; continue; }
+  const w = el('div', 'lage'), z = getComputedStyle(e).zIndex; w.dataset.lage = id; if (z !== 'auto') w.style.zIndex = z; e.replaceWith(w); w.append(e); t.huelle = w;
+}
+function lageForm(l, ax, ay, r) { return `translate(${l.x - ax}%, ${l.y - ay}%) rotate(${r}deg) scale(${l.s || 1})`; }
+function lageAnwenden(id) {
+  const t = LAGEN[id], l = lageVon(id), [ax, ay] = t.anker(), st = t.huelle.style; t.huelle.classList.toggle('fest', !!l);
+  st.transformOrigin = l ? ax + '% ' + ay + '%' : ''; st.transform = l ? lageForm(l, ax, ay, l.r || 0) : ''; if (t.nach) t.nach(l);
+}
+function lageAlle() { if (LAGEN && LAGEN.logo.huelle) for (const id of Object.keys(LAGEN)) lageAnwenden(id); }
+lageAlle(); if (window.Overlay) Overlay.on('lage', lageAlle);
+
+// ---------- Bildschirm-Ansicht im Studio (?ansicht=1): Beispiel-Inhalte, das Studio misst und verschiebt sie ----------
+if (/[?&]ansicht=1/.test(location.search)) {
+  document.body.classList.add('ansicht'); const zeig = s => document.querySelector(s).classList.add('show');
+  showCard({ anim: { id: 'rose' }, user: 'Zuschauername', avatar: '/icon.png', text: 'schickt eine Rose', amount: 1, plattform: qq ? 'twitch' : 'tiktok', geschenk: { ico: '🌹' } });
+  likeTag('Zuschauer', 5); clearTimeout(likeTagT);
+  zielZeigen({ [FORMAT]: { an: true, wert: 6200, ziel: 10000, vorher: 0, einheit: qq ? 'Abos' : 'Likes', plattform: qq ? 'twitch' : 'tiktok' } });
+  D.chatAusblenden = 0; chatZwang = true; spZwang = true; D.spArt = 'eingebaut'; [['tiktok', 'Anna', 'Hallo zusammen!'], ['twitch', 'Ben', 'Wie geht es dir heute?'], ['youtube', 'Cleo', 'Tolles Spiel, viel Glück!'], ['tiktok', 'Dennis', 'Grüße aus Hamburg']].forEach(([p, n, x], i) => chatAdd({ id: 'a' + i, plattform: p, name: n, text: x }));
+  for (const [i, n, t] of [['🌹', 'Anna', '5× Rose'], ['💎', 'Ben', '100 Bits'], ['➕', 'Cleo', 'folgt jetzt']]) bonRolle.append(bonZettel({ icon: i, name: n, text: t, plattform: 'tiktok', at: Date.now(), gross: 1 }));
+  glasNeu({ stand: { an: true, nr: 1, gesamt: 24, stuecke: Array.from({ length: 24 }, (_, i) => ({ id: i, i: ['🌹', '💎', '🎁', '❤️', '🍦', '💜'][i % 6], r: [6, 8, 9, 7, 6, 10][i % 6] })) } });
+  document.getElementById('sceneTitle').textContent = 'Kurze Pause'; document.getElementById('sceneSub').textContent = 'Bleib dran – gleich geht’s weiter'; zeig('#scene');
+  tafelZeigen({ sek: 9e5, [FORMAT]: { pf: qq ? 'twitch' : 'tiktok', zeilen: [{ ico: '🌹', was: 'Rose', text: 'rotes Licht' }, { ico: '🫰', was: 'Finger Heart', text: 'Schneefall' }, { ico: '❤️', was: '500 Likes', text: 'Glücksrad' }] } });
+  radMalen(['Trinken!', 'Witz', 'Schnee', '10 Liegestütze', 'Disco', 'Nochmal']); radBox.querySelector('.rad-kopf').replaceChildren(el('span', '', 'Anna dreht')); zeig('#rad'); zeig('#tafel');
+  wunschZeigen([el('h3', '', '🎵 Musikwunsch'), el('div', 'wu-hint', 'Abstimmen: „!musik lofi“ in den Chat')]);
+  abspann.querySelector('.ab-titel').textContent = '💖 Danke an eure Unterstützung'; abspann.querySelector('.ab-liste').replaceChildren(...['🥇 Anna', '🥈 Ben', '🥉 Cleo'].map((n, i) => { const e = el('div', 'ab-eintrag platz' + (i + 1)); e.append(el('div', 'ab-name', n)); return e; })); zeig('#abspann');
+  silvAlt = 'aus'; silvBox.dataset.art = 'uhr'; silvUhrEl.replaceChildren('🎆 Noch ', el('b', '', '3:25:10'), ' bis ' + (new Date().getFullYear() + 1));
+  orakelZeigen({ name: 'Anna', text: 'Das wird ein gutes Jahr!' }); clearTimeout(orakelT); zeig('#rad'); zeig('#tafel'); clearTimeout(tafelT); chatUpdate(); spUpdate();
+  const da = id => (id === 'logo' ? mitLogo : id === 'banner' ? !banner.classList.contains('off') : true);
+  window.MM_ANSICHT = {
+    format: FORMAT, liste: () => Object.entries(LAGEN).map(([id, t]) => ({ id, name: t.name, ico: t.ico, kasten: t.kasten || '', selten: !!t.selten, da: da(id) })),
+    zeige(id, an) { LAGEN[id].huelle.style.visibility = an ? '' : 'hidden'; LAGEN[id].huelle.style.display = an ? '' : 'none'; if (id === 'szene') scene.classList.toggle('dim', false); },
+    setze(id, l) { ((window.MM_LAGEN ||= {})[FORMAT] ||= {}); if (l) window.MM_LAGEN[FORMAT][id] = l; else delete window.MM_LAGEN[FORMAT][id]; lageAnwenden(id); },
+    mass(id) {   // Rechteck ohne Drehung, in % des Bildes, dazu Drehpunkt und aktuelle Lage
+      const t = LAGEN[id], l = lageVon(id), [ax, ay] = t.anker(), st = t.huelle.style, alt = st.transform; if (l) st.transform = lageForm(l, ax, ay, 0);
+      const e = document.querySelector(t.mess), r = e ? e.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 }; st.transform = alt; const s = (l && l.s) || 1, p = (v, g) => v / g * 100;
+      return { x: p(r.left, innerWidth), y: p(r.top, innerHeight), b: p(r.width, innerWidth), h: p(r.height, innerHeight), lage: { x: l ? l.x : ax, y: l ? l.y : ay, s, r: (l && l.r) || 0, ...(t.kasten ? { b: p(r.width / s, innerWidth) } : {}), ...(t.kasten === 'bh' ? { h: p(r.height / s, innerHeight) } : {}) }, eigen: !!l };
+    },
+  };
 }

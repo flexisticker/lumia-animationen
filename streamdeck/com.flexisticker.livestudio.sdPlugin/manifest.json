@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Live-Studio",
-  "Version": "1.0.0.0",
+  "Version": "1.1.0.0",
   "Author": "Flexisticker",
   "Description": "Steuert das Live-Studio: Notfall-Tasten, Kameras, Looks, Musik, Effekte, Clips und Moderation.",
   "UUID": "com.flexisticker.livestudio",
