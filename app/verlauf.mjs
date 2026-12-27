@@ -2,6 +2,14 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.11.0', datum: '2026-12-27', titel: 'Kameras und Schilder direkt im Bild', punkte: [
+    ['neu', 'Bildschirm-Ansicht: Die Schilder über Spielfenster, Drucker- und Schreibtisch-Kamera lassen sich mit der Maus verschieben und vergrößern.'],
+    ['behoben', 'Die Lage der Schilder gilt jetzt für hochkant und quer getrennt.'],
+    ['neu', 'Schalter „an/aus“ an jeder Einblendung, jeder Kamera und jedem Fenster in der Bildschirm-Ansicht. Er schaltet im Stream immer hochkant und quer zusammen.'],
+    ['neu', 'Form, Rahmen, Farben, runde Ecken und Text der Fenster stellst du dort ebenfalls ein und siehst sie sofort.'],
+    ['neu', 'Die OBS-Quelle wählst du direkt am Fenster aus. Sie geht mit ihm an und aus und zieht bei Lage und Größe mit.'],
+    ['besser', 'Die Kacheln unter „Kameras & Fenster“ öffnen gleich das richtige Fenster in der Bildschirm-Ansicht.'],
+  ] },
   { version: '2.10.0', datum: '2026-12-26', titel: 'Selbst erzeugen', punkte: [
     ['neu', 'Neuer Menüpunkt „Selbst erzeugen“: Beschreib einen Hintergrund, eine Animation, einen Sound, Geräusche oder Musik und lass es über dein eigenes fal.ai-Konto erstellen.'],
     ['neu', 'Vor jedem Erzeugen siehst du den Preis. Ein Monatslimit schützt vor Überraschungen.'],

@@ -70,7 +70,7 @@ function suchListe() {
   if (SUCHE) return SUCHE; const l = [];
   for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'erzeugen' ? ' neu generieren ki fal hintergrund animation sound musik geräusche bibliothek' : id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
   l.push({ ico: '💬', name: 'Fragen? Discord öffnen', wo: 'Testen & Hilfe', los: () => { window.open(HILFE_DISCORD, '_blank', 'noopener'); renderNav(); }, t: 'fragen hilfe support problem kontakt discord', rang: 1 });
-  for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => go(k.ziel[0], k.ziel[1]), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
+  for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
   for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
     const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
     const name = a ? f.label.replace(a[1] === 'an' ? /: an$/ : /: eigenes Video.*$/, a[1] === 'an' ? '' : ': eigenes Video') : f.label.split(' (')[0]; if (a && a[1] === 'v' && !SCHEMA[b]['an_' + a[2]]) continue;
@@ -95,7 +95,7 @@ function themenSeite(m, seite) {
     m.append(h('div', { class: 'themen' }, ...da.map(k => { const amp = seite === 'verbindungen' ? ampel(k.ziel[0]) : '';
       let schalter = null; const an = k.an ? S.vorne[k.an] !== false && !!S.vorne[k.an] : k.knopf ? !!F[k.knopf[1]] : null;
       if (an !== null) { schalter = h('button', { class: 'ea' + (an ? ' an' : ''), role: 'switch', 'aria-checked': String(an), 'aria-label': k.name, title: an ? 'Ausschalten' : 'Einschalten', onclick: async e => { e.stopPropagation(); if (k.an) { queueSave('vorne', k.an, !an); render(); } else await schalten(k.knopf[0], k.name); } }, an ? 'an' : 'aus'); }
-      return h('div', { class: 'thema' + (amp ? ' ' + amp : '') }, h('button', { class: 'th-auf', onclick: () => go(k.ziel[0], k.ziel[1]) }, h('span', { class: 'ico' }, k.ico), h('b', {}, k.name), h('small', {}, k.text)), schalter, amp ? h('i', { class: 'dot ' + amp, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[amp] }) : null); }))); }
+      return h('div', { class: 'thema' + (amp ? ' ' + amp : '') }, h('button', { class: 'th-auf', onclick: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])) }, h('span', { class: 'ico' }, k.ico), h('b', {}, k.name), h('small', {}, k.text)), schalter, amp ? h('i', { class: 'dot ' + amp, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[amp] }) : null); }))); }
 }
 function status(st) {
   const map = { verbunden: ['ok', 'verbunden'], verbinde: ['warn', 'verbinde …'], getrennt: ['err', 'getrennt'], fehler: ['err', 'Fehler'], aus: ['', 'aus'] };
@@ -755,7 +755,7 @@ function settingsPage(bereich) {
   if (K.ziel[2]) m.append(h('div', { class: 'tabs format' }, ...[[K.ziel[1], '📱 Hochkant (TikTok)'], [K.ziel[2], '🖥️ Quer (Twitch)']].map(([t, l]) => h('button', { class: t === cur ? 'on' : '', 'data-tab': t, onclick: () => go(bereich, t) }, l))));
   let fields = Object.entries(schema).filter(([k, f]) => k !== 'bereich' && !VERSTECKT(bereich, k) && (!cur || !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur))).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
   const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
-  if (mitLage) kopf.append(h('button', { class: 'b', title: 'Mit der Maus schieben, drehen und vergrößern', onclick: () => go('ansicht') }, '📐 Im Bild verschieben'));
+  if (mitLage) kopf.append(h('button', { class: 'b', title: 'Mit der Maus schieben, drehen und vergrößern', onclick: () => ansichtZu(cur) }, '📐 Im Bild verschieben'));
   if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte());
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
@@ -1196,7 +1196,7 @@ es.addEventListener('log', e => { if (!S) return; const l = JSON.parse(e.data); 
 es.addEventListener('quellen', e => { if (!S) return; S.quellenListe = JSON.parse(e.data);
   renderNavRuhig(); if ((page.id === 'hinten' || page.id === 'vorne') && !document.activeElement.matches('input,select,textarea')) { const y = scrollY; render(); scrollTo(0, y); } });
 es.addEventListener('obs', e => { if (!S) return; S.obsStatus = JSON.parse(e.data); renderNavRuhig(); if (['obs', 'start'].includes(page.id) && !document.activeElement.matches('input,select')) render(); });
-es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'start' || page.id === 'obs' || THEMEN[page.id]) { if (!document.activeElement.matches('input,select,textarea')) render(); } });
+es.addEventListener('fenster', e => { if (!S) return; S.fensterSicht = JSON.parse(e.data); if (page.id === 'ansicht' && AN.melden) AN.melden(); if (page.id === 'start' || page.id === 'obs' || THEMEN[page.id]) { if (!document.activeElement.matches('input,select,textarea')) render(); } });
 es.addEventListener('programm', e => { if (!S) return; S.programm = JSON.parse(e.data); if (page.id === 'programm') render(); });
 es.addEventListener('ki', () => { if (S && page.id === 'erzeugen') kiZeichnen(); });
 es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); renderNavRuhig(); if (page.id === 'start' || (page.id === 'licht' && !document.activeElement.matches('input,select'))) render(); });
@@ -1222,6 +1222,11 @@ function discordKarte() {
 var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top|discord)Q?(X|Y|Groesse))$/;
 const AN = { format: 'hoch', szene: '', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true, eckenEinzeln: true, zusammen: true, kette: { hoch: [], quer: [] } };
 try { const k = JSON.parse(localStorage.anKette || '{}'); AN.zusammen = k.zusammen !== false; for (const f of ['hoch', 'quer']) if (Array.isArray(k[f])) AN.kette[f] = k[f].map(String).slice(0, 30); } catch {}
+// Bildschirm-Ansicht mit einem bestimmten Teil öffnen; Reiter der Einstellungen („f2q“, „zielq“) → Format + Teil
+function ansichtZu(tab, formatLassen) {
+  const t = String(tab || ''), quer = /^(f[123]|ziel|top|streamprint)q$/.test(t), id = quer ? t.slice(0, -1) : t; if (!formatLassen && /^(f[123]|ziel|top|streamprint)q?$/.test(t)) AN.format = quer ? 'quer' : 'hoch';
+  AN.wahl = { banner: S.vorne.logoBild ? 'logo' : 'banner', streamprint: 'sp', szenen: 'szene', likes: 'like' }[id] || id; AN.zeigen = true; AN.szene = ''; AN.zurueck = []; go('ansicht');
+}
 const anKetteMerken = () => { try { localStorage.anKette = JSON.stringify({ ...AN.kette, zusammen: AN.zusammen }); } catch {} };
 // Rechteck (0,0,w,h) auf vier Ecken abbilden, gleiche Rechnung wie im Hintergrund-Overlay
 function anSchraeg(w, h, q) {
@@ -1231,9 +1236,10 @@ function anSchraeg(w, h, q) {
 }
 const anEckenGut = v => { const p = [[v[0], v[1]], [100 + v[2], v[3]], [100 + v[6], 100 + v[7]], [v[4], 100 + v[5]]]; return v.every(x => Math.abs(x) <= 200) && p.every((a, i) => { const b = p[(i + 1) % 4], c = p[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 320; }); };
 const AN_FENSTER = [['f1', 'Spielfenster', '🪟'], ['f2', 'Drucker-Kamera', '🖨️'], ['f3', 'Schreibtisch-Kamera', '🖥️'], ['mon', 'Wand-Monitor', '📺']];
+const AN_OBS = { f1: 'spiel', f2: 'drucker', f3: 'schreibtisch', mon: 'monitor' };
 function ansichtPage(m) {
-  const quer = AN.format === 'quer', W = quer ? 1920 : 1080, H = quer ? 1080 : 1920; let api = null, liste = [], f = 1, zug = null; const boxen = {};
-  m.append(h('h1', {}, 'Bildschirm-Ansicht'), h('p', { class: 'hint' }, 'Antippen und schieben. Ecken ändern die Größe, der runde Griff oben dreht. Alles gilt sofort im Stream, hochkant und quer getrennt.'));
+  const quer = AN.format === 'quer', W = quer ? 1920 : 1080, H = quer ? 1080 : 1920; let HI = null, api = null, liste = [], f = 1, zug = null; const boxen = {};
+  m.append(h('h1', {}, 'Bildschirm-Ansicht'), h('p', { class: 'hint' }, 'Antippen und schieben. Ecken ändern die Größe, der runde Griff oben dreht. Kameras, Fenster und ihre Schilder gehören dazu: antippen, rechts erscheint alles Weitere. Alles gilt sofort im Stream, hochkant und quer getrennt.'));
   const formatKnopf = (id, t) => h('button', { class: AN.format === id ? 'on' : '', onclick: () => { AN.format = id; AN.wahl = ''; AN.zurueck = []; render(); } }, t);
   const undo = h('button', { class: 'b', onclick: () => rueckgaengig() }, '↶ Rückgängig'), rast = h('input', { type: 'checkbox' }); rast.checked = AN.einrasten; rast.onchange = () => (AN.einrasten = rast.checked);
   const zus = h('input', { type: 'checkbox', id: 'anZusammen' }); zus.checked = AN.zusammen; zus.onchange = () => { AN.zusammen = zus.checked; anKetteMerken(); alleZeichnen(); listeZeigen(); };
@@ -1243,37 +1249,48 @@ function ansichtPage(m) {
   const szWahl = h('select', { id: 'anSzene', onchange: e => { AN.szene = e.target.value; AN.wahl = ''; AN.zurueck = []; render(); } }, h('option', { value: '' }, 'alle Szenen (allgemein)'), ...szNamen.map(n => h('option', { value: n, ...(n === AN.szene ? { selected: '' } : {}) }, n + (hatEigene(n) ? ' ●' : '') + (n === laufend ? ' – läuft gerade' : ''))));
   m.append(h('div', { class: 'row an-szene', style: 'gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px' }, h('b', {}, 'Fensterlage gilt für'), szWahl,
     h('span', { class: 'hint', style: 'margin:0' }, !szNamen.length ? 'Sobald OBS verbunden ist, stehen hier deine Szenen.' : AN.szene ? 'Spielfenster, Drucker und Schreibtisch gelten jetzt nur, wenn OBS diese Szene zeigt. Was du nicht verschiebst, bleibt wie allgemein.' : '● = Szene mit eigener Fensterlage')));
-  const sp = (S.spiele || []).find(x => x.id === S.spiel) || {}, film = (quer ? sp.videoQuer || S.hinten.zockVideoQuer : sp.video || S.hinten.zockVideo) || '';
+  const sp = (S.spiele || []).find(x => x.id === S.spiel) || {};
   const buehne = h('div', { class: 'an-buehne ' + AN.format, tabindex: '0' }), flaeche = h('div', { class: 'an-flaeche' }), griffe = h('div', { class: 'an-griffe' }), linieX = h('i', { class: 'an-linie x' }), linieY = h('i', { class: 'an-linie y' });
   const rahmen = h('iframe', { src: '/quelle/vorne-' + AN.format + '?ansicht=1', title: 'Einblendungen', tabindex: '-1' }); rahmen.style.cssText = `width:${W}px;height:${H}px`;
-  if (film) { const v = h('video', { src: vorschau(film), preload: 'metadata', playsinline: '' }); v.muted = true; flaeche.append(v); } flaeche.append(rahmen); buehne.append(flaeche, griffe, linieX, linieY);
+  const hinter = h('iframe', { src: '/quelle/hinten-' + AN.format + '?ansicht=1', title: 'Hintergrund und Fenster', tabindex: '-1' }); hinter.style.cssText = rahmen.style.cssText; flaeche.append(hinter, rahmen); buehne.append(flaeche, griffe, linieX, linieY);
   const tafel = h('div', { class: 'an-tafel' }), detail = h('div', { class: 'card an-detail' }), auswahl = h('div', { class: 'an-liste' }); tafel.append(detail, auswahl); m.append(h('div', { class: 'an-raum ' + AN.format }, buehne, tafel));
-  const passen = () => { if (!buehne.isConnected) return; f = buehne.clientWidth / W; rahmen.style.transform = `scale(${f})`; }; const ro = new ResizeObserver(() => { if (!buehne.isConnected) return ro.disconnect(); passen(); alleZeichnen(); }); ro.observe(buehne);
+  const passen = () => { if (!buehne.isConnected) return; f = buehne.clientWidth / W; rahmen.style.transform = hinter.style.transform = `scale(${f})`; }; const ro = new ResizeObserver(() => { if (!buehne.isConnected) return ro.disconnect(); passen(); alleZeichnen(); }); ro.observe(buehne);
 
   // Fenster und Wand-Monitor kommen aus den Hintergrund-Einstellungen
   const istF = id => /^(f[123]|mon)$/.test(id), num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
   const szEintrag = id => (AN.szene && id !== 'mon' && ((S.szenenLagen.find(x => x.szene === AN.szene) || {})[AN.format] || {})[id]) || null;
+  // Schilder s1–s3 gehören zu den Fenstern f1–f3: Lage und Größe misst und rechnet die echte Hintergrund-Seite (HI) darunter
+  const istS = id => /^s[123]$/.test(id), fZu = id => 'f' + id[1], schildK = id => fZu(id) + (quer ? 'Q' : '') + 'Schild', zuerstFenster = l => [...l].sort((a, b) => istS(a[0]) - istS(b[0]));
+  const schildRoh = id => Object.fromEntries(['Pos', 'X', 'Y', 'Groesse'].map(k => ['Schild' + k, S.hinten[schildK(id) + k]])), schildHat = id => !!String(S.hinten[fZu(id) + 'Schild'] || '').trim();
   function fWerte(id) {
     const eigen = szEintrag(id); if (eigen) { const l = { ...eigen }, v = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 }[l.format]; if (v) l.h = l.b * W / v / H; return l; }
     const g = k => { const q = S.hinten[id + 'Q' + k]; return quer && (id === 'mon' || S.hinten[id + 'QuerEigen'] !== false) && q !== undefined && q !== '' ? q : S.hinten[id + k]; };
     const l = { x: num(g('X'), 50), y: num(g('Y'), 45), b: num(g('Breite'), 40), h: num(g('Hoehe'), 30) }; if (id !== 'mon') { l.format = g('Format') || 'frei'; const v = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 }[l.format]; if (v) l.h = l.b * W / v / H; } else { const e = String(S.hinten[quer ? 'monQEcken' : 'monEcken'] || '').trim().split(/\s+/).map(Number); l.e = e.length === 8 && e.every(Number.isFinite) ? e : [0, 0, 0, num(g('Perspektive'), 0), 0, 0, 0, -num(g('PerspektiveUnten'), 0)]; } return l;
   }
-  const lageJetzt = id => (istF(id) ? { ...(zug && zug.id === id && zug.neu ? zug.neu : (zug && zug.mitNeu && zug.mitNeu[id]) || fWerte(id)) } : api.mass(id).lage);
-  const mitVon = id => (AN.zusammen && AN.kette[AN.format].includes(id) ? liste.map(x => x.id).filter(x => x !== id && AN.kette[AN.format].includes(x)) : []);   // verbundene Teile
-  function rechteck(id) { if (istF(id)) { const l = lageJetzt(id); return { x: l.x - l.b / 2, y: l.y - l.h / 2, b: l.b, h: l.h, r: 0, px: l.x, py: l.y }; } const k = api.mass(id); return { x: k.x, y: k.y, b: k.b, h: k.h, r: k.lage.r, px: k.lage.x, py: k.lage.y }; }
-  const offen = id => AN.zu[AN.format][id] !== true;
-  function setzen(id, l) { if (!istF(id)) { if (l) (S.lagen[AN.format] ||= {})[id] = l; else delete (S.lagen[AN.format] || {})[id]; api.setze(id, l); if (id === 'logo') for (const x of ['banner']) zeichnen(x); } zeichnen(id); }
+  const lageJetzt = id => istS(id) ? HI.mass(id[1]).lage : (istF(id) ? { ...(zug && zug.id === id && zug.neu ? zug.neu : (zug && zug.mitNeu && zug.mitNeu[id]) || fWerte(id)) } : api.mass(id).lage);
+  const mitVon = id => (AN.zusammen && AN.kette[AN.format].includes(id) ? liste.map(x => x.id).filter(x => x !== id && AN.kette[AN.format].includes(x) && (!istS(x) || schildHat(x))) : []);   // verbundene Teile
+  function rechteck(id) { if (istS(id)) { const k = HI.mass(id[1]); return { x: k.x, y: k.y, b: k.b, h: k.h, r: 0, px: k.lage.x, py: k.lage.y }; } if (istF(id)) { const l = lageJetzt(id); return { x: l.x - l.b / 2, y: l.y - l.h / 2, b: l.b, h: l.h, r: 0, px: l.x, py: l.y }; } const k = api.mass(id); return { x: k.x, y: k.y, b: k.b, h: k.h, r: k.lage.r, px: k.lage.x, py: k.lage.y }; }
+  const offen = id => (istS(id) ? AN.zu[AN.format][fZu(id)] !== true && schildHat(id) : AN.zu[AN.format][id] !== true);
+  function setzen(id, l) {
+    if (istS(id)) { if (l && l.w) HI.werte(Object.fromEntries(Object.entries(l.w).map(([k, v]) => [fZu(id) + (quer ? 'Q' : '') + k, v]))); else if (l) HI.schild(id[1], l); return zeichnen(id); } if (!istF(id)) { if (l) (S.lagen[AN.format] ||= {})[id] = l; else delete (S.lagen[AN.format] || {})[id]; api.setze(id, l); if (id === 'logo') for (const x of ['banner']) zeichnen(x); } zeichnen(id); }
   async function speichern(id, l, vorher) {
     if (vorher !== undefined) { AN.zurueck.push([[id, vorher]]); if (AN.zurueck.length > 60) AN.zurueck.shift(); } undo.disabled = !AN.zurueck.length;
+    if (istS(id)) return fensterSpeichern(fZu(id), !l ? { SchildPos: null, SchildX: null, SchildY: null, SchildGroesse: null } : l.w || HI.schild(id[1], l), true);
     const r = await post('/api/lage', { format: AN.format, id, lage: l, ...(AN.szene && /^f[123]$/.test(id) ? { szene: AN.szene } : {}) }).catch(() => null), d = r && (await r.json().catch(() => ({}))); if (!r || !r.ok) { toast((d && d.fehler) || 'Speichern hat nicht geklappt', 'warn'); return; }
     if (d.szenenLagen) S.szenenLagen = d.szenenLagen; if (istF(id)) S.hinten = d.hinten; zeichnen(id); if (id === AN.wahl) detailZeigen();
   }
-  const gespeichert = id => { if (AN.szene && /^f[123]$/.test(id)) return szEintrag(id) && { ...szEintrag(id) }; if (istF(id)) return fWerte(id); const l = (S.lagen[AN.format] || {})[id]; return l ? { ...l } : null; };
-  function rueckgaengig() { const z = AN.zurueck.pop(); if (!z) return; AN.wahl = z[0][0]; for (const [id, l] of z) { if (id === AN.wahl) { AN.zu[AN.format][id] = false; if (!istF(id)) api.zeige(id, true); } if (!istF(id)) setzen(id, l); } alleSpeichern(z); listeZeigen(); }
-  async function alleSpeichern(paare, vorher) { if (vorher) { AN.zurueck.push(vorher); if (AN.zurueck.length > 60) AN.zurueck.shift(); } for (const [id, l] of paare) await speichern(id, l); }   // ein Schritt für „Rückgängig“
+  // Schild, Rahmen, Farben, „wann zu sehen“ (alles außer der Lage des Fensters)
+  async function fensterSpeichern(id, werte, leise) {
+    const r = await post('/api/fenster', { format: AN.format, id, werte }).catch(() => null), d = r && (await r.json().catch(() => ({}))); if (!r || !r.ok) { toast((d && d.fehler) || 'Speichern hat nicht geklappt', 'warn'); return false; }
+    S.hinten = d.hinten; S.fensterSicht = d.fensterSicht; HI.werte(hWerte()); zeichnen(id); if (!leise) toast('✓ Gespeichert'); if (!zug) detailZeigen(); return true;
+  }
+  const hWerte = () => Object.fromEntries(Object.entries(S.hinten).filter(([k]) => /^f[123]/.test(k)));
+  const gespeichert = id => { if (istS(id)) return { w: schildRoh(id) }; if (AN.szene && /^f[123]$/.test(id)) return szEintrag(id) && { ...szEintrag(id) }; if (istF(id)) return fWerte(id); const l = (S.lagen[AN.format] || {})[id]; return l ? { ...l } : null; };
+  function rueckgaengig() { const z = AN.zurueck.pop(); if (!z) return; AN.wahl = z[0][0]; for (const [id, l] of z) { if (id === AN.wahl) { AN.zu[AN.format][istS(id) ? fZu(id) : id] = false; if (!istF(id) && !istS(id)) api.zeige(id, true); } if (!istF(id) && !istS(id)) setzen(id, l); } alleSpeichern(z); listeZeigen(); }
+  async function alleSpeichern(paare, vorher) { if (vorher) { AN.zurueck.push(vorher); if (AN.zurueck.length > 60) AN.zurueck.shift(); } for (const [id, l] of zuerstFenster(paare)) await speichern(id, l); }   // ein Schritt für „Rückgängig“
 
   function zeichnen(id) {
-    if (!api) return; const b = boxen[id]; if (!b) return; const an = offen(id); b.style.display = an ? '' : 'none'; if (!an) return;
+    if (!api) return; const b = boxen[id]; if (!b) return; const an = offen(id); if (/^f[123]$/.test(id)) { HI.fenster(id[1], an, lageJetzt(id)); zeichnen('s' + id[1]); } b.style.display = an ? '' : 'none'; if (!an) return;
     const r = rechteck(id), px = v => v.toFixed(2) + '%'; b.style.left = px(r.x); b.style.top = px(r.y); b.style.width = px(r.b); b.style.height = px(r.h);
     b.style.transformOrigin = r.b && r.h ? ((r.px - r.x) / r.b * 100) + '% ' + ((r.py - r.y) / r.h * 100) + '%' : ''; b.style.transform = r.r ? `rotate(${r.r}deg)` : '';
     b.style.zIndex = id === AN.wahl ? 900 : Math.max(1, 800 - Math.round(r.b * r.h / 13)); b.classList.toggle('on', id === AN.wahl); b.classList.toggle('unten', r.y < 5); b.classList.toggle('mit', id !== AN.wahl && !!AN.wahl && mitVon(AN.wahl).includes(id));
@@ -1298,7 +1315,7 @@ function ansichtPage(m) {
     if (art === 'schieben') {
       n.x = grenze(l.x + dx); n.y = grenze(l.y + dy);
       if (rasten) {   // Bildmitte, Rand (3 %), Mitte anderer Einblendungen
-        const nah = 7 / box.width * 100, nahY = 7 / box.height * 100, mx = r.x + r.b / 2 - r.px, my = r.y + r.h / 2 - r.py, andere = liste.filter(x => x.id !== id && offen(x.id)).map(x => rechteck(x.id));
+        const nah = 7 / box.width * 100, nahY = 7 / box.height * 100, mx = r.x + r.b / 2 - r.px, my = r.y + r.h / 2 - r.py, andere = liste.filter(x => x.id !== id && offen(x.id) && !(istF(id) && x.id === 's' + id[1])).map(x => rechteck(x.id));
         const suche = (v, z, tol) => z.filter(([p]) => Math.abs(p - v) < tol).sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0];
         const tx = suche(n.x, [[50 - mx, 50], [3 + r.px - r.x, 3], [97 - (r.x + r.b - r.px), 97], ...andere.map(o => [o.x + o.b / 2 - mx, o.x + o.b / 2])], nah), ty = suche(n.y, [[50 - my, 50], [3 + r.py - r.y, 3], [97 - (r.y + r.h - r.py), 97], ...andere.map(o => [o.y + o.h / 2 - my, o.y + o.h / 2])], nahY);
         if (tx) { n.x = grenze(tx[0]); linieX.style.cssText = `display:block;left:${tx[1]}%`; } if (ty) { n.y = grenze(ty[0]); linieY.style.cssText = `display:block;top:${ty[1]}%`; }
@@ -1309,7 +1326,7 @@ function ansichtPage(m) {
       let w = (l.r || 0) + (Math.atan2(e.clientY - zug.mitte.y, e.clientX - zug.mitte.x) - zug.w0) * 180 / Math.PI; w = ((w + 540) % 360) - 180; if (rasten) { const z = Math.round(w / 15) * 15; if (Math.abs(z - w) < 3) w = z; } n.r = w;
     } else {   // Größe: der Griff folgt dem Zeiger, die gegenüberliegende Seite bleibt stehen (auch gedreht)
       const a = (l.r || 0) * Math.PI / 180, X = e.clientX - zug.x0, Y = e.clientY - zug.y0, lx = X * Math.cos(a) + Y * Math.sin(a), ly = -X * Math.sin(a) + Y * Math.cos(a), bw = r.b / 100 * box.width, bh = r.h / 100 * box.height; let vx = 0, vy = 0;
-      if (art === 'ecke' && !istF(id)) { let k = ((bw + sx * lx) * bw + (bh + sy * ly) * bh) / (bw * bw + bh * bh); k = Math.max(.2 / l.s, Math.min(5 / l.s, k)); n.s = l.s * k; vx = sx * (k - 1) * bw / 2; vy = sy * (k - 1) * bh / 2; }
+      if (art === 'ecke' && !istF(id)) { let k = ((bw + sx * lx) * bw + (bh + sy * ly) * bh) / (bw * bw + bh * bh); k = Math.max((istS(id) ? .3 : .2) / l.s, Math.min((istS(id) ? 3 : 5) / l.s, k)); n.s = l.s * k; vx = sx * (k - 1) * bw / 2; vy = sy * (k - 1) * bh / 2; }
       else {
         let nb = Math.max(24, bw + sx * lx), nh = Math.max(16, bh + sy * ly); const fest = istF(id) && l.format && l.format !== 'frei';
         if (art === 'ecke' && fest) { const k = Math.max(nb / bw, 24 / bw); nb = bw * k; nh = bh * k; } else if (fest) n.format = 'frei';
@@ -1318,15 +1335,16 @@ function ansichtPage(m) {
       n.x = grenze(l.x + (vx * Math.cos(a) - vy * Math.sin(a)) / box.width * 100); n.y = grenze(l.y + (vx * Math.sin(a) + vy * Math.cos(a)) / box.height * 100);
     }
     if (zug.mit.length && art === 'schieben') for (const k of ['x', 'y']) { let d = n[k] - l[k]; for (const o of zug.mit) d = Math.max(-o.l[k], Math.min(100 - o.l[k], d)); n[k] = l[k] + d; }   // Abstände bleiben auch am Rand gleich
-    zug.neu = n; if (zug.mit.length) mitBewegen(l, n, art === 'ecke'); setzen(id, istF(id) ? null : n); if (istF(id)) zeichnen(id); detailZeigen();
+    zug.neu = n; if (istF(id)) zeichnen(id); else setzen(id, n); if (zug.mit.length) { mitBewegen(l, n, art === 'ecke'); schilderNach([[id, n], ...Object.entries(zug.mitNeu)]); } detailZeigen();
   }
+  const schilderNach = paare => { for (const [k, w] of paare) if (istS(k)) setzen(k, w); };   // Schilder wandern mit ihrem Fenster, danach genau an ihr Ziel setzen
   function mitBewegen(l, n, groesse) {   // Verbundene um dieselbe Strecke verschieben bzw. um denselben Faktor vergrößern
     const k = !groesse ? 1 : istF(zug.id) ? Math.sqrt((n.b / l.b) * (n.h / l.h)) : n.s / l.s, g = v => Math.max(0, Math.min(100, v));
-    for (const o of zug.mit) { const w = { ...o.l, x: g(n.x + (o.l.x - l.x) * k), y: g(n.y + (o.l.y - l.y) * k) }; if (groesse) { if (istF(o.id)) { w.b = Math.max(3, Math.min(100, o.l.b * k)); w.h = Math.max(3, Math.min(100, o.l.h * k)); } else w.s = Math.max(.2, Math.min(5, o.l.s * k)); } zug.mitNeu[o.id] = w; setzen(o.id, w); }
+    for (const o of zug.mit) { const w = { ...o.l, x: g(n.x + (o.l.x - l.x) * k), y: g(n.y + (o.l.y - l.y) * k) }; if (groesse) { if (istF(o.id)) { w.b = Math.max(3, Math.min(100, o.l.b * k)); w.h = Math.max(3, Math.min(100, o.l.h * k)); } else w.s = Math.max(.2, Math.min(5, o.l.s * k)); } zug.mitNeu[o.id] = w; setzen(o.id, istF(o.id) ? null : w); }
   }
   function ende(e) {
     if (!zug || (e && e.pointerId !== zug.zeiger)) return; const z = zug; linieX.style.display = linieY.style.display = 'none';
-    if (e && e.type === 'pointercancel' && z.neu) { zug = null; for (const o of [z, ...z.mit]) if (!istF(o.id)) setzen(o.id, o.vorher); else zeichnen(o.id); return detailZeigen(); }
+    if (e && e.type === 'pointercancel' && z.neu) { zug = null; for (const o of [z, ...z.mit]) if (istF(o.id)) zeichnen(o.id); for (const o of [z, ...z.mit]) if (!istF(o.id)) setzen(o.id, o.vorher); return detailZeigen(); }
     const alle = [z, ...z.mit]; if (z.neu) alleSpeichern([[z.id, z.neu], ...z.mit.map(o => [o.id, z.mitNeu[o.id]])], alle.map(o => [o.id, o.vorher])).finally(() => { if (zug === z) zug = null; for (const o of alle) zeichnen(o.id); }); if (!z.neu || !alle.some(o => istF(o.id))) zug = null;
   }
   griffe.addEventListener('pointermove', bewegen); griffe.addEventListener('pointerup', ende); griffe.addEventListener('pointercancel', ende);
@@ -1339,7 +1357,7 @@ function ansichtPage(m) {
   function wertSetzen(id, l) {   // Tastatur und Zahlenfelder
     if (tastZeit && tastId !== id) tastFertig(); const alt = lageJetzt(id), mit = mitVon(id); if (!tastZeit) { tastVor = [id, ...mit].map(k => [k, gespeichert(k)]); tastId = id; }
     const neu = { [id]: l }; for (const k of mit) { const o = lageJetzt(k), g = v => Math.max(0, Math.min(100, v)); neu[k] = { ...o, x: g(o.x + l.x - alt.x), y: g(o.y + l.y - alt.y) }; }
-    zug = { id, neu: l, mit: [], mitNeu: neu, zeiger: -1 }; for (const [k, w] of Object.entries(neu)) setzen(k, w); clearTimeout(tastZeit); tastZeit = setTimeout(tastFertig, 350);
+    zug = { id, neu: l, mit: [], mitNeu: neu, zeiger: -1 }; for (const [k, w] of zuerstFenster(Object.entries(neu))) setzen(k, istF(k) ? null : w); clearTimeout(tastZeit); tastZeit = setTimeout(tastFertig, 350);
   }
   function tastFertig() {
     clearTimeout(tastZeit); tastZeit = null; const z = zug, v = tastVor; tastVor = null; if (!z || z.zeiger !== -1) return; zug = null;
@@ -1347,22 +1365,64 @@ function ansichtPage(m) {
     alleSpeichern(Object.entries(z.mitNeu), v);
   }
 
+  // Ein/Aus im Stream, immer hochkant und quer zusammen: [Knopf wie am Tablet, Zustand, möglich?] oder eine Einstellung
+  const LIVE = { logo: ['logo', 'logo', 'logoMoeglich'], ziel: ['ziel', 'ziel'], chat: ['chat', 'chat'], sp: ['streamprint', 'streamprint'], glas: ['glas', 'glas'], top: ['top', 'top'], discord: ['discord', 'discord', 'discordMoeglich'], f1: ['fenster', 1], f2: ['fenster2', 2], f3: ['fenster3', 3], mon: ['monitor', 'monitor'], silv: ['silvester:uhr', 'silvUhr'] };
+  const LIVE_FELD = { banner: S.vorne.logoBild ? 'logoSlogans' : 'bannerAn', name: 'nameAn' };
+  function liveKnopf(x, id) {
+    const F = S.fensterSicht || {}, L = LIVE[x.id], feld = LIVE_FELD[x.id]; if (!feld && (!L || (L[2] && !F[L[2]]))) return null; const an = feld ? S.vorne[feld] !== false : !!F[L[1]];
+    return h('button', { class: 'ea' + (an ? ' an' : ''), ...(id ? { id } : {}), role: 'switch', 'aria-checked': String(an), 'aria-label': x.name + ' im Stream', title: (an ? 'Ausschalten' : 'Einschalten') + ' im Stream, hochkant und quer', onclick: async e => {
+      e.stopPropagation(); e.currentTarget.disabled = true; if (feld) queueSave('vorne', feld, !an); else await schalten(L[0], x.name);
+      if (!feld) S.fensterSicht = (await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()).catch(() => S)).fensterSicht; const jetzt = feld ? !an : !!S.fensterSicht[L[1]]; if (buehne.isConnected && jetzt !== offen(x.id)) umschalten(x.id, jetzt, true); else if (buehne.isConnected) { listeZeigen(); detailZeigen(); } } }, an ? 'an' : 'aus');
+  }
   // ---- Liste und Werte ----
   function listeZeigen() {
-    const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–'), kn = AN.kette[AN.format].includes(x.id), kette = h('button', { class: 'an-kette' + (kn ? ' an' : ''), 'aria-pressed': String(kn), 'aria-label': x.name + (kn ? ' nicht mehr verbinden' : ' mit anderen verbinden'), title: 'Verbundene Teile (🔗) bewegen sich zusammen', onclick: e => { e.stopPropagation(); const K = AN.kette[AN.format]; if (kn) K.splice(K.indexOf(x.id), 1); else K.push(x.id); anKetteMerken(); alleZeichnen(); listeZeigen(); } }, '🔗');
-      return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name), kette, auge); };
+    const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', ...(istS(x.id) && !schildHat(x.id) ? { disabled: '' } : {}), onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–'), kn = AN.kette[AN.format].includes(x.id), kette = h('button', { class: 'an-kette' + (kn ? ' an' : ''), 'aria-pressed': String(kn), 'aria-label': x.name + (kn ? ' nicht mehr verbinden' : ' mit anderen verbinden'), title: 'Verbundene Teile (🔗) bewegen sich zusammen', onclick: e => { e.stopPropagation(); const K = AN.kette[AN.format]; if (kn) K.splice(K.indexOf(x.id), 1); else K.push(x.id); anKetteMerken(); alleZeichnen(); listeZeigen(); } }, '🔗');
+      return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name + (istS(x.id) && !schildHat(x.id) ? ' (kein Text)' : '')), liveKnopf(x), kette, auge); };
     const t = (n, l) => (l.length ? [h('h3', {}, n), ...l.map(zeile)] : []);
-    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Fenster im Hintergrund', liste.filter(x => istF(x.id))), h('p', { class: 'hint' }, '🔗 an zwei oder mehr Teilen: Schieben und Eckengriffe gelten für alle verbundenen. Oben mit einem Häkchen abschaltbar.'), h('p', { class: 'hint' }, 'Das Auge blendet nur hier in der Ansicht aus. Im Stream schaltest du am Tablet.'));
+    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id) && !istS(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Kameras & Fenster', liste.filter(x => istF(x.id) || istS(x.id))), h('p', { class: 'hint' }, '🔗 an zwei oder mehr Teilen: Schieben und Eckengriffe gelten für alle verbundenen. Oben mit einem Häkchen abschaltbar.'), h('p', { class: 'hint' }, '„an/aus“ schaltet im Stream, immer für hochkant und quer zusammen. Das Auge blendet nur hier in der Ansicht aus.'));
   }
-  function umschalten(id, an) { AN.zu[AN.format][id] = !an; if (!istF(id)) api.zeige(id, an); if (!an && AN.wahl === id) AN.wahl = ''; alleZeichnen(); listeZeigen(); detailZeigen(); }
+  function umschalten(id, an, bleibt) { AN.zu[AN.format][istS(id) ? fZu(id) : id] = !an; if (!istF(id) && !istS(id)) api.zeige(id, an); if (!an && !bleibt && (AN.wahl === id || (istF(id) && AN.wahl === 's' + id[1]) || (istS(id) && AN.wahl === fZu(id)))) AN.wahl = ''; alleZeichnen(); listeZeigen(); detailZeigen(); }
   function detailZeigen() {
     const x = liste.find(y => y.id === AN.wahl); if (!x) { detail.replaceChildren(h('b', {}, 'Nichts ausgewählt'), h('p', { class: 'hint' }, 'Tippe im Bild oder in der Liste etwas an.')); return; } if (detail.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName) && !zug) return;
     const l = lageJetzt(x.id), feld = (name, k, faktor, min, max, einheit) => { const i = h('input', { type: 'number', value: String(Math.round(l[k] * faktor * 10) / 10), min, max, step: '0.5' }); i.onchange = () => { const v = Number(i.value); if (i.value === '' || !Number.isFinite(v)) return; i.blur(); wertSetzen(x.id, { ...lageJetzt(x.id), [k]: Math.max(min, Math.min(max, v)) / faktor, ...(istF(x.id) && x.id !== 'mon' && k === 'h' ? { format: 'frei' } : {}) }); }; return h('label', { class: 'an-wert' }, h('span', {}, name), i, h('small', {}, einheit)); };
+    if (istS(x.id)) return schildDetail(x, feld);
     const nurSzene = AN.szene && /^f[123]$/.test(x.id), eigen = nurSzene ? !!szEintrag(x.id) : istF(x.id) || !!(S.lagen[AN.format] || {})[x.id];
-    detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
+    detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), ...(!istF(x.id) && liveKnopf(x) ? [h('div', { class: 'an-live', style: 'margin-top:10px' }, h('b', {}, 'Jetzt im Stream'), liveKnopf(x, 'anLive'))] : []), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
       ...(x.id !== 'silv' ? [auftrittFeld(x)] : []), ...(x.id === 'mon' ? [h('div', { class: 'tabs' }, ...[[true, 'Ecken einzeln (schräg)'], [false, 'Ecken zusammen (Größe)']].map(([w, t]) => h('button', { class: AN.eckenEinzeln === w ? 'on' : '', onclick: () => { AN.eckenEinzeln = w; zeichnen('mon'); detailZeigen(); } }, t))), h('button', { class: 'b', onclick: () => wertSetzen('mon', { ...lageJetzt('mon'), e: [0, 0, 0, 0, 0, 0, 0, 0] }) }, 'Gerade ausrichten')] : []),
-      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Hintergründe & Spiele“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Loch im Hintergrund. Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []),
+      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Hintergründe & Spiele“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []), ...(istF(x.id) ? [fensterFeld(x)] : []),
       h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: async () => { const v = gespeichert(x.id); if (!istF(x.id)) setzen(x.id, null); await speichern(x.id, null, v); detailZeigen(); } }, nurSzene ? 'Wie allgemein' : 'Auf Standard'));
+  }
+
+  // ---- Kamera-Fenster und Schilder: alles, was es dazu einzustellen gibt ----
+  const waehler = (id, werte, wert, fn) => { const s = h('select', { id }, ...werte.map(([v, t]) => h('option', { value: v }, t))); s.value = wert; s.onchange = () => { const v = s.value; s.blur(); fn(v); }; return s; };
+  const schildText = n => { const i = h('input', { type: 'text', id: 'anSchildText', maxlength: 60, value: S.hinten[n + 'Schild'] || '', placeholder: 'leer = kein Schild' }); i.oninput = () => { HI.werte({ [n + 'Schild']: i.value }); zeichnen('s' + n[1]); }; i.onchange = () => { i.blur(); fensterSpeichern(n, { Schild: i.value }).then(listeZeigen); }; return h('label', {}, 'Text', i); };
+  // OBS-Quelle an das Fenster binden: geht mit ihm an und aus und zieht bei Lage und Größe mit
+  function obsZeile(id, quellen) {
+    const k = AN_OBS[id], liste = quellen ? quellen.split(' + ') : [], bekannt = (S.obsStatus || {}).status === 'verbunden' ? S.obsStatus.quellen || [] : [], link = h('button', { class: 'b', onclick: () => go('obs') }, quellen ? 'Ändern' : 'Zuordnen');
+    if (!bekannt.length) return [h('div', { class: 'an-live' }, h('span', {}, '🎥 ' + (quellen || 'Keine OBS-Quelle zugeordnet')), link)];
+    const wahl = waehler('anObs', [['', 'keine'], ...[...new Set([...bekannt, ...liste.slice(0, 1)])].map(n => [n, n])], liste[0] || '', async v => { const neu = [v, ...liste.slice(1).filter(n => n !== v)].filter(Boolean).join('\n'), r = await post('/api/obs/quellen', { quellen: { [k]: neu } }).catch(() => null); if (!r || !r.ok) return toast('Speichern hat nicht geklappt', 'warn'); S.obs.quellen = (await r.json()).quellen; toast(v ? '„' + v + '“ hängt jetzt an diesem Fenster' : 'Keine OBS-Quelle mehr zugeordnet'); detailZeigen(); });
+    return [h('label', {}, 'OBS-Quelle', wahl), liste.length > 1 ? h('div', { class: 'an-live' }, h('span', {}, 'dazu: ' + liste.slice(1).join(' + ')), link) : null, id !== 'mon' && quellen && S.obs.lage === false ? h('p', { class: 'hint warntext' }, 'Die Quelle zieht nicht mit, weil „Lage & Größe in OBS mitführen“ unter „OBS & Fenster-Quellen“ aus ist.') : null].filter(Boolean);
+  }
+  function fensterFeld(x) {
+    const id = x.id, mon = id === 'mon', H2 = S.hinten, quellen = String((S.obs.quellen || {})[AN_OBS[id]] || '').split('\n').filter(Boolean).join(' + ');
+    const kopf = [h('div', { class: 'an-live' }, h('b', {}, 'Jetzt im Stream'), liveKnopf(x, 'anLive')), ...obsZeile(id, quellen)];
+    if (mon) return h('div', { class: 'an-auftritt' }, ...kopf, h('button', { class: 'b', onclick: () => go('hinten', 'mon') }, 'Titel, Anzahl, Schrift …'));
+    const F = SCHEMA.hinten, q = quer && H2[id + 'QuerEigen'] !== false ? 'Q' : '', farbe = n => { const i = h('input', { type: 'color', value: H2[id + 'Farbe' + n] || '#ffffff', 'aria-label': 'Rahmenfarbe ' + n }); i.oninput = () => HI.werte({ [id + 'Farbe' + n]: i.value }); i.onchange = () => { i.blur(); fensterSpeichern(id, { ['Farbe' + n]: i.value }); }; return i; };
+    const rahmenAn = h('input', { type: 'checkbox', id: 'anRahmen' }); rahmenAn.checked = H2[id + 'Rahmen'] !== false; rahmenAn.onchange = () => { rahmenAn.blur(); fensterSpeichern(id, { Rahmen: rahmenAn.checked }); };
+    const rund = h('input', { type: 'range', id: 'anRund', min: 0, max: 200, step: 1, value: num(H2[id + 'Rund'], 24) }); rund.oninput = () => HI.werte({ [id + 'Rund']: Number(rund.value) }); rund.onchange = () => { rund.blur(); fensterSpeichern(id, { Rund: Number(rund.value) }); };
+    return h('div', { class: 'an-auftritt' }, ...kopf,
+      h('label', {}, 'Von selbst', waehler('anFWann', Object.entries(F[id + 'Wann'].options), H2[id + q + 'Wann'] || 'aus', v => fensterSpeichern(id, { Wann: v }))),
+      h('label', {}, 'Form', waehler('anFormat', Object.entries(F[id + 'Format'].options).map(([v, t]) => [v, v === 'frei' ? 'frei' : t]), lageJetzt(id).format || 'frei', v => { wertSetzen(id, { ...lageJetzt(id), format: v }); tastFertig(); })),
+      h('label', {}, 'Rahmen', h('span', { class: 'an-farben' }, rahmenAn, farbe(1), farbe(2), farbe(3))), h('label', {}, 'Ecken', rund), h('label', {}, 'Schild', h('button', { class: 'b', id: 'anZumSchild', onclick: () => waehlen('s' + id[1]) }, schildHat('s' + id[1]) ? 'Schild bearbeiten' : 'Schild anlegen')),
+      h('p', { class: 'hint' }, '„Von selbst“ heißt: ohne dass du den Schalter antippst. Lage, Größe, „Von selbst“ und Lage des Schilds gelten nur für ' + (quer ? 'quer' : 'hochkant') + '. Rahmen, Farben, Ecken und Text gelten für beide Bilder.'));
+  }
+  function schildDetail(x, feld) {
+    const n = fZu(x.id), da = schildHat(x.id), vor = SCHEMA.hinten, eigen = ['Pos', 'X', 'Y', 'Groesse'].some(k => S.hinten[schildK(x.id) + k] !== vor[schildK(x.id) + k].value), setz = w => { AN.zurueck.push([[x.id, gespeichert(x.id)]]); undo.disabled = false; fensterSpeichern(n, w); };
+    detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), h('div', { class: 'an-auftritt' }, schildText(n)),
+      ...(da ? [h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), feld('Größe', 's', 100, 30, 300, '%')),
+        h('div', { class: 'tabs', id: 'anSchildPos' }, ...[['links', 'Links'], ['mitte', 'Mitte'], ['rechts', 'Rechts']].map(([v, t]) => h('button', { onclick: () => setz({ SchildPos: v, SchildX: 0, SchildY: 0 }) }, t)))] : []),
+      h('p', { class: 'hint' }, 'Das Schild hängt an seinem Fenster und wandert mit. Links, Mitte und Rechts setzen es wieder oben ans Fenster. Lage und Größe gelten nur für ' + (quer ? 'quer' : 'hochkant') + ', der Text für beide Bilder.'),
+      h('button', { class: 'b', onclick: () => waehlen(n) }, 'Zum Fenster'), ' ', h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: () => setz({ SchildPos: null, SchildX: null, SchildY: null, SchildGroesse: null }) }, 'Auf Standard'));
   }
 
   // ---- Auftritt: wie und wann erscheint sie? ----
@@ -1382,13 +1442,14 @@ function ansichtPage(m) {
       h('p', { class: 'hint' }, x.id === 'top' ? 'Wechsel und Pause stellst du unter „Einblendungen“ → „Top-Listen“ ein.' : x.id === 'ziel' && !a.alle ? 'Mehrere Ziele im Wechsel legst du unter „Animationen & Einblendungen“ → „Tagesziel“ an.' : x.id === 'tafel' ? 'Den Abstand stellst du unter „Glücksrad & Mitmachen“ ein.' : !takt ? 'Kommt von selbst, sobald etwas passiert.' : a.alle ? 'Der Schalter am Tablet muss dafür an sein.' + (['sp', 'glas'].includes(x.id) ? ' Kommt etwas Neues, erscheint es sofort.' : '') : ''), h('button', { class: 'b', onclick: () => api.probe(x.id, a.art, a.dauer) }, '▶ Ansehen'));
   }
 
-  rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; if (!a) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
-    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER.map(([id, name, ico]) => ({ id, name, ico }))]; AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])]));
+  AN.melden = () => { if (buehne.isConnected && api && !zug) { listeZeigen(); detailZeigen(); } };
+  rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; HI = (hinter.contentWindow && hinter.contentWindow.MM_HINTEN) || null; if (!a || !HI) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
+    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER.flatMap(([id, name, ico]) => [{ id, name, ico }, ...(id === 'mon' ? [] : [{ id: 's' + id[1], name: 'Schild: ' + name, ico: '🪧' }])])]; HI.spiel(sp.id ? sp : null); AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])])); if (AN.zeigen) { AN.zeigen = false; const id = AN.wahl; if (!liste.some(x => x.id === id)) AN.wahl = ''; else AN.zu[AN.format][id] = false; }
     for (const x of a.liste()) a.zeige(x.id, x.da && offen(x.id)); griffe.replaceChildren();
     for (const x of liste) {
       const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; if (x.id === 'mon') { const n = 'http://www.w3.org/2000/svg', v = document.createElementNS(n, 'svg'); v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('class', 'an-vier'); v.append(document.createElementNS(n, 'polygon')); b.classList.add('vier'); b.prepend(v, h('div', { class: 'an-probe' }, '🏆 Danke an euch!', h('br'), 'Anna · 5× Rose', h('br'), 'Ben · 100 Bits')); } b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));
       const griff = (k, art, sx, sy, t) => { const g = h('i', { class: 'an-griff ' + k, title: t }); g.addEventListener('pointerdown', e => start(e, x.id, art, sx, sy)); b.append(g); };
-      for (const [k, sx, sy] of [['ol', -1, -1], ['or', 1, -1], ['ul', -1, 1], ['ur', 1, 1]]) griff(k, 'ecke', sx, sy, 'Größe'); const seiten = istF(x.id) ? 'bh' : x.kasten || ''; if (seiten.includes('b')) { griff('l', 'seite', -1, 0, 'Breite'); griff('r', 'seite', 1, 0, 'Breite'); } if (seiten.includes('h')) { griff('o', 'seite', 0, -1, 'Höhe'); griff('u', 'seite', 0, 1, 'Höhe'); } if (!istF(x.id)) griff('dreh', 'drehen', 0, 0, 'Drehen');
+      for (const [k, sx, sy] of [['ol', -1, -1], ['or', 1, -1], ['ul', -1, 1], ['ur', 1, 1]]) griff(k, 'ecke', sx, sy, 'Größe'); const seiten = istF(x.id) ? 'bh' : x.kasten || ''; if (seiten.includes('b')) { griff('l', 'seite', -1, 0, 'Breite'); griff('r', 'seite', 1, 0, 'Breite'); } if (seiten.includes('h')) { griff('o', 'seite', 0, -1, 'Höhe'); griff('u', 'seite', 0, 1, 'Höhe'); } if (!istF(x.id) && !istS(x.id)) griff('dreh', 'drehen', 0, 0, 'Drehen');
       if (x.id === 'mon') for (let i = 0; i < 4; i++) { const g = h('i', { class: 'an-griff vier', title: 'Ecke ziehen' }); g.addEventListener('pointerdown', e => start(e, 'mon', 'vier', i)); b.append(g); }
       boxen[x.id] = b; griffe.append(b);
     }

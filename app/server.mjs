@@ -5,7 +5,7 @@
 import { discordAdresse, einladungHolen } from './discord.mjs';
 import { qrCode } from './qr.mjs';
 import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
-import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
+import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, fensterWerte, JE_FORMAT, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
 import { startklar } from './startklar.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
@@ -1375,6 +1375,16 @@ const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status
 // Eigene Lage der Fenster 1–3 je OBS-Szene (Bildschirm-Ansicht → „Gilt für“); ohne Eintrag gilt die allgemeine Lage. Es zählt die laufende Szene der Hauptleinwand.
 if (!Array.isArray(saved.szenenLagen)) saved.szenenLagen = [];
 const szenenLage = (szene, fmt) => ((szene && saved.szenenLagen.find(x => x.szene === szene)) || {})[fmt] || {};
+// Eine Hintergrund-Einstellung setzen (gleich der Vorgabe = nicht speichern)
+function hintenSetzen(k, w) { const std = defaultsFor(saved.profil, 'hinten'); if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; }
+// Quer lief bisher „wie hochkant“ → Werte übernehmen, ab jetzt eigene
+function querLoesen(id) { const h = settingsFor('hinten'); if (h[id + 'QuerEigen'] !== false) return; for (const k of ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format']) hintenSetzen(id + 'Q' + k, h[id + k]); hintenSetzen(id + 'QuerEigen', true); }
+// 27.12.2026: Schilder haben je Format eine eigene Lage. Was bisher für beide galt, einmal für quer übernehmen, damit sich nichts verschiebt.
+if (!saved.schildQuer) {
+  const z = saved.profile.michamodus.hinten || {};
+  for (const n of [1, 2, 3]) for (const k of ['SchildPos', 'SchildX', 'SchildY']) if (z['f' + n + k] !== undefined && z['f' + n + 'Q' + k] === undefined) z['f' + n + 'Q' + k] = z['f' + n + k];
+  saved.schildQuer = true;
+}
 const flageInfo = () => ({ hoch: szenenLage(obs.aktuell, 'hoch'), quer: szenenLage(obs.aktuell, 'quer') });
 let flageStand = '';
 function flageMelden() {
@@ -2531,6 +2541,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/verlauf' && req.method === 'GET') return json(res, 200, { version: VERSION, gesehen: saved.neuGesehen, neu: neuSeit(saved.neuGesehen).map(x => x.version), verlauf: VERLAUF });
     if (p === '/api/verlauf' && req.method === 'POST') { saved.neuGesehen = VERSION; saveSettings(); return json(res, 200, { ok: true }); }   // „Verstanden“ – die Version bestimmt der Server
+    if (p === '/api/fenster' && req.method === 'POST') {   // Schild, Rahmen und „wann zu sehen“ eines Fensters, gilt sofort ohne Neuladen
+      const b = JSON.parse((await body(req, 5000)).toString() || '{}'), fmt = ['hoch', 'quer'].includes(b.format) ? b.format : '', id = String(b.id || ''), w = fensterWerte(b.werte);
+      if (!fmt || !/^f[123]$/.test(id) || !w) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
+      const std = defaultsFor(saved.profil, 'hinten'); if (fmt === 'quer' && 'Wann' in w) querLoesen(id);
+      for (const [k, v] of Object.entries(w)) { const key = id + (fmt === 'quer' && JE_FORMAT.includes(k) ? 'Q' : '') + k; hintenSetzen(key, v === null ? std[key] : v); }
+      saveSettings(); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']); if ('Wann' in w) fensterMelden();
+      return json(res, 200, { ok: true, hinten: settingsFor('hinten'), fensterSicht: fensterSicht() });
+    }
     if (p === '/api/lage' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
       if (!fmt || !(TEILE.includes(id) || FENSTER_TEILE.includes(id) || id === 'alle')) return json(res, 400, { ok: false, fehler: 'Unbekannte Einblendung' });
@@ -2547,8 +2565,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (TEILE.includes(id)) { if (l) saved.lagen[fmt][id] = l; else delete saved.lagen[fmt][id]; }
         else {   // Kamera-Fenster und Wand-Monitor: normale Hintergrund-Einstellungen, damit OBS die Quelle darunter mitführt
-          const quer = fmt === 'quer', n = quer ? id + 'Q' : id, h = settingsFor('hinten'), std = defaultsFor(saved.profil, 'hinten'), setze = (k, w) => { if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; };
-          if (quer && id !== 'mon' && h[id + 'QuerEigen'] === false) { for (const k of ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format']) setze(n + k, h[id + k]); setze(id + 'QuerEigen', true); }
+          const quer = fmt === 'quer', n = quer ? id + 'Q' : id, std = defaultsFor(saved.profil, 'hinten'), setze = hintenSetzen;
+          if (quer && id !== 'mon') querLoesen(id);
           for (const [k, w] of l ? [['X', l.x], ['Y', l.y], ['Breite', l.b], ['Hoehe', l.h], ...(l.format ? [['Format', l.format]] : []), ...(l.e ? [['Ecken', l.e.join(' ')]] : [])] : ['X', 'Y', 'Breite', 'Hoehe', 'Format', 'Ecken'].map(k => [k, std[n + k]])) setze(n + k, w);
           clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']);
         }

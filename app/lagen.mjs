@@ -23,3 +23,14 @@ export function lagePruefen(id, l) {
   if (KASTEN.includes(id)) for (const [k, min] of [['b', 5], ['h', 4]]) { const v = zahl(l[k], min, 100); if (v !== null) o[k] = v; }
   return o;
 }
+// Alles andere an einem Fenster (Schild, Rahmen, wann zu sehen) aus der Bildschirm-Ansicht. null = Vorgabe. Unbekanntes oder Falsches → ganze Angabe abgelehnt
+const F_WERT = {
+  Wann: v => (['aus', 'immer', 'party', 'zocken'].includes(v) ? v : null), SchildPos: v => (['links', 'mitte', 'rechts'].includes(v) ? v : null), SchildX: v => zahl(v, -2000, 2000), SchildY: v => zahl(v, -100, 100), SchildGroesse: v => zahl(v, 30, 300),
+  Schild: v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60) : null), Rahmen: v => (typeof v === 'boolean' ? v : null), Rund: v => zahl(v, 0, 200, 0), ...Object.fromEntries([1, 2, 3].map(n => ['Farbe' + n, v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null)])),
+};
+export const JE_FORMAT = ['Wann', 'SchildPos', 'SchildX', 'SchildY', 'SchildGroesse'];   // hochkant und quer getrennt, der Rest gilt für beide
+export function fensterWerte(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w) || !Object.keys(w).length) return null; const o = {};
+  for (const [k, v] of Object.entries(w)) { if (!Object.hasOwn(F_WERT, k)) return null; o[k] = v === null ? null : F_WERT[k](v); if (v !== null && o[k] === null) return null; }
+  return o;
+}

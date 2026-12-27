@@ -99,7 +99,7 @@ body.leicht .frame, body.leicht .frame-glow { animation: none; }
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
     Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
-    if (ANSICHT) Overlay.data.lautstaerke = 0;
+    if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
     start(); if (ANSICHT) return;
     let busy = () => window.MM && window.MM.busy && window.MM.busy();
     function connect() {
@@ -224,12 +224,16 @@ const WIN = [1, 2, 3].map(n => {
   const eigen = () => (szenenLagen[QUER ? 'quer' : 'hoch'] || {})['f' + n];
   const g = k => LAGE_WERT[k] && eigen() ? eigen()[LAGE_WERT[k]] : (QUER && D['f' + n + 'QuerEigen'] !== false && QK.includes(k) && D['f' + n + 'Q' + k] !== undefined && D['f' + n + 'Q' + k] !== '') ? D['f' + n + 'Q' + k] : D['f' + n + k];
   const frame = document.getElementById('frame' + n), tag = document.getElementById('tag' + n);
-  frame.style.setProperty('--f1', g('Farbe1') || '#00e5ff'); frame.style.setProperty('--f2', g('Farbe2') || '#7c4dff'); frame.style.setProperty('--f3', g('Farbe3') || '#ff3d7f');
-  frame.style.setProperty('--r', num(g('Rund'), 24) + 'px');
-  tag.style.setProperty('--f1', g('Farbe1') || '#00e5ff'); tag.style.setProperty('--f2', g('Farbe2') || '#7c4dff');
-  tag.textContent = g('Schild') || '';
-  return { n, g, frame, tag, t: 0 };
+  const sch = k => D['f' + n + (QUER ? 'Q' : '') + 'Schild' + k];   // Lage und Größe des Schilds: hochkant und quer getrennt
+  return { n, g, sch, frame, tag, t: 0 };
 });
+function stile() {
+  for (const { g, frame, tag } of WIN) {
+    for (const [i, std] of ['#00e5ff', '#7c4dff', '#ff3d7f'].entries()) { const f = g('Farbe' + (i + 1)) || std; frame.style.setProperty('--f' + (i + 1), f); if (i < 2) tag.style.setProperty('--f' + (i + 1), f); }
+    frame.style.setProperty('--r', num(g('Rund'), 24) + 'px'); tag.textContent = g('Schild') || '';
+  }
+}
+stile();
 // Schildgröße: hochkant kleiner (schmales Bild), einstellbar in Prozent je Format
 const SCHILD_PX = innerHeight * (QUER ? 0.026 : 0.017) * num(QUER ? D.schildGroesseQuer : D.schildGroesse, 100) / 100;
 // Wand-Monitor
@@ -274,6 +278,11 @@ function rect(w) {
   return { x: cv.width * num(w.g('X'), 50) / 100 - W / 2, y: cv.height * num(w.g('Y'), 40) / 100 - H / 2, w: W, h: H };
 }
 let last = performance.now();
+// Ausgangspunkt des Schilds (Mitte waagrecht, Oberkante) ohne Verschiebung
+function schildAnker(w, r) {
+  const pos = w.sch('Pos') || 'mitte', tagW = w.tag.offsetWidth || 0;
+  return { x: pos === 'links' ? r.x + tagW / 2 + 12 : pos === 'rechts' ? r.x + r.w - tagW / 2 - 12 : r.x + r.w / 2, y: r.y - (w.tag.offsetHeight || 40) - 10 };
+}
 
 const rr = (x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); const f = v => v.toFixed(1);
   return `M${f(x + r)} ${f(y)}H${f(x + w - r)}A${r} ${r} 0 0 1 ${f(x + w)} ${f(y + r)}V${f(y + h - r)}A${r} ${r} 0 0 1 ${f(x + w - r)} ${f(y + h)}H${f(x + r)}A${r} ${r} 0 0 1 ${f(x)} ${f(y + h - r)}V${f(y + r)}A${r} ${r} 0 0 1 ${f(x + r)} ${f(y)}Z`; };
@@ -283,9 +292,8 @@ function spielen(v, an) {
   else if (!an && !v.paused) v.pause();
 }
 const tempo = id => { const a = ((window.MM_AUFTRITT || {})[QUER ? 'quer' : 'hoch'] || {})[id]; return a && Number(a.dauer) > 0 ? Math.min(5, a.dauer) * 1000 : 0; };   // aus der Bildschirm-Ansicht
-function draw(now) {
-  requestAnimationFrame(draw);
-  const dt = Math.min(100, now - last); last = now;
+function draw(now) { requestAnimationFrame(draw); const dt = Math.min(100, now - last); last = now; malen(dt); }
+function malen(dt) {
   const target = mode === 'zocken' ? 1 : 0;
   if (t !== target) t = target > t ? Math.min(1, t + dt / DUR) : Math.max(0, t - dt / DUR);
   for (const w of WIN) { const tw = want(w) ? 1 : 0, du = tempo('f' + w.n) || DUR; if (w.t !== tw) w.t = tw > w.t ? Math.min(1, w.t + dt / du) : Math.max(0, w.t - dt / du); }
@@ -309,14 +317,13 @@ function draw(now) {
     const shown = s > 0.97;
     Object.assign(w.frame.style, { left: r.x - 6 + 'px', top: r.y - 6 + 'px', width: r.w + 'px', height: r.h + 'px' });
     w.frame.classList.toggle('show', shown && w.g('Rahmen') !== false);
-    // Schild: links/Mitte/rechts am Fenster + Feinverschiebung (in % der Fensterbreite bzw. Bildhöhe)
-    // Schild nie breiter als das Fenster (sonst überlappen zwei Fenster nebeneinander) – Schrift passt sich an
-    w.tag.style.fontSize = SCHILD_PX + 'px'; const natW = w.tag.offsetWidth || 0;
-    if (natW > r.w - 8 && natW > 0) w.tag.style.fontSize = (SCHILD_PX * (r.w - 8) / natW).toFixed(1) + 'px';
-    const pos = w.g('SchildPos') || 'mitte', tagW = w.tag.offsetWidth || 0;
-    const bx = pos === 'links' ? r.x + tagW / 2 + 12 : pos === 'rechts' ? r.x + r.w - tagW / 2 - 12 : r.x + r.w / 2;
-    w.tag.style.left = Math.max(tagW / 2 + 4, Math.min(cv.width - tagW / 2 - 4, bx + r.w * num(w.g('SchildX'), 0) / 100)) + 'px';
-    w.tag.style.top = Math.max(8, r.y - (w.tag.offsetHeight || 40) - 10 + cv.height * num(w.g('SchildY'), 0) / 100) + 'px';
+    // Schild: links/Mitte/rechts am Fenster + Verschiebung (in % der Fensterbreite bzw. Bildhöhe). Bei 100 % nie breiter als das Fenster
+    // (sonst überlappen zwei Fenster nebeneinander), die eigene Größe des Schilds kommt danach dazu
+    const gr = Math.max(.3, Math.min(3, num(w.sch('Groesse'), 100) / 100)); w.tag.style.fontSize = SCHILD_PX + 'px'; w.tag.style.padding = ''; const natW = w.tag.offsetWidth || 0;
+    w.tag.style.fontSize = (natW > r.w - 8 && natW > 0 ? SCHILD_PX * (r.w - 8) / natW : SCHILD_PX) * gr + 'px'; if (gr !== 1) w.tag.style.padding = .4 * gr + 'vh ' + 2 * gr + 'vh';
+    const a = schildAnker(w, r), tagW = w.tag.offsetWidth || 0;
+    w.tag.style.left = Math.max(tagW / 2 + 4, Math.min(cv.width - tagW / 2 - 4, a.x + r.w * num(w.sch('X'), 0) / 100)) + 'px';
+    w.tag.style.top = Math.max(8, Math.min(cv.height - (w.tag.offsetHeight || 40) - 8, a.y + cv.height * num(w.sch('Y'), 0) / 100)) + 'px';
     w.tag.classList.toggle('show', shown && !!w.g('Schild'));
     if (shown && w.g('Schild') && !tagW) letzterStand = '';  // Schildbreite erst nach dem Einblenden bekannt
   }
@@ -429,7 +436,27 @@ if (window.Overlay) Overlay.on('overlaycontent', d => {
   if (c.startsWith('spiel:')) { try { setSpiel(JSON.parse(c.slice(6))); } catch (e) {} }
   if (c.startsWith('musik:')) { try { setMusik(JSON.parse(c.slice(6))); } catch (e) {} }
 });
-if (window.Overlay) Overlay.on('lage', () => { letzterStand = ''; });   // Fenster in der Bildschirm-Ansicht verschoben
+if (window.Overlay) Overlay.on('lage', () => { stile(); letzterStand = ''; });   // Fenster in der Bildschirm-Ansicht verschoben
 window.MMBG = { setMode };
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { letzterStand = ''; });   // Schildbreite stimmt erst mit der geladenen Schrift
+// Bildschirm-Ansicht im Studio (?ansicht=1): zeigt die echten Fenster, Rahmen und Schilder als Standbild ohne Ton
+if (/[?&]ansicht=1/.test(location.search)) {
+  const neu = () => { letzterStand = ''; malen(0); }, P = 'Schild', q = QUER ? 'Q' : '', rund = v => Math.round(v * 100) / 100, W = n => WIN[n - 1];
+  spielen = v => { if (!v.paused) v.pause(); }; vP.pause(); vP.removeAttribute('autoplay');
+  window.MM_HINTEN = {
+    spiel(sp) { curSpiel = sp; mode = 'zocken'; t = 1; const src = (sp && pick(sp.video, sp.videoQuer)) || zockDefault; if (src) { vZ.preload = 'auto'; vZ.src = src + '#t=1.2'; } neu(); },
+    fenster(n, offen, l) { zwang[n] = !!offen; W(n).t = offen ? 1 : 0; if (l) (szenenLagen[QUER ? 'quer' : 'hoch'] ||= {})['f' + n] = { x: l.x, y: l.y, b: l.b, h: l.h, format: 'frei' }; neu(); },
+    werte(w) { Object.assign(D, w); stile(); neu(); },
+    mass(n) { const e = W(n).tag, b = e.offsetWidth, h = e.offsetHeight, x = parseFloat(e.style.left) || 0, y = parseFloat(e.style.top) || 0; return { x: (x - b / 2) / cv.width * 100, y: y / cv.height * 100, b: b / cv.width * 100, h: h / cv.height * 100, lage: { x: x / cv.width * 100, y: (y + h / 2) / cv.height * 100, s: num(W(n).sch('Groesse'), 100) / 100 } }; },
+    // Schild mit der Mitte auf x/y (in % des Bildes) setzen; liefert die Werte zum Speichern
+    schild(n, l) {
+      const w = W(n), k = 'f' + n + q + P, r = rect(w); D[k + 'Groesse'] = rund(Math.max(30, Math.min(300, l.s * 100))); neu();
+      const a = schildAnker(w, r), b = w.tag.offsetWidth, h = w.tag.offsetHeight, x = Math.max(b / 2 + 4, Math.min(cv.width - b / 2 - 4, l.x / 100 * cv.width)), y = Math.max(8, Math.min(cv.height - h - 8, l.y / 100 * cv.height - h / 2));
+      D[k + 'X'] = rund(Math.max(-2000, Math.min(2000, (x - a.x) / r.w * 100))); D[k + 'Y'] = rund(Math.max(-100, Math.min(100, (y - a.y) / cv.height * 100))); neu();
+      return { SchildX: D[k + 'X'], SchildY: D[k + 'Y'], SchildGroesse: D[k + 'Groesse'] };
+    },
+  };
+  window.MM_HINTEN.spiel(null);
+}
 
 });</script></body></html>

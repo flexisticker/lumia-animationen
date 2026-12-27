@@ -406,8 +406,7 @@
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f1",
-    "f1q"
+    "f1"
    ]
   },
   "order": 22.1
@@ -417,16 +416,15 @@
   "label": "Schild feiner verschieben (links − / rechts +)",
   "value": 0,
   "options": {
-   "min": -50,
-   "max": 50,
+   "min": -2000,
+   "max": 2000,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f1",
-    "f1q"
+    "f1"
    ]
   },
   "order": 22.2
@@ -436,19 +434,36 @@
   "label": "Schild höher/tiefer (− = höher)",
   "value": 0,
   "options": {
-   "min": -30,
-   "max": 30,
+   "min": -100,
+   "max": 100,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f1",
-    "f1q"
+    "f1"
    ]
   },
   "order": 22.3
+ },
+ "f1SchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f1"
+   ]
+  },
+  "order": 22.35
  },
  "f2Wann": {
   "type": "dropdown",
@@ -636,8 +651,7 @@
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f2",
-    "f2q"
+    "f2"
    ]
   },
   "order": 33.1
@@ -647,16 +661,15 @@
   "label": "Schild feiner verschieben (links − / rechts +)",
   "value": 0,
   "options": {
-   "min": -50,
-   "max": 50,
+   "min": -2000,
+   "max": 2000,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f2",
-    "f2q"
+    "f2"
    ]
   },
   "order": 33.2
@@ -666,19 +679,36 @@
   "label": "Schild höher/tiefer (− = höher)",
   "value": 0,
   "options": {
-   "min": -30,
-   "max": 30,
+   "min": -100,
+   "max": 100,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f2",
-    "f2q"
+    "f2"
    ]
   },
   "order": 33.3
+ },
+ "f2SchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f2"
+   ]
+  },
+  "order": 33.35
  },
  "videoQuer": {
   "order": 4.1,
@@ -846,6 +876,77 @@
    ]
   }
  },
+ "f1QSchildPos": {
+  "type": "dropdown",
+  "label": "Schild-Position",
+  "value": "mitte",
+  "options": {
+   "links": "links",
+   "mitte": "Mitte",
+   "rechts": "rechts"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f1q"
+   ]
+  },
+  "order": 23.07
+ },
+ "f1QSchildX": {
+  "type": "slider",
+  "label": "Schild feiner verschieben (links − / rechts +)",
+  "value": 0,
+  "options": {
+   "min": -2000,
+   "max": 2000,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f1q"
+   ]
+  },
+  "order": 23.08
+ },
+ "f1QSchildY": {
+  "type": "slider",
+  "label": "Schild höher/tiefer (− = höher)",
+  "value": 0,
+  "options": {
+   "min": -100,
+   "max": 100,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f1q"
+   ]
+  },
+  "order": 23.09
+ },
+ "f1QSchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f1q"
+   ]
+  },
+  "order": 23.1
+ },
  "f2Format": {
   "order": 26.5,
   "type": "dropdown",
@@ -985,6 +1086,77 @@
     "f2q"
    ]
   }
+ },
+ "f2QSchildPos": {
+  "type": "dropdown",
+  "label": "Schild-Position",
+  "value": "mitte",
+  "options": {
+   "links": "links",
+   "mitte": "Mitte",
+   "rechts": "rechts"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f2q"
+   ]
+  },
+  "order": 34.07
+ },
+ "f2QSchildX": {
+  "type": "slider",
+  "label": "Schild feiner verschieben (links − / rechts +)",
+  "value": 0,
+  "options": {
+   "min": -2000,
+   "max": 2000,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f2q"
+   ]
+  },
+  "order": 34.08
+ },
+ "f2QSchildY": {
+  "type": "slider",
+  "label": "Schild höher/tiefer (− = höher)",
+  "value": 0,
+  "options": {
+   "min": -100,
+   "max": 100,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f2q"
+   ]
+  },
+  "order": 34.09
+ },
+ "f2QSchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f2q"
+   ]
+  },
+  "order": 34.1
  },
  "modusSound": {
   "order": 11.5,
@@ -1203,8 +1375,7 @@
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f3",
-    "f3q"
+    "f3"
    ]
   },
   "order": 53.1
@@ -1214,16 +1385,15 @@
   "label": "Schild feiner verschieben (links − / rechts +)",
   "value": 0,
   "options": {
-   "min": -50,
-   "max": 50,
+   "min": -2000,
+   "max": 2000,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f3",
-    "f3q"
+    "f3"
    ]
   },
   "order": 53.2
@@ -1233,19 +1403,36 @@
   "label": "Schild höher/tiefer (− = höher)",
   "value": 0,
   "options": {
-   "min": -30,
-   "max": 30,
+   "min": -100,
+   "max": 100,
    "step": 1,
    "suffix": " %"
   },
   "visibleIf": {
    "key": "bereich",
    "equals": [
-    "f3",
-    "f3q"
+    "f3"
    ]
   },
   "order": 53.3
+ },
+ "f3SchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f3"
+   ]
+  },
+  "order": 53.35
  },
  "f3Format": {
   "order": 46.5,
@@ -1386,6 +1573,77 @@
     "f3q"
    ]
   }
+ },
+ "f3QSchildPos": {
+  "type": "dropdown",
+  "label": "Schild-Position",
+  "value": "mitte",
+  "options": {
+   "links": "links",
+   "mitte": "Mitte",
+   "rechts": "rechts"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f3q"
+   ]
+  },
+  "order": 54.07
+ },
+ "f3QSchildX": {
+  "type": "slider",
+  "label": "Schild feiner verschieben (links − / rechts +)",
+  "value": 0,
+  "options": {
+   "min": -2000,
+   "max": 2000,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f3q"
+   ]
+  },
+  "order": 54.08
+ },
+ "f3QSchildY": {
+  "type": "slider",
+  "label": "Schild höher/tiefer (− = höher)",
+  "value": 0,
+  "options": {
+   "min": -100,
+   "max": 100,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f3q"
+   ]
+  },
+  "order": 54.09
+ },
+ "f3QSchildGroesse": {
+  "type": "slider",
+  "label": "Schild-Größe",
+  "value": 100,
+  "options": {
+   "min": 30,
+   "max": 300,
+   "step": 1,
+   "suffix": " %"
+  },
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "f3q"
+   ]
+  },
+  "order": 54.1
  },
  "monWann": {
   "type": "dropdown",
@@ -1643,8 +1901,30 @@
   },
   "order": 80.075
  },
- "monEcken": {"type": "input", "label": "Hochkant: Ecken (stellst du in der Bildschirm-Ansicht ein)", "value": "", "visibleIf": {"key": "bereich", "equals": ["mon"]}, "order": 80.16},
- "monQEcken": {"type": "input", "label": "Quer: Ecken (stellst du in der Bildschirm-Ansicht ein)", "value": "", "visibleIf": {"key": "bereich", "equals": ["mon"]}, "order": 80.16},
+ "monEcken": {
+  "type": "input",
+  "label": "Hochkant: Ecken (stellst du in der Bildschirm-Ansicht ein)",
+  "value": "",
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "mon"
+   ]
+  },
+  "order": 80.16
+ },
+ "monQEcken": {
+  "type": "input",
+  "label": "Quer: Ecken (stellst du in der Bildschirm-Ansicht ein)",
+  "value": "",
+  "visibleIf": {
+   "key": "bereich",
+   "equals": [
+    "mon"
+   ]
+  },
+  "order": 80.16
+ },
  "monPerspektive": {
   "type": "slider",
   "label": "Hochkant: Neigung oben (rechte obere Ecke tiefer, − = höher)",

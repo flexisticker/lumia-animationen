@@ -30,7 +30,7 @@ const bis = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await Promi
     srv.kill(); await warte(500); srv = start(); await warte(1800); ok('übersteht einen Neustart', (await S()).szenenLagen.length === 1);
     const falsch = await post('/api/lage', { szene: 'Gaming', format: 'hoch', id: 'ziel', lage: { x: 1, y: 1, s: 1, r: 0 } }); ok('nur Fenster haben eine Lage je Szene', falsch.status === 400, falsch.fehler);
     await s.goto(U + '/studio'); await warte(700); await s.evaluate(() => { AN.szene = 'Gaming'; go('ansicht'); }); await bis(() => s.evaluate(() => window.MM_AN && window.MM_AN.bereit)); await warte(1200);
-    await s.locator('.an-name', { hasText: 'Spielfenster' }).click(); await s.getByRole('button', { name: 'Wie allgemein' }).click(); await warte(500); E = (await S()).szenenLagen; ok('„Wie allgemein“ löscht nur dieses Format', E.length === 1 && !E[0].hoch.f1 && E[0].quer.f1, JSON.stringify(E));
+    await s.locator('.an-name', { hasText: /^🪟/ }).click(); await s.getByRole('button', { name: 'Wie allgemein' }).click(); await warte(500); E = (await S()).szenenLagen; ok('„Wie allgemein“ löscht nur dieses Format', E.length === 1 && !E[0].hoch.f1 && E[0].quer.f1, JSON.stringify(E));
     await post('/api/lage', { szene: 'Gaming', format: 'quer', id: 'f1', lage: null }); ok('letzte eigene Lage weg → Szene weg', (await S()).szenenLagen.length === 0); ok('keine Seitenfehler', !js.length, js.join());
   } catch (e) { ok('Ablauf', false, e.stack + log.slice(-800)); } finally { if (br) await br.close(); srv.kill(); ob.kill(); fs.rmSync(d, { recursive: true, force: true }); }
   console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exit(fehler ? 1 : 0);

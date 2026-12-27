@@ -57,10 +57,10 @@ const THEMEN = {
     ]]] },
   bild: { titel: 'Kameras & Fenster', text: 'Die Fenster im Hintergrund, durch die man Spiel und Kameras sieht. Lage und Größe am einfachsten in der Bildschirm-Ansicht.', gruppen: [
     ['Fenster', [
-      { ziel: ['hinten', 'f1', 'f1q'], ico: '🪟', name: 'Spielfenster', text: 'Wann es zu sehen ist, Rahmen, Schild.', knopf: ['fenster', 1], wort: 'fenster 1 gameplay' },
-      { ziel: ['hinten', 'f2', 'f2q'], ico: '🖨️', name: 'Drucker-Kamera', text: 'Zweites Fenster mit Rahmen und Schild.', knopf: ['fenster2', 2], wort: 'fenster 2' },
-      { ziel: ['hinten', 'f3', 'f3q'], ico: '🖥️', name: 'Schreibtisch-Kamera', text: 'Drittes Fenster mit Rahmen und Schild.', knopf: ['fenster3', 3], wort: 'fenster 3' },
-      { ziel: ['hinten', 'mon'], ico: '📺', name: 'Wand-Monitor', text: 'Letzte Unterstützer im Bildschirm an der Wand.', knopf: ['monitor', 'monitor'], wort: 'unterstützermonitor' },
+      { ziel: ['hinten', 'f1', 'f1q'], ansicht: 'f1', ico: '🪟', name: 'Spielfenster', text: 'Lage, Größe, Rahmen und Schild direkt im Bild einstellen.', knopf: ['fenster', 1], wort: 'fenster 1 gameplay' },
+      { ziel: ['hinten', 'f2', 'f2q'], ansicht: 'f2', ico: '🖨️', name: 'Drucker-Kamera', text: 'Zweites Fenster: Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster2', 2], wort: 'fenster 2' },
+      { ziel: ['hinten', 'f3', 'f3q'], ansicht: 'f3', ico: '🖥️', name: 'Schreibtisch-Kamera', text: 'Drittes Fenster: Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster3', 3], wort: 'fenster 3' },
+      { ziel: ['hinten', 'mon'], ansicht: 'mon', ico: '📺', name: 'Wand-Monitor', text: 'Letzte Unterstützer im Bildschirm an der Wand.', knopf: ['monitor', 'monitor'], wort: 'unterstützermonitor' },
     ]],
     ['Hintergrund & Wechsel', [
       { ziel: ['hinten', 'bild'], ico: '🎵', name: 'Musik, Geräusche & Bild', text: 'Lautstärken, Abdunkeln, Standbild beim Zocken.', wort: 'musik atmo kaminfeuer hintergrund' },
@@ -102,7 +102,7 @@ const GRUPPEN = [
   [/^(medienAdresse|alphaVideos|schwarzStaerke|maxWarteschlange|pauseMs|eigeneZuordnung|anzeigeSekunden|ttsDucking|ttsVerzoegerung|likeSoundAbstand|likeMax|likeMenge|spUrl|spWeiterleiten|spEventUrl|modus|modusSound|modusSoundLaut|tempo|uebergangMs|musikAusblendenMs|befehl|modus[12](Name|Ico)|nameFeld|testKnoepfe|monPauseStd|monTests)$/, TECHNIK],
   [/^zielQ?([2-5](Art|Wert)|Wechsel)$/, 'Weitere Ziele im Wechsel'],
   [/^logo/, 'Logo', true], [/^slogan/, 'Slogans', true],
-  [/^f[123]Schild/, 'Schild über dem Fenster', true], [/^f[123](Rund|Rahmen|Farbe\d)$/, 'Rahmen'], [/^(f[123]Q?|monQ?)(X|Y|Breite|Hoehe|Format|Frei)$/, 'Lage & Größe in Zahlen'],
+  [/^f[123]Q?Schild/, 'Schild über dem Fenster', true], [/^f[123](Rund|Rahmen|Farbe\d)$/, 'Rahmen'], [/^(f[123]Q?|monQ?)(X|Y|Breite|Hoehe|Format|Frei)$/, 'Lage & Größe in Zahlen'],
   [/^musik/, 'Musik', true], [/^atmo/, 'Geräusche', true], [/^(video|zockVideo)/, 'Ersatz-Hintergründe'], [/^schild/, 'Schilder über den Fenstern'],
   [/Farben?\d?$/, 'Farben'],
   [/^tts(Geschenk|Folgen|Teilen|Superfan)$/, 'TikTok: was gesagt wird', true], [/^tts(Sub|Prime|Resub|Giftsub|Bits|Raid|Punkte|Serie)$/, 'Twitch: was gesagt wird'], [/^ttsYt/, 'YouTube: was gesagt wird'],
