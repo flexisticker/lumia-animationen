@@ -2,6 +2,10 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.13.0', datum: '2026-12-27', titel: 'Saubere Wechsel', punkte: [
+    ['besser', 'Beim Wechsel von Hintergrund, Szene oder Fenster gehen die zugeordneten OBS-Quellen zuerst aus. Die neue Quelle erscheint erst, wenn ihr Fenster ganz offen ist.'],
+    ['neu', 'Einstellbar unter Studio → „OBS & Fenster-Quellen“, auch mit zusätzlicher Wartezeit.'],
+  ] },
   { version: '2.12.0', datum: '2026-12-27', titel: 'Werbefilm auf Knopfdruck', punkte: [
     ['neu', 'Der Werbefilm ist eingebaut: Tablet → Ansagen → „Werbefilm“. Er läuft hochkant und quer gleichzeitig über dem ganzen Bild, Alarme warten so lange.'],
     ['neu', 'Du magst ihn nicht? Studio → Einblendungen → Werbefilm → „Löschen“. Er kommt auch nach einem Update nicht wieder.'],

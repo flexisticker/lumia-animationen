@@ -1,0 +1,26 @@
+// Saubere Wechsel: Quellen erst aus, dann Szene; neue Quelle erst, wenn das Fenster offen ist (OBS-Nachbau). Startet alles selbst.
+process.env.KANAELE ??= 'MichaModus,3dbymicha';
+const { chromium } = require('playwright'), { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
+const W = path.join(__dirname, '../..'), P = 8437, O = 8438, U = 'http://127.0.0.1:' + P, warte = ms => new Promise(r => setTimeout(r, ms)); let fehler = 0;
+const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') + n + (x === undefined ? '' : '  [' + x + ']')); if (!b) fehler++; };
+(async () => {
+  const d = fs.mkdtempSync(os.tmpdir() + '/wechsel'); let log = '', obs = [], rest = ''; const srv = spawn('node', ['app/server.mjs'], { cwd: W, env: { ...process.env, DATA_DIR: d, MEDIA_DIR: W + '/medien', PORT: P } }), ob = spawn('node', ['werkzeuge/test/obs-nachbau.mjs'], { cwd: W, env: { ...process.env, OBS_PORT: O } });
+  srv.stdout.on('data', x => log += x); srv.stderr.on('data', x => log += x); const NAME = { 1: 'drucker', 4: 'drucker', 3: 'spiel' };
+  ob.stdout.on('data', x => { rest += x; const l = rest.split('\n'); rest = l.pop(); for (const z of l) { const m = z.match(/^ANFRAGE (SetSceneItemEnabled|SetCurrentProgramScene) (.*)$/); if (!m) continue; const q = JSON.parse(m[2]); obs.push({ t: Date.now(), was: m[1] === 'SetCurrentProgramScene' ? 'szene' : (NAME[q.sceneItemId] || q.sceneItemId) + (q.sceneItemEnabled ? '+' : '-') }); } });
+  const post = (p, b) => fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(b) }).then(r => r.json()), S = () => fetch(U + '/api/settings').then(r => r.json()), tipp = (id, an) => post('/api/aktion', { id, an });
+  const lauf = async (tun, ms = 2300) => { obs = []; const t0 = Date.now(); await tun(); await warte(ms); return { l: obs.map(x => x.was), zeit: w => { const x = obs.find(y => y.was === w); return x ? x.t - t0 : -1; }, text: obs.map(x => x.was + '@' + (x.t - t0)).join(' ') }; }, vor = (r, a, b) => r.l.includes(a) && r.l.includes(b) && r.l.lastIndexOf(a) < r.l.indexOf(b);
+  let br; try {
+    await warte(1200); await post('/api/obs', { host: '127.0.0.1', port: O, an: true, passwort: 'x', szeneZocken: 'Gaming', szeneParty: 'Just Chatting', steuern: true, folgen: true }); await post('/api/obs/quellen', { quellen: { spiel: 'Spiel-Capture', drucker: 'Drucker-Cam' } }); await warte(1500); ok('OBS verbunden', (await S()).obsStatus.status === 'verbunden');
+    await post('/api/modus', { modus: 'zocken', spiel: 'talk' }); await warte(2000);
+    let r = await lauf(() => tipp('fenster2', true)); ok('Drucker auf: Quelle kommt erst mit offenem Fenster', r.zeit('drucker+') >= 1450 && r.zeit('drucker+') < 2100, r.text);
+    r = await lauf(() => post('/api/modus', { modus: 'zocken', spiel: 'wow-forever' })); ok('Talk → WoW: Drucker aus, dann Szene, dann erst das Spiel', vor(r, 'drucker-', 'szene') && vor(r, 'szene', 'spiel+') && r.zeit('drucker-') < 400 && r.zeit('spiel+') >= 1450, r.text);
+    r = await lauf(() => post('/api/modus', { modus: 'zocken', spiel: 'star-citizen' })); ok('Spiel → Spiel: Quelle kurz weg, danach wieder da', vor(r, 'spiel-', 'szene') && vor(r, 'spiel-', 'spiel+') && r.zeit('spiel+') >= 1450, r.text);
+    r = await lauf(() => tipp('fenster2', true)); ok('Fenster gewechselt: Spiel sofort aus, Drucker später', r.zeit('spiel-') >= 0 && r.zeit('spiel-') < 400 && vor(r, 'spiel-', 'drucker+') && r.zeit('drucker+') >= 1450, r.text);
+    r = await lauf(async () => { await tipp('fenster', true); await warte(500); await tipp('fenster', false); }); ok('schnell auf und zu: Spiel geht nie an', !r.l.includes('spiel+'), r.text); await tipp('fenster2', false); await warte(300);
+    // Einstellungen
+    await post('/api/auftritt', { format: 'hoch', id: 'f2', auftritt: { art: 'blenden', alle: 0, sek: 10, dauer: 2.5 } }); r = await lauf(() => tipp('fenster2', true), 3200); ok('langsames Fenster → Quelle wartet länger', r.zeit('drucker+') >= 2550, r.text); r = await lauf(() => tipp('fenster2', false), 500); ok('Zugehen: Quelle sofort aus', r.zeit('drucker-') >= 0 && r.zeit('drucker-') < 400, r.text);
+    br = await chromium.launch(); const s = await br.newPage({ viewport: { width: 1280, height: 1000 } }), js = []; s.on('pageerror', e => js.push(e.message)); await s.goto(U + '/studio#obs'); await s.fill('#obs-plus', '0.6'); await s.press('#obs-plus', 'Tab'); await warte(400); ok('zusätzliche Wartezeit im Studio', (await S()).obs.wartenPlus === 600); r = await lauf(() => tipp('fenster2', true), 3800); ok('… wirkt', r.zeit('drucker+') >= 3150, r.text); await tipp('fenster2', false); await warte(300);
+    if (process.env.BILDER) await s.screenshot({ path: process.env.BILDER + '/wechsel.png' }); await s.uncheck('#obs-warten'); await warte(400); r = await lauf(() => tipp('fenster2', true), 700); ok('abgeschaltet: Quelle kommt sofort', r.zeit('drucker+') >= 0 && r.zeit('drucker+') < 400, r.text); ok('keine Seitenfehler', !js.length, js.join());
+  } catch (e) { ok('Ablauf', false, e.stack + log.slice(-800)); } finally { if (br) await br.close(); srv.kill(); ob.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+  console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exit(fehler ? 1 : 0);
+})();

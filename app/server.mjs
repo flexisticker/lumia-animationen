@@ -1165,18 +1165,27 @@ const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').mon
 const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
-let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLaeuft = false, quellenNochmal = false;
-async function obsQuellenSync() {
+let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLauf = null, quellenDanach = null;
+// Erst Quelle aus, dann wechselt das Bild; die neue Quelle geht erst an, wenn ihr Fenster ganz offen ist (abschaltbar: saved.obs.warten).
+const fensterSeit = {}; let fensterWar = null, quellenWeckt = null;   // seit wann ist das Fenster offen (1–3, m = Drucker im Wand-Monitor)
+const fensterAuf = () => { const s = fensterSicht(); return { 1: s[1], 2: s[2], 3: s[3], m: !!(s['monitor-drucker'] && s.monitorMoeglich) }; };
+const oeffnenMs = k => { const id = k === 'm' ? 'mon' : 'f' + k, normal = k === 'm' ? 800 : Number(settingsFor('hinten').uebergangMs) || 1400, z = ['hoch', 'quer'].map(f => Number(((saved.auftritt || {})[f] || {})[id]?.dauer) * 1000 || normal); return Math.max(1000, ...z) + 150 + (Number(saved.obs.wartenPlus) || 0); };
+function quellenWechsel() { const auf = fensterAuf(); for (const k in auf) if (auf[k]) fensterSeit[k] = Date.now(); }   // neuer Hintergrund oder neue Lage: offene Fenster gelten als neu geöffnet
+const quellenVoraus = () => (saved.obs.warten === false ? Promise.resolve() : Promise.race([obsQuellenSync(), new Promise(r => setTimeout(r, 700))]));   // vor einem Szenenwechsel: höchstens kurz auf das Ausschalten warten
+function obsQuellenSync() {   // läuft schon ein Durchgang → danach genau noch einer
+  if (quellenLauf) return (quellenDanach ||= quellenLauf.then(() => { quellenDanach = null; return obsQuellenSync(); }));
+  return (quellenLauf = quellenRunde().catch(e => console.error('OBS-Quellen:', e.message)).finally(() => { quellenLauf = null; }));
+}
+async function quellenRunde() {
+  const auf = fensterAuf(), jetzt = Date.now(); for (const k in auf) if (auf[k] && fensterWar && !fensterWar[k]) fensterSeit[k] = jetzt; fensterWar = auf;
   const q = saved.obs.quellen || {};
   if (!saved.obs.an || obs.status !== 'verbunden' || !Object.values(q).some(Boolean)) return;
-  if (quellenLaeuft) { quellenNochmal = true; return; }
-  quellenLaeuft = true;
-  try {
-    const sicht = fensterSicht(), soll = {};
+  {
+    let rest = 0; const soll = {}, da = k => { if (!auf[k]) return false; const r = saved.obs.warten === false ? 0 : (fensterSeit[k] || 0) + oeffnenMs(k) - jetzt; if (r > 0) rest = rest ? Math.min(rest, r) : r; return r <= 0; };
     const setz = (namen, an) => { for (const name of quellNamen(namen)) soll[name] = !!(soll[name] || an); };
-    setz(q.spiel, sicht[1]); setz(q.drucker, sicht[2]); setz(q.schreibtisch, sicht[3]); setz(q.monitor, sicht['monitor-drucker'] && sicht.monitorMoeglich);
+    setz(q.spiel, da(1)); setz(q.drucker, da(2)); setz(q.schreibtisch, da(3)); setz(q.monitor, da('m')); clearTimeout(quellenWeckt); if (rest) quellenWeckt = setTimeout(obsQuellenSync, rest + 20);
     let szenen = null;
-    for (const [name, an] of Object.entries(soll)) {
+    for (const [name, an] of Object.entries(soll).sort((a, b) => a[1] - b[1])) {   // erst aus, dann an
       if (quellenStand[name] === an) continue;
       szenen ||= await obsSzenenAlle();
       const vorkommen = await quellVorkommen(name, szenen); let fehler = 0;
@@ -1186,7 +1195,7 @@ async function obsQuellenSync() {
       if (!fehler) { quellenStand[name] = an; delete quellenVersuche[name]; }
       else if (obs.status === 'verbunden' && (quellenVersuche[name] = (quellenVersuche[name] || 0) + 1) <= 3) { clearTimeout(quellenTimer); quellenTimer = setTimeout(obsQuellenSync, 3000); }
     }
-  } finally { quellenLaeuft = false; if (quellenNochmal) { quellenNochmal = false; obsQuellenSync(); } }
+  }
 }
 // Lage & Größe der OBS-Quellen (Spiel, Drucker, Schreibtisch) an die Fenster im Hintergrund anpassen – sonst ändert der Breite-Regler nur das Loch,
 // das Spielbild darunter bleibt gleich groß. Gleiche Rechnung wie im Hintergrund-Overlay (rect), in Pixeln der OBS-Arbeitsfläche.
@@ -1291,7 +1300,7 @@ async function szeneFuerFenster(nr, an) {
   if (obs.status !== 'verbunden') return appName() + ' nicht verbunden, Szene nicht gewechselt';
   if (obs.szenen.length && !obs.szenen.includes(ziel)) return appName() + '-Szene „' + ziel + '“ gibt es nicht';
   if (an) { const zurueck = nah ? fensterSzene.zurueck : obs.aktuell; fensterSzene = { nr, szene: ziel, zurueck: zurueck === ziel ? '' : zurueck, at: Date.now() }; }
-  const r = await szeneSchalten(ziel); if (r.ueberholt) return '';
+  await quellenVoraus(); const r = await szeneSchalten(ziel); if (r.ueberholt) return '';
   if (r.ok) return 'Szene „' + ziel + '“';
   if (an) fensterSzene = null; remember({ art: 'fehler', quelle: 'obs', text: 'Szene „' + ziel + '“ nicht geschaltet – ' + r.fehler }); return 'Szene nicht gewechselt: ' + r.fehler;
 }
@@ -1333,7 +1342,7 @@ function setModus(modus, spielId, quelle, fromObs) {
   if ((changed && !spielfensterVorher && fensterSichtbar(1) && fensterZu(1).length) || wiederDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
   saveSettings();
   if (changed) {
-    broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); fensterMelden(); silvTakt();
+    broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); quellenWechsel(); fensterMelden(); silvTakt();
     // Musik je Spiel: beim Zocken die Musik des Spiels, zurück in Modus 1 wieder Standard (nur wenn das Spiel sie gesetzt hatte)
     const sp = saved.spiele.find(x => x.id === saved.spiel);
     if (m === 'zocken' && sp && sp.musik && sp.musik !== saved.musik.titel && saved.musik.titel !== 'aus') setMusik({ titel: sp.musik, vonSpiel: true });
@@ -1364,7 +1373,7 @@ function setModus(modus, spielId, quelle, fromObs) {
     }
     if (!obsInfo && scene && saved.obs.an && saved.obs.steuern && obs.status === 'verbunden') {
       szeneOffen = null;
-      return szeneSchalten(scene).then(r => {
+      return quellenVoraus().then(() => szeneSchalten(scene)).then(r => {
         if (r.ueberholt) return '';
         if (!r.ok) { remember({ art: 'fehler', quelle: 'obs', text: 'Szene „' + scene + '“ nicht geschaltet – ' + r.fehler }); return 'Szene „' + scene + '“ nicht geschaltet – ' + r.fehler; }
         return 'OK:' + scene + (geraten ? ' (automatisch nach Namen gewählt – im Studio fest einstellen)' : '');
@@ -1394,8 +1403,8 @@ if (!saved.schildQuer) {
 }
 const flageInfo = () => ({ hoch: szenenLage(obs.aktuell, 'hoch'), quer: szenenLage(obs.aktuell, 'quer') });
 let flageStand = '';
-function flageMelden() {
-  const s = JSON.stringify(flageInfo()); if (s === flageStand) return; flageStand = s;
+function flageMelden(vonHand) {   // vonHand = in der Bildschirm-Ansicht verschoben: Quelle zieht mit, ohne kurz auszugehen
+  const s = JSON.stringify(flageInfo()); if (s === flageStand) return; if (flageStand && !vonHand && saved.obs.warten !== false) { quellenWechsel(); obsQuellenSync(); } flageStand = s;
   broadcast('fensterlage', flageInfo(), ['hinten']); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 100);
 }
 const obsStatus = () => { flageMelden(); broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
@@ -2567,7 +2576,7 @@ const server = http.createServer(async (req, res) => {
           let e = saved.szenenLagen.find(x => x.szene === szene);
           if (l) { if (!e) { if (saved.szenenLagen.length >= 60) return json(res, 400, { ok: false, fehler: 'Höchstens 60 Szenen mit eigener Lage' }); saved.szenenLagen.push(e = { szene, hoch: {}, quer: {} }); } e[fmt][id] = { ...l, format: l.format || 'frei' }; }
           else if (e) { delete e[fmt][id]; if (!Object.keys(e.hoch).length && !Object.keys(e.quer).length) saved.szenenLagen = saved.szenenLagen.filter(x => x !== e); }
-          saveSettings(); flageMelden(); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300);
+          saveSettings(); flageMelden(true); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300);
           return json(res, 200, { ok: true, lagen: saved.lagen, hinten: settingsFor('hinten'), szenenLagen: saved.szenenLagen });
         }
         if (TEILE.includes(id)) { if (l) saved.lagen[fmt][id] = l; else delete saved.lagen[fmt][id]; }
@@ -2896,6 +2905,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const b = JSON.parse((await body(req)).toString() || '{}');
       saved.obs.quellen = Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || {})[k] ?? (saved.obs.quellen || {})[k] ?? '').map(x => x.slice(0, 200)).slice(0, 8).join('\n')]));
       if (typeof b.lage === 'boolean') saved.obs.lage = b.lage;
+      if (typeof b.warten === 'boolean') saved.obs.warten = b.warten; if (Number.isFinite(b.wartenPlus)) saved.obs.wartenPlus = Math.max(0, Math.min(5000, Math.round(b.wartenPlus)));
       if (b.fensterSzenen && typeof b.fensterSzenen === 'object') saved.obs.fensterSzenen = Object.fromEntries([1, 2, 3].map(k => [k, String(b.fensterSzenen[k] ?? (saved.obs.fensterSzenen || {})[k] ?? '').slice(0, 200)]));
       quellenStand = {}; lageStand = ''; saveSettings(); obsQuellenSync(); obsLageSync(); return json(res, 200, { ok: true, quellen: saved.obs.quellen });
     }
@@ -2917,7 +2927,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         leinwandQuer: wxh(b.leinwandQuer ?? saved.obs.leinwandQuer), leinwandHoch: wxh(b.leinwandHoch ?? saved.obs.leinwandHoch),
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
-        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, clipAuto: saved.obs.clipAuto !== false, fensterSzenen: saved.obs.fensterSzenen || {} };
+        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, warten: saved.obs.warten !== false, wartenPlus: saved.obs.wartenPlus || 0, clipAuto: saved.obs.clipAuto !== false, fensterSzenen: saved.obs.fensterSzenen || {} };
       quellenStand = {};
       // Geheimnis je Programm: OBS-Passwort bzw. Streamlabs-API-Token. Neue Adresse ohne neues Geheimnis → altes verwerfen (kein Abfluss an fremde Adresse)
       const gk = app === 'streamlabs' ? 'slToken' : 'obsPasswort';
