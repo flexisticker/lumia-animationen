@@ -40,6 +40,7 @@ const THEMEN = {
     ['Auf Knopfdruck', [
       { ziel: ['vorne', 'szenen'], ico: '📣', name: 'Ansagen', text: 'Startet gleich, Pause, BRB, Technik, Ende – Texte, Sounds, Videos.', wort: 'szenen brb pause countdown start ende' },
       { ziel: ['vorne', 'abspann'], ico: '🎬', name: 'Abspann', text: 'Namen aller Unterstützer am Ende des Streams.', an: 'abspannAn', wort: 'credits' },
+      { ziel: ['film'], ico: '📽️', name: 'Werbefilm', text: 'Der 45-Sekunden-Film auf Knopfdruck im Stream, hochkant und quer.', wort: 'video werbung trailer werbevideo' },
       { ziel: ['vorne', 'knopf'], ico: '👆', name: 'Aktionsknöpfe', text: 'Airhorn, Torjubel, Konfetti … vom Tablet.', wort: 'sound buttons gimmick' },
     ]]] },
   spass: { titel: 'Mitmachen & Effekte', text: 'Was Zuschauer selbst auslösen können.', gruppen: [

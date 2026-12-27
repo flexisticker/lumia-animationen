@@ -18,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -33,6 +33,7 @@ function button(box, { id, label, ico }, extra = {}) {
 const SCENES = [['szene:start', 'Startet gleich', '⏳'], ['szene:pause', 'Kurze Pause', '☕'], ['szene:gleich', 'Gleich weiter', '⏱️'],
   ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['top:zeigen', 'Top 3 einmal zeigen', '🥇'], ['schatz', 'Schatzkiste: jetzt teilen', '💰'], ['tuete', 'Geschenketüte: jetzt teilen', '🛍️'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
 const sceneBox = document.getElementById('scenes');
+if (window.MM_FILM && window.MM_FILM.da) SCENES.push(['film', 'Werbefilm (45 s)', '🎬']);
 SCENES.forEach(([id, label, ico]) => {
   const b = button(sceneBox, { id, label, ico });
   b.addEventListener('click', () => {

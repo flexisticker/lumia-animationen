@@ -220,7 +220,26 @@ function enqueue(item) {
   if (!playing) next();
 }
 
+// ---------- Werbefilm (ein Knopf, hochkant und quer je eigene Fassung) ----------
+const film = { an: false, nr: 0, url: '', wache: 0, el: document.getElementById('film') };
+async function filmStart(x) {
+  filmEnde(true); const nr = ++film.nr, v = film.el, src = FORMAT === 'quer' ? x.quer : x.hoch; if (!src) return; film.an = true;   // ab jetzt warten neue Alarme
+  try {
+    const b = await (await fetch(src)).blob(); if (nr !== film.nr) return;   // erst ganz laden, damit er im Live nicht hakt
+    for (let i = 0; (playing || speaking) && i < 150; i++) await new Promise(r => setTimeout(r, 100));   // laufender Alarm darf zu Ende
+    if (nr !== film.nr) return; v.src = film.url = URL.createObjectURL(b); v.volume = Math.max(0, Math.min(1, num(D.lautstaerke, 80) / 100)); v.currentTime = 0;
+    v.onended = v.onerror = () => { if (nr === film.nr) filmEnde(); }; let t = -1, steht = 0;
+    film.wache = setInterval(() => { if (v.duration && v.currentTime > v.duration - .15) return filmEnde(); steht = v.currentTime === t ? steht + 1 : 0; t = v.currentTime; if (steht > 12) { diag('Werbefilm stand still'); filmEnde(); } }, 250);
+    await v.play(); if (nr === film.nr) v.classList.add('show');
+  } catch (e) { if (nr === film.nr) { diag('Werbefilm: ' + e.message); filmEnde(); } }
+}
+function filmEnde(still) {
+  const lief = film.an; film.nr++; film.an = false; clearInterval(film.wache); const v = film.el, u = film.url; film.url = ''; v.onended = v.onerror = null; v.classList.remove('show'); v.pause();
+  if (u) setTimeout(() => { if (v.src === u) { v.removeAttribute('src'); v.load(); } URL.revokeObjectURL(u); }, 600);
+  if (lief && !still && !playing) next();
+}
 function next() {
+  if (film.an) return;        // Werbefilm läuft: Alarme warten, danach geht es weiter
   if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
   playing = queue.shift() || null;
   if (!playing) return;
@@ -714,7 +733,7 @@ function showScene(id) {
   if (secs) sceneTimer = setTimeout(() => scene.classList.remove('show'), secs * 1000);
 }
 
-window.MM = { stand: () => ({ funken: fw.length, effekt: efArt, laeuft: playing ? playing.anim.id : '', warten: queue.length }), handleAlert, handleContent, likeBurst, showScene, busy: () => silvLaeuft() || !!playing || queue.length > 0 || scene.classList.contains('show') };
+window.MM = { stand: () => ({ funken: fw.length, effekt: efArt, laeuft: playing ? playing.anim.id : '', warten: queue.length }), handleAlert, handleContent, likeBurst, showScene, busy: () => film.an || silvLaeuft() || !!playing || queue.length > 0 || scene.classList.contains('show') };
 
 // ---------- Chat-Einblendung ----------
 let chatManual = false, chatZwang = null;
@@ -946,7 +965,8 @@ function extraZeigen(x) {
   if (x.typ === 'silvester') return silvSetzen(x);
   if (x.typ === 'rakete') { for (let i = 0; i < Math.min(5, x.n || 1); i++) setTimeout(() => fwRakete(i ? '' : x.name, true), i * 380); return; }
   if (x.typ === 'orakel') return orakelZeigen(x);
-  if (x.typ === 'stopp') { radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'film') return x.an ? filmStart(x) : filmEnde();
+  if (x.typ === 'stopp') { filmEnde(); radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 

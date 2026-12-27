@@ -275,8 +275,12 @@ function setSpiel(sp) {
   letzterStand = ''; atmoWahl();
 }
 setTimeout(atmoWahl, 300);
+// Werbefilm hat eigene Musik: Hintergrundmusik und Geräusche solange weich aus
+let filmAn = false;
+function filmLeise(an) { if (filmAn === !!an) return; filmAn = !!an; fadeTo(an ? 0 : musikZiel, 900); const a = atmoEl[atmoIdx]; if (atmoAkt && a) atmoFade(a, an ? 0 : atmoVol(), 900); }
 if (window.Overlay) Overlay.on('overlaycontent', d => {
   const c = String(d.content || '');
+  if (c.startsWith('extra:{"typ":"film"')) { try { filmLeise(JSON.parse(c.slice(6)).an); } catch (e) {} }
   if (c.startsWith('modus:')) setMode(c.slice(6));
   if (c.startsWith('flage:')) { try { szenenLagen = JSON.parse(c.slice(6)) || {}; } catch (e) {} letzterStand = ''; }
   if (c.startsWith('fenster:')) { try { zwang = { 1: null, 2: null, 3: null, ...JSON.parse(c.slice(8)) }; } catch (e) {} letzterStand = ''; }

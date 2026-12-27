@@ -2,6 +2,10 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.12.0', datum: '2026-12-27', titel: 'Werbefilm auf Knopfdruck', punkte: [
+    ['neu', 'Der Werbefilm ist eingebaut: Tablet → Ansagen → „Werbefilm“. Er läuft hochkant und quer gleichzeitig über dem ganzen Bild, Alarme warten so lange.'],
+    ['neu', 'Du magst ihn nicht? Studio → Einblendungen → Werbefilm → „Löschen“. Er kommt auch nach einem Update nicht wieder.'],
+  ] },
   { version: '2.11.0', datum: '2026-12-27', titel: 'Kameras und Schilder direkt im Bild', punkte: [
     ['neu', 'Bildschirm-Ansicht: Die Schilder über Spielfenster, Drucker- und Schreibtisch-Kamera lassen sich mit der Maus verschieben und vergrößern.'],
     ['behoben', 'Die Lage der Schilder gilt jetzt für hochkant und quer getrennt.'],

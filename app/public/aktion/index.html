@@ -213,7 +213,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   const emit = (ev, d) => (handlers[ev] || []).forEach(cb => { try { cb(d); } catch (e) { console.error(e); } });
   window.MM_START = async function (start) {
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
-    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
+    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
     start(); if (ANSICHT) return;
@@ -286,7 +286,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -301,6 +301,7 @@ function button(box, { id, label, ico }, extra = {}) {
 const SCENES = [['szene:start', 'Startet gleich', '⏳'], ['szene:pause', 'Kurze Pause', '☕'], ['szene:gleich', 'Gleich weiter', '⏱️'],
   ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['top:zeigen', 'Top 3 einmal zeigen', '🥇'], ['schatz', 'Schatzkiste: jetzt teilen', '💰'], ['tuete', 'Geschenketüte: jetzt teilen', '🛍️'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
 const sceneBox = document.getElementById('scenes');
+if (window.MM_FILM && window.MM_FILM.da) SCENES.push(['film', 'Werbefilm (45 s)', '🎬']);
 SCENES.forEach(([id, label, ico]) => {
   const b = button(sceneBox, { id, label, ico });
   b.addEventListener('click', () => {

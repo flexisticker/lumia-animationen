@@ -324,3 +324,6 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
 .glas.wackelt { animation: glasWackeln .16s linear 9; }
 @keyframes glasWackeln { 0%, 100% { rotate: 0deg; } 25% { rotate: -2.4deg; } 75% { rotate: 2.4deg; } }
 .lage.tempo, .lage.tempo > * { transition-duration: var(--auf) !important; }   /* eingestelltes Tempo aus der Bildschirm-Ansicht */
+/* Werbefilm: ganzes Bild, über allem außer dem Silvester-Countdown */
+.film { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 23; object-fit: cover; background: #000; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .5s, visibility .5s; }
+.film.show { opacity: 1; visibility: visible; }

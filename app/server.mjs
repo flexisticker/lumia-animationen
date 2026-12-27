@@ -939,6 +939,13 @@ function radWeiter() {
     rad.timer = setTimeout(() => { rad.jetzt = null; radMelden(); radWeiter(); }, 7000); radMelden();
   }, dreh + 600);
 }
+// Werbefilm: liegt bei, läuft auf Knopfdruck über allem. „Löschen“ im Studio merkt sich saved.filmWeg, damit er nach einem Update nicht wiederkommt.
+const FILM_MS = 48500; let filmBis = 0, filmUhr = null;
+const filmInfo = () => { const u = f => { try { return `/werbefilm/film-${f}.mp4?v=` + fs.statSync(path.join(MEDIA, 'werbefilm', `film-${f}.mp4`)).size; } catch { return ''; } }, hoch = u('hoch'), quer = u('quer'); return { da: !!(hoch && quer) && !saved.filmWeg, datei: !!(hoch && quer), weg: !!saved.filmWeg, hoch, quer, laeuft: Date.now() < filmBis }; };
+function filmZeigen(an) {
+  clearTimeout(filmUhr); const f = filmInfo(), lief = f.laeuft; filmBis = an && f.da ? Date.now() + FILM_MS : 0; if (an && !f.da) return false; if (!an && !lief) return false;
+  broadcast('extra', { typ: 'film', an: !!an, hoch: f.hoch, quer: f.quer }, ['vorne', 'hinten']); if (an) filmUhr = setTimeout(() => filmZeigen(false), FILM_MS - 50); return true;
+}
 function radStopp() {   // STOPP: nichts geht verloren, offene Drehungen stehen danach in der Liste
   clearTimeout(rad.timer); const schon = rad.jetzt && saved.rad.liste.some(x => x.feld === rad.jetzt.feld.text && Date.now() - x.at < 8000);
   for (const e of [...(rad.jetzt && !schon ? [rad.jetzt] : []), ...rad.schlange]) if (!e.test) radEintrag(e, '🔁 noch drehen (gestoppt)');
@@ -2508,7 +2515,7 @@ const server = http.createServer(async (req, res) => {
       fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
-      eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
+      film: filmInfo(), eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
@@ -2659,6 +2666,8 @@ const server = http.createServer(async (req, res) => {
       const da = d => { try { return fs.readdirSync(path.join(MEDIA, d)).filter(f => /^[a-z0-9-]+\.webm$/.test(f)); } catch { return []; } };
       return json(res, 200, { liste: STINGER.map(([id, name, privat]) => { const d = 'stinger' + (privat ? '/privat' : ''), f = da(d), u = k => (f.includes(`${id}-${k}.webm`) ? `/${d}/${id}-${k}.webm` : ''); return { id, name, privat: !!privat, hoch: u('hoch'), quer: u('quer') }; }).filter(x => x.hoch || x.quer) });
     }
+    if (p === '/api/film' && req.method === 'POST') { const b = JSON.parse((await body(req, 500)).toString() || '{}'); if (typeof b.weg !== 'boolean') return json(res, 400, { fehler: 'ungültig' });
+      if (b.weg) { filmZeigen(false); saved.filmWeg = true; } else delete saved.filmWeg; saveSettings(); broadcast('spiele', {}, ['aktion']); return json(res, 200, { ok: true, film: filmInfo() }); }
     if (p === '/api/clip' && req.method === 'GET') return json(res, 200, clipInfo());
     if (p === '/api/clip' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}');
       if (typeof b.auto === 'boolean') { saved.obs.clipAuto = b.auto; saveSettings(); clipMelden(); if (b.auto && obsAusgabe.stream) await clipPuffer(true); return json(res, 200, { ok: true, ...clipInfo() }); }
@@ -2760,8 +2769,13 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         saved.favoriten = [...new Set((Array.isArray(a.liste) ? a.liste : []).map(String))].filter(id => saved.spiele.some(x => x.id === id)).slice(0, 12); saveSettings();
         return json(res, 200, { ok: true, label: saved.favoriten.length + ' Favoriten gespeichert' });
       }
+      if (a.id === 'film') {   // Werbefilm: antippen startet, noch einmal antippen beendet
+        const f = filmInfo(), an = !f.laeuft, wo = ['hoch', 'quer'].filter(k => quellenListe().some(q => q.rolle === 'vorne' && q.format === k)); if (!f.da) return json(res, 200, { ok: true, label: 'Werbefilm ist gelöscht (Studio → Einblendungen → Werbefilm)' });
+        if (an && !wo.length) return json(res, 200, { ok: true, label: 'Werbefilm: keine Animationsquelle in OBS verbunden' });
+        filmZeigen(an); const label = an ? 'Werbefilm läuft (45 s, ' + wo.map(k => (k === 'hoch' ? 'hochkant' : 'quer')).join(' + ') + ')' : 'Werbefilm beendet'; remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an });
+      }
       if (a.id === 'stopp') {   // alles, was gerade läuft, sofort beenden: Animation, Warteschlange, Stimme, Effekt
-        radStopp(); silvStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
+        filmZeigen(false); radStopp(); silvStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
         remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt' });
       }
       if (typeof a.id === 'string' && a.id.startsWith('szene:')) hueAnsage(a.id.slice(6));

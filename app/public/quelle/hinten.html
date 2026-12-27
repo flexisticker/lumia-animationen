@@ -97,7 +97,7 @@ body.leicht .frame, body.leicht .frame-glow { animation: none; }
   const emit = (ev, d) => (handlers[ev] || []).forEach(cb => { try { cb(d); } catch (e) { console.error(e); } });
   window.MM_START = async function (start) {
     const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
-    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
+    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
     start(); if (ANSICHT) return;
@@ -427,8 +427,12 @@ function setSpiel(sp) {
   letzterStand = ''; atmoWahl();
 }
 setTimeout(atmoWahl, 300);
+// Werbefilm hat eigene Musik: Hintergrundmusik und Geräusche solange weich aus
+let filmAn = false;
+function filmLeise(an) { if (filmAn === !!an) return; filmAn = !!an; fadeTo(an ? 0 : musikZiel, 900); const a = atmoEl[atmoIdx]; if (atmoAkt && a) atmoFade(a, an ? 0 : atmoVol(), 900); }
 if (window.Overlay) Overlay.on('overlaycontent', d => {
   const c = String(d.content || '');
+  if (c.startsWith('extra:{"typ":"film"')) { try { filmLeise(JSON.parse(c.slice(6)).an); } catch (e) {} }
   if (c.startsWith('modus:')) setMode(c.slice(6));
   if (c.startsWith('flage:')) { try { szenenLagen = JSON.parse(c.slice(6)) || {}; } catch (e) {} letzterStand = ''; }
   if (c.startsWith('fenster:')) { try { zwang = { 1: null, 2: null, 3: null, ...JSON.parse(c.slice(8)) }; } catch (e) {} letzterStand = ''; }

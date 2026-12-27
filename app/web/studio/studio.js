@@ -110,7 +110,7 @@ function render() {
   if (THEMEN[page.id]) return themenSeite(m, page.id);
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
     ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten'),
-    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, sicherung: sicherungPage, neu: neuPage, erzeugen: erzeugenPage }[page.id] || start)(m);
+    aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, film: filmPage, sicherung: sicherungPage, neu: neuPage, erzeugen: erzeugenPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
 function start(m) {
@@ -643,6 +643,17 @@ async function sicherungPage(haupt) {
 const verlinktKarte = () => h('div', { class: 'card', id: 'verlinkte-szenen', style: 'margin:10px 0' }, h('b', {}, '🔗 Verlinkte Szenen: hochkant schaltet mit'), h('p', { class: 'hint' }, 'Dafür brauchst du kein extra Plugin, das kann dein Hochkant-Plugin schon. Einmal verknüpft, wechselt die Hochkant-Szene von selbst mit, wenn du oder Micha’s Saugut Live die normale OBS-Szene umschaltest.'),
   h('ol', {}, h('li', {}, 'In OBS die normale Szene anklicken, zum Beispiel „Gaming“.'), h('li', {}, 'Im Hochkant-Fenster (Dock „Vertical“) oben die passende Hochkant-Szene auswählen.'), h('li', {}, 'Direkt neben der Szenen-Auswahl auf das Schloss klicken. Geschlossenes Schloss heißt: verknüpft.'), h('li', {}, 'Für jede Szene wiederholen, danach einmal hin und her schalten und schauen, ob beide Bilder mitgehen.')),
   h('p', { class: 'hint' }, 'Anderer Weg: im Dock „Vertical Scenes“ Rechtsklick auf die Hochkant-Szene → „Linked Scenes“ → normale Szene anhaken.'));
+// Werbefilm: ansehen, im Stream zeigen, löschen (und zurückholen)
+function filmPage(m) {
+  const F = S.film || {}, neu = async (weg, text) => { const r = await post('/api/film', { weg }).catch(() => null); if (!r || !r.ok) return toast('Hat nicht geklappt', 'warn'); S.film = (await r.json()).film; toast(text); render(); };
+  m.append(h('h1', {}, '📽️ Werbefilm'));
+  if (!F.datei) return m.append(h('p', { class: 'hint' }, 'Der Film ist noch nicht geladen. Schau in ein paar Minuten noch einmal nach.'));
+  if (F.weg) return m.append(h('div', { class: 'card' }, h('p', {}, 'Der Werbefilm ist gelöscht. Es gibt keinen Knopf mehr dafür, auch nicht nach einem Update.'), h('button', { class: 'b', id: 'film-zurueck', onclick: () => neu(false, 'Werbefilm ist wieder da') }, 'Film zurückholen')));
+  m.append(h('p', { class: 'hint' }, '45 Sekunden über Micha’s Saugut Live. Er läuft über dem ganzen Bild: hochkant in der Hochkant-Quelle, quer in der Quer-Quelle, beide starten zusammen. Alarme warten so lange, die Hintergrundmusik wird leise.'),
+    h('div', { class: 'card sti', style: 'max-width:720px' }, h('div', { class: 'sti-filme' }, ...['quer', 'hoch'].map(f => h('video', { src: F[f] + '#t=3', controls: '', preload: 'metadata', playsinline: '', class: f }))),
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('button', { class: 'b p', id: 'film-start', onclick: () => schalten('film', 'Werbefilm') }, '▶ Im Stream zeigen / beenden'), h('button', { class: 'b', id: 'film-weg', onclick: () => { if (confirm('Werbefilm löschen? Der Knopf am Tablet verschwindet. Du kannst ihn hier wieder zurückholen.')) neu(true, 'Werbefilm gelöscht'); } }, 'Löschen'))),
+    h('p', { class: 'hint' }, 'Am Tablet liegt der Knopf unter „Ansagen“. STOPP beendet den Film sofort.'));
+}
 // Übergänge zum Herunterladen, in OBS als „Stinger“ einzubauen. OBS lässt neue Übergänge nicht von außen anlegen, deshalb die Anleitung.
 async function stingerPage(haupt) {
   const m = h('div', { id: 'stinger' }); haupt.append(m); let L = []; try { L = (await (await fetch('/api/stinger', { cache: 'no-store' })).json()).liste; } catch {} if (page.id !== 'stinger' || !m.isConnected) return;
