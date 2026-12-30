@@ -1,15 +1,17 @@
 <main class="az" id="az" data-tab="looks">
   <header>
     <div class="ampeln"><span class="ampel" id="aObs">OBS</span><span class="ampel" id="aLumia">Alarme</span><span class="ampel" id="aQuellen">Quellen</span></div>
+    <span id="livePill" class="livepill" hidden><i></i><b>LIVE</b></span>
     <button id="skKnopf" class="quick sk" aria-expanded="false">Startklar?</button>
     <div class="jetzt"><small id="titel">Steuerung</small><b id="jetzt">–</b></div>
-    <div id="status" class="status" role="status">bereit</div>
     <a id="admin" class="admin" href="/studio" style="display:none">⚙️ Studio</a>
   </header>
   <div class="skfeld" id="skFeld" role="dialog" aria-label="Startklar-Prüfung" hidden></div>
-  <div class="zuschauer" id="zuschauer" aria-label="Aktuelle Zuschauer"></div>
+  <div class="leiste"><div class="zuschauer" id="zuschauer" aria-label="Aktuelle Zuschauer"></div><div class="reihe" id="reihe"><span></span><button type="button" class="quick aus">⏭ Überspringen</button></div></div>
+  <div class="baender" id="baender" aria-live="polite"></div>
   <div class="inhalt">
     <section class="tab" data-t="live">
+      <div class="schnell"><div id="schnellFenster"></div><div id="schnellLooks" class="grid scenes"></div></div>
       <div class="live">
         <div class="spalte chatspalte"><div class="kopf"><h2>Chat</h2><div class="filter" id="chatFilter"></div><button id="modKnopf" class="quick aus" aria-expanded="false">🛡️ Moderation</button></div><div class="modfeld" id="modFeld" hidden></div><div class="liste" id="chatListe"></div><div class="modkarte" id="modKarte" hidden></div></div>
         <div class="spalte gaeste" id="gaeste"><div class="kopf"><h2>Reingekommen <i class="anz" id="anzNeu"></i></h2><button id="alleGegruesst" class="quick aus">Alle abhaken</button></div><p class="gast-info" id="gastInfo"></p><div class="liste" id="gastNeu"></div>
@@ -18,19 +20,22 @@
       </div>
     </section>
     <section class="tab" data-t="looks">
-      <h2>Kameras & Fenster</h2>
+      <div class="kopf"><h2>Kameras & Fenster</h2><button id="vsKnopf" class="quick aus" aria-expanded="false">👁 Im Bild</button></div><div id="vorschau" class="vorschau" hidden></div>
       <div class="grid scenes fenster" id="fenster"></div>
       <div id="quellwahl" class="quellwahl"></div>
       <div id="spielTitel" class="kopf" style="display:none"><h2>Was läuft gerade?</h2><button id="favEdit" class="quick aus">☆ Favoriten wählen</button></div>
       <div id="spiele" style="display:none"></div>
+      <h2>Einblendungen</h2><div class="grid scenes fenster" id="einbl"></div>
       <h2 id="modusTitel">Modus</h2><div class="grid scenes" id="modes"></div>
     </section>
     <section class="tab" data-t="ansagen">
+      <div id="ablauf" class="ablauf"></div>
       <h2>Ansagen</h2><div class="grid scenes" id="scenes"></div>
       <h2>Name für Knöpfe</h2>
       <div id="nameRow" class="name-row"><input id="name" placeholder="Name (optional, z. B. Gewinner)" maxlength="24"><button class="clear" id="nameClear" aria-label="Name löschen">×</button></div>
     </section>
     <section class="tab" data-t="musik">
+      <h2>Lautstärken</h2><div id="mischpult"></div><p class="hint" id="mpInfo"></p>
       <h2 id="musikTitel" style="display:none">Musik</h2>
       <div id="musikExtra" class="vol-row" style="display:none"><button id="musikSchnell" class="quick" style="display:none">🔇 Musik aus</button><button id="musikWeiter" class="quick">⏭ Nächstes Stück</button><button id="musikReihe" class="quick aus">🔀 Zufall</button><span id="musikInfo" class="hint"></span></div>
       <div id="musikRegler" class="vol-row" style="display:none"><span class="vol-ico">🔈</span><input id="musikVol" type="range" min="0" max="100" step="1" aria-label="Lautstärke Musik"><b id="musikVolWert">35 %</b></div>
@@ -49,10 +54,12 @@
     <section class="tab" data-t="mehr">
       <h2 id="kanalTitel" style="display:none">Kanal</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
       <h2>Schalter</h2><div class="grid scenes fenster" id="schalter"></div>
+      <h2>Twitch & YouTube</h2><div class="skarten" id="kanalSteuern"></div>
       <h2>Gespeicherte Clips</h2><p class="hint" id="clipInfo"></p><div class="cliplist" id="clipListe"></div>
       <h2 id="testTitle">Test: Geschenke & Ereignisse</h2><div class="grid small" id="tests"></div>
     </section>
   </div>
+  <div id="status" class="status" role="status"></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="notfall" id="notfall"></div>
 </main>

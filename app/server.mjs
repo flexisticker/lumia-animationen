@@ -7,6 +7,7 @@ import { qrCode } from './qr.mjs';
 import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
 import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, fensterWerte, JE_FORMAT, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
 import { startklar } from './startklar.mjs';
+import { ANSAGEN, ansageLaden, ansageTippen, ansageKurz, streamBewerten, STREAM_TEXT, freigaben, zusammenfassung } from './ablauf.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
@@ -28,7 +29,7 @@ import { programm, NEUSTART } from './programm.mjs';
 import { sicherung, einsetzen, heilen, bewaehren } from './sicherung.mjs';
 import { streamerbot, tikfinity } from './quellen.mjs';
 import { FORMAT as EINR_FORMAT, szenenJeFormat, quellenAnlegen, plugins as obsPlugins } from './obs-einrichten.mjs';
-import { OHNE_NAME, schluessel, namenPruefen, kennungen, neutral, texteUmziehen } from './kanaele.mjs';
+import { OHNE_NAME, schluessel, sauber as nameSauber, namenPruefen, kennungen, neutral, texteUmziehen } from './kanaele.mjs';
 import os from 'node:os';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
@@ -114,6 +115,10 @@ if (!Array.isArray(saved.kanaele)) {
   else saved.kanaele = process.env.KANAELE ? namenPruefen(process.env.KANAELE.split(',')).namen || [] : [];
   delete saved.eigenerKanal;
 }
+// Namen der zwei Kameras: Michaels Einrichtung behält Drucker und Schreibtisch, eine neue Installation fängt neutral an (umbenennen in der Bildschirm-Ansicht)
+saved.kameras ||= saved.kanaele.length ? { 2: { name: 'Drucker', ico: '🖨️' }, 3: { name: 'Schreibtisch', ico: '🖥️' } } : { 2: { name: 'Kamera 1', ico: '📷' }, 3: { name: 'Kamera 2', ico: '🎥' } };
+const kamName = n => saved.kameras[n].name, kamLang = n => (/kamera|cam/i.test(kamName(n)) ? kamName(n) : kamName(n) + '-Kamera');
+if (kamName(2) === 'Kamera 1' || saved.kamerasNeutral) { saved.kamerasNeutral = true; Object.assign(DEFAULTS.hinten, { f2Schild: '📷 KAMERA 1', f3Schild: '🎥 KAMERA 2' }); }
 const GAESTE_NIE = DEFAULTS.aktion.gaesteNie;
 function kanaeleAnwenden() {
   const namen = saved.kanaele.length ? saved.kanaele : [OHNE_NAME]; for (const id of Object.keys(PRESETS)) delete PRESETS[id];
@@ -335,8 +340,8 @@ function broadcast(type, data, roles) {
   for (const c of clients) if (c.role !== 'deck' && (!roles || roles.includes(c.role))) c.res.write(msg);
   if (clients.size && !DECK_EGAL.includes(type) && (!roles || roles.includes('aktion'))) deckMelden();   // Stream Deck bekommt nur einen kleinen Gesamtstand
 }
-const DECK_EGAL = ['chat', 'letzte', 'gaeste', 'log', 'deck', 'alert', 'aktion', 'rad'];
-setInterval(() => { for (const c of clients) c.res.write(': ping\n\n'); }, 20000);
+const DECK_EGAL = ['chat', 'letzte', 'gaeste', 'log', 'deck', 'alert', 'aktion', 'rad', 'reihe'];
+setInterval(() => { for (const c of clients) c.res.write('event: puls\ndata: 1\n\n'); }, Number(process.env.NODE_ENV !== 'production' && process.env.PULS_MS) || 15000);   // echtes Ereignis: die Seiten merken so eine tote Verbindung
 const log = [];
 function remember(entry) { log.unshift({ at: new Date().toISOString(), ...entry }); log.length = Math.min(log.length, 50); broadcast('log', log[0], ['studio']); }
 
@@ -409,7 +414,9 @@ const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => 
   basen: process.env.NODE_ENV !== 'production' && process.env.MOD_TEST_BASIS ? { twAuth: process.env.MOD_TEST_BASIS + '/twauth', twApi: process.env.MOD_TEST_BASIS + '/twapi', gAuth: process.env.MOD_TEST_BASIS + '/gauth', ytApi: process.env.MOD_TEST_BASIS + '/ytapi' } : {} });
 setTimeout(() => mod.pflegen(), 5000); setInterval(() => mod.pflegen(), 3600e3);
 // Ohne geöffnete Sitzung nur, was die Knöpfe zum Anzeigen brauchen
-const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
+// YouTube-Titel erst freigeben, wenn der veröffentlichte Datenschutztext (Zentrale 1.12.5) ihn nennt
+const YT_TITEL = process.env.YT_TITEL === '1';
+const modInfo = frei => ({ ytTitel: YT_TITEL, pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', steuern: mod.kannSteuern(), ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
 const modMelden = () => broadcast('mod', {}, ['studio', 'aktion']);   // nur „es hat sich etwas geändert“, die Seite holt sich den Stand mit ihrer Sitzung
 function chatEntfernen(passt) { for (let i = chatLog.length - 1; i >= 0; i--) if (passt(chatLog[i])) broadcast('chat', { entfernen: chatLog.splice(i, 1)[0].id }, ['vorne', 'studio', 'aktion']); }
 const selbePerson = m => c => c.plattform === m.plattform && (m.login && c.login ? modName(c.login) === modName(m.login) : modName(c.name) === modName(m.name));
@@ -431,6 +438,14 @@ async function modAktion(b) {
     if (art === 'einblenden') { const i = saved.modAus.findIndex(x => x.nr === b.nr); if (i < 0) throw new ModFehler('Steht nicht mehr in der Liste'); const [z] = saved.modAus.splice(i, 1); saveSettings(); modMelden(); return z.name + ' ist wieder zu sehen'; }
     if (art === 'regel') { await mod.regel(String(b.regel), b.an === true); modMelden(); return ({ langsam: 'Langsamer Chat', follower: 'Nur Follower', emotes: 'Nur Emotes', schild: 'Schutzschild' })[b.regel] + (b.an === true ? ' an' : ' aus'); }
     if (art === 'leeren') { await mod.leeren(); chatEntfernen(c => c.plattform === 'twitch'); modProtokoll({ plattform: 'twitch', name: 'Ganzer Chat' }, 'geleert'); return 'Twitch-Chat geleert'; }
+    if (art === 'titel') {   // Twitch und YouTube einzeln: scheitert einer, steht das dabei, der andere gilt trotzdem
+      const gutes = [], schlecht = []; for (const [an, name, tun] of [[b.twitch, 'Twitch', () => mod.titelSetzen({ titel: b.titel, spiel: b.spiel })], [b.youtube, 'YouTube', () => { if (!YT_TITEL) throw new ModFehler('Titel ändern kommt mit einem der nächsten Updates'); return mod.ytTitel(b.titel); }]]) if (an === true) try { await tun(); gutes.push(name); } catch (e) { if (!(e instanceof ModFehler)) throw e; schlecht.push(name + ': ' + e.message); }
+      if (!gutes.length) throw new ModFehler(schlecht.join(' · ') || 'Bitte Twitch oder YouTube ankreuzen'); return 'Titel geändert auf ' + gutes.join(' und ') + (schlecht.length ? ' · ⚠ ' + schlecht.join(' · ') : ''); }
+    if (art === 'umfrage') { await mod.umfrage(b); return 'Umfrage läuft auf Twitch'; }
+    if (art === 'raid') { const w = kurz(b.login, 30).trim(); await mod.raid(w); return 'Raid zu ' + w + ' gestartet. Bei Twitch zählt jetzt der Countdown.'; }
+    if (art === 'raid-ab') { await mod.raidAb(); return 'Raid abgebrochen'; }
+    if (art === 'marker') { await mod.marker(b.text); return 'Marker gesetzt'; }
+    if (art === 'shoutout' && b.login) { const w = kurz(b.login, 30).trim(); await mod.shoutout(w); return 'Shoutout für ' + w; }
     if (art === 'shoutout') { const e = letzte.find(x => x.id === b.nr && x.raid); if (!e) throw new ModFehler('Dieser Raid ist nicht mehr da'); if (e.test) throw new ModFehler('Das war nur ein Test-Raid'); await mod.shoutout(e.raid); return 'Shoutout für ' + e.name; }
     throw new ModFehler('Unbekannte Aktion');
   } finally { modLaeuft.delete(key); }
@@ -450,6 +465,8 @@ async function modApi(p, req, res) {
     if (p === '/api/mod/verbinden' && k) { await k.verbinden(b.clientId, b.clientSecret); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/trennen' && k) { k.trennen(); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/aktion') return json(res, 200, { ok: true, text: await modAktion(b) });
+    if (p === '/api/mod/titel') return json(res, 200, { ok: true, ...(await mod.titel()), steuern: mod.kannSteuern() });
+    if (p === '/api/mod/spiele') return json(res, 200, { ok: true, liste: await mod.spieleSuchen(b.text) });
     return json(res, 404, { fehler: 'Unbekannt' });
   } catch (e) { if (!(e instanceof ModFehler)) { console.error('Moderation:', e.message); return json(res, 500, { fehler: 'Das hat nicht geklappt' }); } return json(res, 400, { fehler: e.message }); }
 }
@@ -846,7 +863,7 @@ async function zuschauerHolen() {
   const mitLumia = lumia.status === 'verbunden' && !!secret.lumiaToken && Object.values(saved.alarmquellen).includes('lumia');
   if (zuLaeuft || !zuschauerAn() || !(mitLumia || zuExtern().length) || ![...clients].some(c => c.role === 'aktion' || c.role === 'deck' || (c.role === 'vorne' && settingsFor('vorne').zuMarkenAn !== false))) return zuschauerSenden();
   zuLaeuft = true;
-  try { zuStand = zuMischen(mitLumia ? await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }).catch(e => { if (zuExtern().length) return null; throw e; }) : null); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); }
+  try { zuStand = zuMischen(mitLumia ? await zuschauerAbfragen({ host: saved.lumia.host, port: saved.lumia.port, token: secret.lumiaToken }).catch(e => { if (zuExtern().length) return null; throw e; }) : null); zuZeit = Date.now(); zuFehler = ''; zuschauerMarken(); if (obsAusgabe.stream) puls.max = Math.max(puls.max, zuStand.gesamt || 0); }
   catch (e) { if (e.message !== zuFehler) remember({ art: 'info', quelle: 'zuschauer', text: '⚠️ Zuschauerzahl: ' + e.message }); zuFehler = e.message; }
   finally { zuLaeuft = false; } zuschauerSenden();
 }
@@ -1120,7 +1137,7 @@ const musikInfo = () => {
   const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik, ...((x || MUSIK[0]).zusatz || [])].filter(Boolean)).map(mitStand);
   return { titel: t === 'aus' ? 'aus' : (x ? x.id : 'standard'), datei: dateien[0] || '', dateien, reihenfolge: saved.musik.reihenfolge || 'zufall', weiter: saved.musik.weiter || 0,
     lautstaerke: Number(vol), atmoAn: saved.atmo.an ?? (settingsFor('hinten').atmoAn !== false),
-    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
+    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, probe: (dateien || [])[0] || (id === 'standard' ? settingsFor('hinten').musik : ''), dateien: (dateien || []).length || 1 + (zusatz || []).length, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
 };
 function setMusik(m, quelle) {
   if (m.titel === 'an') m.titel = saved.musik.titel === 'aus' ? (saved.musik.vorher || 'standard') : saved.musik.titel; // Schnellknopf: letzten Titel wieder starten
@@ -1129,9 +1146,11 @@ function setMusik(m, quelle) {
     saved.musik.titel = m.titel === 'aus' || MUSIK.some(x => x.id === m.titel) ? m.titel : 'standard'; saved.musik.vonSpiel = !!m.vonSpiel; }
   if (m.reihenfolge === 'zufall' || m.reihenfolge === 'nacheinander') saved.musik.reihenfolge = m.reihenfolge;
   if (m.weiter) saved.musik.weiter = Date.now();
-  if (m.lautstaerke !== undefined) saved.musik.lautstaerke = Math.max(0, Math.min(100, Math.round(Number(m.lautstaerke) || 0)));
-  if (typeof m.atmoAn === 'boolean') saved.atmo.an = m.atmoAn;
-  if (m.atmoLautstaerke !== undefined && m.atmoLautstaerke !== null) saved.atmo.lautstaerke = Math.max(0, Math.min(100, Math.round(Number(m.atmoLautstaerke) || 0)));
+  const laut = w => Math.max(0, Math.min(100, Math.round(Number(w) || 0)));   // Tablet und Studio stellen denselben Wert ein
+  if (Number.isFinite(m.schritt)) m.lautstaerke = musikInfo().lautstaerke + Math.max(-20, Math.min(20, m.schritt));   // Stream Deck: lauter/leiser
+  if (m.lautstaerke !== undefined) { hintenSetzen('musikLautstaerke', laut(m.lautstaerke)); delete saved.musik.lautstaerke; }
+  if (typeof m.atmoAn === 'boolean') { hintenSetzen('atmoAn', m.atmoAn); delete saved.atmo.an; }
+  if (m.atmoLautstaerke !== undefined && m.atmoLautstaerke !== null) { hintenSetzen('atmoLautstaerke', laut(m.atmoLautstaerke)); delete saved.atmo.lautstaerke; }
   saveSettings(); broadcast('musik', musikInfo());
   if (typeof m.atmoAn === 'boolean' && quelle) remember({ art: 'modus', quelle, text: 'Hintergrund-Geräusche ' + (m.atmoAn ? 'an' : 'aus') });
   if (m.titel !== undefined && quelle) remember({ art: 'modus', quelle, text: 'Musik: ' + (saved.musik.titel === 'aus' ? 'aus' : (MUSIK.find(x => x.id === saved.musik.titel) || {}).name) });
@@ -1340,7 +1359,7 @@ function fensterZu(nr) {   // schließt, was die Regel sagt; gibt die Namen der 
   for (const x of fensterRegeln().zu[nr]) {
     if (x === 'monitor') { if (saved.monitor) { saved.monitor = false; weg.push('Wand-Monitor'); } }
     else if (x === 1) { if (spielZu()) weg.push('Spielfenster'); }
-    else if (fensterSichtbar(x)) { saved.fenster[x] = false; weg.push(x === 2 ? 'Drucker' : 'Schreibtisch'); }
+    else if (fensterSichtbar(x)) { saved.fenster[x] = false; weg.push(kamName(x)); }
   }
   return weg;
 }
@@ -1406,7 +1425,7 @@ function setModus(modus, spielId, quelle, fromObs) {
 // OBS (obs-websocket v5, in OBS ab Version 28 eingebaut: Werkzeuge → WebSocket-Server-Einstellungen)
 const obs = { status: 'aus', fehler: '', szenen: [], aktuell: '', quellen: [] };
 let ows = null, oretry = null, lastSetScene = '', lastSetAt = 0, reqId = 0;
-const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream });
+const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream, dauer: obsAusgabe.stream && obsAusgabe.seit ? Date.now() - obsAusgabe.seit : null, warnung: obsAusgabe.stream ? STREAM_TEXT[puls.warnung] || '' : '' });
 // Eigene Lage der Fenster 1–3 je OBS-Szene (Bildschirm-Ansicht → „Gilt für“); ohne Eintrag gilt die allgemeine Lage. Es zählt die laufende Szene der Hauptleinwand.
 if (!Array.isArray(saved.szenenLagen)) saved.szenenLagen = [];
 const szenenLage = (szene, fmt) => ((szene && saved.szenenLagen.find(x => x.szene === szene)) || {})[fmt] || {};
@@ -1427,7 +1446,7 @@ function flageMelden(vonHand) {   // vonHand = in der Bildschirm-Ansicht verscho
   broadcast('fensterlage', flageInfo(), ['hinten']); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 100);
 }
 let quellBildAlt = '';
-const obsStatus = () => { flageMelden(); { const t = JSON.stringify(fensterSicht().quellen); if (t !== quellBildAlt) { quellBildAlt = t; broadcast('fenster', fensterSicht(), ['aktion', 'studio']); } } broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
+const obsStatus = () => { flageMelden(); { const t = JSON.stringify(fensterSicht().quellen); if (t !== quellBildAlt) { quellBildAlt = t; broadcast('fenster', fensterSicht(), ['aktion', 'studio']); } } broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); if (obs.status !== 'verbunden' && toene) { toene = null; tonMelden(); } };
 function obsSend(op, d) { if (ows && ows.readyState === 1) ows.send(JSON.stringify({ op, d })); }
 const obsWartet = new Map();
 // Anfrage an OBS; Promise mit der Antwort (oder Fehlertext nach 2 s)
@@ -1460,8 +1479,8 @@ function obsScene(name) {
   }
   if (saved.obs.szeneParty && name === saved.obs.szeneParty) return setModus('party', undefined, 'obs', true);
 }
-const obsAusgabe = { stream: false, vcam: false };
-const obsLiveMelden = () => { clipStreamWechsel(); broadcast('obskurz', obsKurz(), ['aktion']); return diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam)); };
+const obsAusgabe = { stream: false, vcam: false, seit: 0 };
+const obsLiveMelden = () => { streamGewechselt(); clipStreamWechsel(); broadcast('obskurz', obsKurz(), ['aktion']); return diensteObs(obsAusgabe.stream || (saved.dienste.ausloeser === 'stream+vcam' && obsAusgabe.vcam)); };
 // Clip-Knopf: OBS hält mit dem Wiederholungspuffer die letzten Sekunden bereit, der Knopf speichert sie als Video auf dem PC.
 // Einschalten muss Michael den Puffer in OBS selbst (Einstellungen → Ausgabe); am OBS-Profil ändern wir nichts.
 saved.clips ||= [];
@@ -1505,6 +1524,171 @@ function clipSpeichern() {   // zwei schnelle Tipper = ein Clip
   })().finally(() => { clip.job = null; clip.wartet = null; });
   return clip.job;
 }
+// ---------- Regie: laufende Ansage, Ton aus OBS, Stream-Zustand, Ablauf „Stream beginnen/beenden“, Vorschau, Rückgängig ----------
+saved.ansage = ansageLaden(saved.ansage);
+const ansageMelden = () => broadcast('ansage', ansageKurz(saved.ansage), ['aktion', 'studio']);
+function ansageSetzen(a) { saved.ansage = a; saveSettings(); ansageMelden(); }
+if (saved.ansage) setTimeout(() => hueAnsage(saved.ansage ? saved.ansage.id : 'aus'), 4000);
+// Knöpfe, die im Bild etwas zeigen sollen: ohne Animationsquelle passiert dort nichts, das muss am Tablet stehen
+function knopfHinweis(a) {
+  if (['monitor', 'fenster', 'ruhe'].includes(a.id)) return a.id === 'fenster' && saved.obs.an && obs.status !== 'verbunden' && Object.values(saved.obs.quellen || {}).some(Boolean) ? appName() + ' ist nicht verbunden, deine Kameraquellen dort schalten gerade nicht mit.' : '';
+  return quellenListe().some(q => q.rolle === 'vorne') ? '' : 'In ' + appName() + ' ist gerade keine Animationsquelle verbunden. Im Bild ist davon nichts zu sehen.';
+}
+// Im Studio bewusst umgestellt („Chat zeigen“, „Fenster zeigen“ …) → der Knopfstand vom Tablet gilt nicht länger. Ein neuer Hintergrund ändert daran nichts.
+function knopfAufheben(vorher) {
+  const v = settingsFor('vorne'), h = settingsFor('hinten'), neu = (b, n, ...k) => k.some(x => b[x] !== n[x]); let zwang = false, fenster = false;
+  if (neu(vorher.vorne, v, 'chatWann')) { saved.zwang.chat = null; zwang = true; } if (neu(vorher.vorne, v, 'spWann', 'spQWann', 'spArt')) { saved.zwang.streamprint = null; zwang = true; }
+  if (neu(vorher.vorne, v, 'zielAn')) { saved.ziel.aus = null; broadcast('ziel', zielInfo(), ZIEL_ROLLEN); zwang = true; }
+  for (const n of [1, 2, 3]) if (neu(vorher.hinten, h, 'f' + n + 'Wann', 'f' + n + 'QWann')) { saved.fenster[n] = null; if (n === 1) delete saved.spielVorher; fenster = true; }
+  if (neu(vorher.hinten, h, 'musikLautstaerke', 'atmoAn', 'atmoLautstaerke')) { delete saved.musik.lautstaerke; delete saved.atmo.an; delete saved.atmo.lautstaerke; broadcast('musik', musikInfo()); }
+  if (fenster) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']); if (zwang || fenster) fensterMelden();
+}
+// Früher hatten Tablet und Studio getrennte Lautstärken; was zuletzt galt, wird der gemeinsame Wert
+for (const [o, k, f] of [[saved.musik, 'lautstaerke', 'musikLautstaerke'], [saved.atmo, 'an', 'atmoAn'], [saved.atmo, 'lautstaerke', 'atmoLautstaerke']]) if (o[k] !== undefined) { if (o[k] !== null) hintenSetzen(f, o[k]); delete o[k]; }
+
+// Ton: Mikrofone und Lautstärken liegen in OBS, hier wird nur gelesen und geschaltet
+saved.ton = { mikro: [], regler: [], pause: false, vonUns: [], ...(saved.ton || {}) };
+let toene = null, tonMics = [], tonTimer = null, tonLauf = null;
+const mikroNamen = () => { const da = (toene || []).map(x => x.name), w = saved.ton.mikro.filter(n => da.includes(n)); return w.length ? w : saved.ton.mikro.length ? [] : tonMics.filter(n => da.includes(n)); };
+function tonInfo() {
+  const m = mikroNamen(), l = toene || [], grund = istStreamlabs() ? 'Mikrofon und Lautstärken gehen nur mit OBS, nicht mit Streamlabs.' : !saved.obs.an ? 'Die Verbindung zu OBS ist ausgeschaltet.' : !toene ? 'OBS ist nicht verbunden.' : '';
+  return { grund: grund || (m.length ? '' : saved.ton.mikro.length ? 'Dein Mikrofon „' + saved.ton.mikro[0] + '“ gibt es in OBS nicht mehr. Im Studio unter „Ton“ neu wählen.' : 'Noch kein Mikrofon gewählt. Im Studio unter „Ton“ einstellen.'), obs: !!toene, mikro: m, mikroStumm: m.length ? m.every(n => (l.find(x => x.name === n) || {}).stumm) : null,
+    regler: saved.ton.regler.length ? saved.ton.regler.map(n => l.find(x => x.name === n)).filter(Boolean) : l.filter(x => !x.eigen).slice(0, 6), alle: l };
+}
+let tonLetzt = '';
+function tonMelden() { const t = JSON.stringify(tonInfo()); if (t === tonLetzt) return; tonLetzt = t; broadcast('ton', JSON.parse(t), ['aktion', 'studio']); }
+function tonLaden() {
+  return (tonLauf ||= (async () => {
+    if (istStreamlabs() || obs.status !== 'verbunden') { toene = null; return tonMelden(); }
+    const [l, s] = await Promise.all([obsRequest('GetInputList', {}), obsRequest('GetSpecialInputs', {})]); if (!l.ok) return;
+    tonMics = s.ok ? ['mic1', 'mic2', 'mic3', 'mic4'].map(k => s.data[k]).filter(Boolean) : [];
+    const roh = await Promise.all((l.data.inputs || []).slice(0, 80).map(async x => { const inputName = x.inputName, [m, v] = await Promise.all([obsRequest('GetInputMute', { inputName }), obsRequest('GetInputVolume', { inputName })]);
+      return m.ok && v.ok ? { name: inputName, stumm: !!m.data.inputMuted, db: dbRund(v.data.inputVolumeDb), eigen: x.inputKind === 'browser_source' || /^(LS |Live-Studio )/.test(inputName) } : null; }));   // Quellen ohne Ton lehnt OBS hier ab
+    toene = roh.filter(Boolean); tonMelden();
+  })().catch(e => console.error('Ton:', e.message)).finally(() => { tonLauf = null; }));
+}
+const dbRund = d => (Number.isFinite(d) ? Math.max(-60, Math.round(d * 2) / 2) : -60);
+function tonEreignis(d) { const x = (toene || []).find(y => y.name === d.inputName); if (!x) return; if (typeof d.inputMuted === 'boolean') { x.stumm = d.inputMuted; if (!x.stumm) saved.ton.vonUns = saved.ton.vonUns.filter(n => n !== x.name); } if (d.inputVolumeDb !== undefined) x.db = dbRund(d.inputVolumeDb); tonMelden(); }
+async function mikroSchalten(an, nur) {
+  const m = nur || mikroNamen(), fehler = []; for (const inputName of m) { const r = await obsRequest('SetInputMute', { inputName, inputMuted: !an }), x = (toene || []).find(y => y.name === inputName); if (r.ok) { if (x) x.stumm = !an; } else fehler.push(r.fehler); }
+  tonMelden(); return fehler[0] || '';
+}
+// Auf Wunsch: BRB und Pause schalten das Mikrofon stumm. Wieder auf geht es nur, wenn wir es waren, und nur durch einen Tipp.
+async function mikroZurAnsage(id, gezeigt, sicher) {
+  if (['brb', 'pause'].includes(id)) { if (!(saved.ton.pause || sicher) || tonInfo().mikroStumm !== false) return ''; const offen = mikroNamen().filter(n => !(toene.find(x => x.name === n) || {}).stumm), f = await mikroSchalten(false, offen); if (f) return '⚠ Mikrofon ist noch offen: ' + f; saved.ton.vonUns = offen; saveSettings(); return 'Mikrofon stumm'; }
+  if (!saved.ton.vonUns.length || !['weiter', 'aus'].includes(gezeigt)) return ''; const l = saved.ton.vonUns.filter(n => (toene || []).some(x => x.name === n && x.stumm)); saved.ton.vonUns = []; saveSettings(); if (!l.length) return '';
+  const f = await mikroSchalten(true, l); return f ? '⚠ Mikrofon ist noch stumm: ' + f : 'Mikrofon wieder an';
+}
+
+// Läuft der Stream sauber? Nur solange gestreamt wird, alle 5 s
+let puls = { warnung: '', max: 0 }, warLive = false;
+async function streamPuls() {
+  if (!obsAusgabe.stream || obs.status !== 'verbunden' || istStreamlabs()) { if (puls.warnung) { puls.warnung = ''; broadcast('obskurz', obsKurz(), ['aktion']); } return; }
+  const [a, b] = await Promise.all([obsRequest('GetStreamStatus', {}), obsRequest('GetStats', {})]); if (!a.ok) return; const s = a.data, t = b.ok ? b.data : {}, alt = puls.warnung;
+  if (s.outputDuration > 0) obsAusgabe.seit = Date.now() - s.outputDuration;
+  puls = { ...puls, ...streamBewerten(puls, { stau: Number(s.outputCongestion) || 0, verbindetNeu: !!s.outputReconnecting, netzWeg: s.outputSkippedFrames, netzGesamt: s.outputTotalFrames, bildWeg: t.renderSkippedFrames, bildGesamt: t.renderTotalFrames, codeWeg: t.outputSkippedFrames, codeGesamt: t.outputTotalFrames }) };
+  if (puls.warnung !== alt) { broadcast('obskurz', obsKurz(), ['aktion']); if (puls.warnung) remember({ art: 'fehler', quelle: 'obs', text: STREAM_TEXT[puls.warnung] }); }
+}
+setInterval(() => streamPuls().catch(() => {}), Number(process.env.NODE_ENV !== 'production' && process.env.STREAM_MS) || 5000);
+function streamGewechselt() {
+  if (obsAusgabe.stream === warLive) return; warLive = obsAusgabe.stream;
+  if (warLive) { if (!obsAusgabe.seit) obsAusgabe.seit = Date.now(); puls = { warnung: '', max: 0 }; saved.streamStart = { at: obsAusgabe.seit, werte: { ...zielWerte() }, clips: saved.clips.length ? saved.clips[0].at : 0 }; saveSettings(); }
+  else {
+    const st = saved.streamStart || { at: obsAusgabe.seit || Date.now(), werte: {} }, w = zielWerte(), diff = Object.fromEntries(Object.entries(w).map(([k, n]) => [k, n >= (st.werte[k] || 0) ? n - (st.werte[k] || 0) : n]));
+    saved.letzterStream = { at: Date.now(), ...zusammenfassung({ dauerMs: Date.now() - (obsAusgabe.seit || st.at), werte: diff, top: topListe(3), clips: saved.clips.filter(x => x.at >= st.at).length, zuschauer: puls.max }) }; delete saved.streamStart; obsAusgabe.seit = 0; puls = { warnung: '', max: 0 };
+    if (saved.ansage) { ansageSetzen(null); hueAnsage('aus'); broadcast('aktion', { id: 'szene:aus' }, ['vorne']); }   // eine Ansage von heute soll nicht im nächsten Stream stehen
+  }
+  ablaufMelden();
+}
+const zielWerte = () => saved.ziel.werte || {};
+
+// Ablauf „Stream beginnen / beenden“. Startet nie von selbst: Schalter im Studio, PIN-Sitzung und eine einmalige Freigabe, dann Countdown mit „Abbrechen“.
+saved.ablauf = { an: false, vorlauf: 5, ende: 20, ...(saved.ablauf || {}) };
+const frei = freigaben(); let ablauf = null;
+const ablaufGrund = () => (istStreamlabs() ? 'Geht nur mit OBS, nicht mit Streamlabs.' : !saved.ablauf.an ? 'Ausgeschaltet. Einschalten: Studio → Tablet-Steuerung → „Stream vom Tablet starten“.' : !modPin.da() ? 'Erst eine PIN festlegen: Studio → Verbindungen → Moderation.' : !saved.obs.an || obs.status !== 'verbunden' ? 'OBS ist nicht verbunden.' : '');
+const ablaufInfo = () => ({ ...saved.ablauf, grund: ablaufGrund(), stream: obsAusgabe.stream, laeuft: ablauf ? { art: ablauf.art, rest: Math.max(0, ablauf.bis - Date.now()) } : null, fehler: ablaufFehler, letzter: saved.letzterStream || null });
+let ablaufFehler = ''; const ablaufMelden = () => broadcast('ablauf', ablaufInfo(), ['aktion', 'studio']);
+function ablaufAbbrechen(quelle) { if (!ablauf || ablauf.fest) return false; clearTimeout(ablauf.t); const art = ablauf.art; ablauf = null; remember({ art: 'aktion', quelle: 'knopf', text: 'Stream-' + (art === 'start' ? 'Start' : 'Ende') + ' abgebrochen' + (quelle ? ' (' + quelle + ')' : '') }); ablaufMelden(); return true; }
+async function ablaufTun(x) {
+  x.fest = true; const an = x.art === 'start', r = await obsRequest(an ? 'StartStream' : 'StopStream', {}); let da = false;
+  for (let i = 0; r.ok && i < 16 && !da; i++) { await new Promise(f => setTimeout(f, 500)); const s = await obsRequest('GetStreamStatus', {}); da = s.ok && !!s.data.outputActive === an; }
+  ablauf = null; ablaufFehler = da ? '' : (an ? 'Der Stream ist nicht gestartet' : 'Der Stream läuft noch') + ': ' + (r.ok ? 'OBS hat es nicht bestätigt. Bitte am PC nachsehen.' : r.fehler);
+  if (da && obsAusgabe.stream !== an) { obsAusgabe.stream = an; obsLiveMelden(); }
+  remember({ art: da ? 'aktion' : 'fehler', quelle: 'obs', text: da ? (an ? 'Stream gestartet' : 'Stream beendet') + ' (Tablet)' : ablaufFehler }); ablaufMelden();
+}
+function neuerStream() {   // alle Zähler auf null, wie nach der langen Pause
+  saved.ziel.werte = {}; saved.ziel.stufen = {}; saved.ziel.letzt = 0; saved.likes = { ...leererLikeStand(), kumulativ: saved.likes.kumulativ }; saved.chatTag = { letzt: 0, erster: '', gesehen: [] }; saved.zuMarken = leererMarkenStand(); saved.top = { letzt: 0, nutzer: {} };
+  saved.glas = { ...leeresGlas(), an: saved.glas.an, naechste: saved.glas.naechste }; saved.monLeer = saved.bonLeer = Date.now(); saveSettings(); broadcast('ziel', zielInfo(), ZIEL_ROLLEN); glasSenden(); rangSenden(true); broadcast('letzte', monitorListe(), ['hinten']); broadcast('extra', { typ: 'bonleer' }, ['vorne']);
+}
+function ablaufApi(b, pinFrei) {
+  const nein = (fehler, status = 409) => ({ ok: false, fehler, status });
+  if (b.einstellungen && typeof b.einstellungen === 'object') { const e = b.einstellungen, a = saved.ablauf; if (typeof e.an === 'boolean') a.an = e.an; if (e.vorlauf !== undefined) a.vorlauf = Math.max(3, Math.min(60, Math.round(Number(e.vorlauf)) || 5)); if (e.ende !== undefined) a.ende = Math.max(5, Math.min(180, Math.round(Number(e.ende)) || 20)); saveSettings(); ablaufMelden(); return { ok: true, ...ablaufInfo() }; }
+  if (b.aktion === 'abbrechen') return ablaufAbbrechen() ? { ok: true, label: 'Abgebrochen' } : nein('Es läuft gerade nichts, was man abbrechen könnte');
+  if (!['start', 'stopp'].includes(b.art)) return nein('Unbekannt', 400); const g = ablaufGrund(); if (g) return nein(g); if (!pinFrei) return nein('PIN fehlt', 401);
+  if (ablauf) return nein('Läuft schon'); if (b.art === 'start' ? obsAusgabe.stream : !obsAusgabe.stream) return nein(b.art === 'start' ? 'Der Stream läuft schon' : 'Es läuft gerade kein Stream');
+  if (b.aktion === 'freigeben') return { ok: true, code: frei.geben(b.art), gilt: 20 };
+  if (b.aktion !== 'los' || !frei.einloesen(b.art, b.code)) return nein('Die Freigabe ist abgelaufen. Bitte noch einmal gedrückt halten.');
+  ablaufFehler = ''; const start = b.art === 'start', sek = start ? saved.ablauf.vorlauf : saved.ablauf.ende, id = start ? 'start' : 'ende'; if (start && b.neu === true) neuerStream();
+  ansageSetzen({ id, seit: Date.now(), bis: 0 }); hueAnsage(id); broadcast('aktion', { id: 'szene:' + id }, ['vorne']);
+  const x = ablauf = { art: b.art, bis: Date.now() + sek * 1000 }; x.t = setTimeout(() => ablaufTun(x).catch(e => { ablauf = null; ablaufFehler = 'Das hat nicht geklappt'; console.error(e); ablaufMelden(); }), sek * 1000);
+  remember({ art: 'aktion', quelle: 'knopf', text: start ? 'Stream startet in ' + sek + ' s' : 'Stream endet in ' + sek + ' s' }); ablaufMelden(); return { ok: true, label: start ? 'Stream startet in ' + sek + ' Sekunden' : 'Stream endet in ' + sek + ' Sekunden' };
+}
+// Vorschau am Tablet: kleines Standbild der laufenden Szene, nur auf Abruf. Stockt der Stream, macht sie Pause.
+const bildStand = {};
+async function vorschauBild(format) {
+  if (istStreamlabs() || !saved.obs.an || obs.status !== 'verbunden') return { grund: 'OBS ist nicht verbunden.' }; if (puls.warnung) return { grund: 'Pause, damit der PC beim Streamen Luft hat.' };
+  const st = bildStand[format]; if (st && (st.lauf || Date.now() - st.at < 1500)) return st.lauf || st.wert; const x = bildStand[format] = { at: 0 };
+  return (x.lauf = (async () => {
+    const g = await obsGroesse(), haupt = (g.w > g.h ? 'quer' : 'hoch') === format; let frage = { sourceName: obs.aktuell };
+    if (!haupt) { const name = await hochkantSzene(), sz = name && (await obsSzenenAlle()).find(s => !s.leinwand.haupt && s.name === name && (s.leinwand.h >= s.leinwand.w) === (format === 'hoch')); if (!sz) return { grund: format === 'hoch' ? 'Keine Hochkant-Leinwand gefunden, die verrät, was sie zeigt.' : 'Keine Quer-Leinwand gefunden.' }; frage = sz.ref.sceneUuid ? { sourceUuid: sz.ref.sceneUuid } : { sourceName: name, canvasUuid: sz.ref.canvasUuid }; frage.name = name; }
+    const { name = obs.aktuell, ...q } = frage, r = await obsRequest('GetSourceScreenshot', { ...q, imageFormat: 'jpg', imageWidth: format === 'hoch' ? 270 : 480, imageCompressionQuality: 55 }), d = r.ok ? String(r.data.imageData || '') : '';
+    return /^data:image\/jpe?g;base64,[A-Za-z0-9+/=\s]+$/.test(d) ? { bild: d, szene: name } : { grund: 'OBS hat kein Bild geliefert.' };
+  })().then(w => { x.wert = w; return w; }).finally(() => { x.at = Date.now(); x.lauf = null; }));
+}
+// Was läuft in der Alarm-Reihe? Hochkant und quer melden sich, „Überspringen“ trifft in beiden denselben Alarm.
+const reihe = {}; const reiheInfo = () => { const l = Object.values(reihe).filter(r => quellenListe().some(q => q.rolle === 'vorne' && q.format === r.format)), a = l.find(r => r.laeuft) || l[0]; return a ? { laeuft: a.laeuft, warten: Math.max(...l.map(r => r.warten)) } : { laeuft: null, warten: 0 }; };
+function reiheMelden(b) { const l = b.laeuft && typeof b.laeuft === 'object' ? { nr: kurz(b.laeuft.nr, 60), name: kurz(b.laeuft.name, 40), text: kurz(b.laeuft.text, 60) } : null; reihe[b.format] = { format: b.format, laeuft: l, warten: Math.max(0, Math.min(999, Number(b.warten) || 0)) }; broadcast('reihe', reiheInfo(), ['aktion']); }
+async function regieAktion(a, req) {
+  if (a.id === 'mikro') {
+    const i = tonInfo(); if (i.mikroStumm === null) return { ok: false, label: 'Mikrofon: ' + i.grund }; const an = typeof a.an === 'boolean' ? a.an : i.mikroStumm; saved.ton.vonUns = []; const f = await mikroSchalten(an); saveSettings();
+    const label = f ? '⚠ Mikrofon nicht umgeschaltet: ' + f : an ? 'Mikrofon ist an' : 'Mikrofon ist stumm'; remember({ art: f ? 'fehler' : 'aktion', quelle: 'knopf', text: label }); return { ok: !f, label, an: f ? !an : an };
+  }
+  if (a.id === 'ton') {
+    const x = (toene || []).find(y => y.name === a.name); if (!x) return { ok: false, label: tonInfo().obs ? 'Diese Tonquelle gibt es in OBS nicht mehr' : 'OBS ist nicht verbunden' };
+    if (typeof a.stumm === 'boolean') { const r = await obsRequest('SetInputMute', { inputName: x.name, inputMuted: a.stumm }); if (!r.ok) return { ok: false, label: r.fehler }; x.stumm = a.stumm; }
+    if (Number.isFinite(a.db)) { const db = Math.max(-60, Math.min(0, a.db)), r = await obsRequest('SetInputVolume', { inputName: x.name, inputVolumeDb: db }); if (!r.ok) return { ok: false, label: r.fehler }; x.db = dbRund(db); }
+    tonMelden(); return { ok: true, label: x.name + (x.stumm ? ' ist stumm' : ' ' + x.db + ' dB') };
+  }
+  if (a.id === 'laut' && Number.isFinite(a.schritt)) a.wert = (lautInfo()[a.feld] || 0) + Math.max(-20, Math.min(20, a.schritt));
+  if (a.id === 'laut') {   // Alarme und Stimme leiser/lauter, ohne dass die Quelle neu lädt
+    if (!['lautstaerke', 'ttsLautstaerke'].includes(a.feld) || !Number.isFinite(a.wert)) return { status: 400, ok: false, fehler: 'ungültig' }; const w = Math.max(0, Math.min(a.feld === 'lautstaerke' ? 100 : 150, Math.round(a.wert)));
+    const z = zielProfil('vorne', a.feld).vorne; if (w === defaultsFor(saved.profil, 'vorne')[a.feld]) delete z[a.feld]; else z[a.feld] = w; saveSettings(); broadcast('lage', { werte: { [a.feld]: w } }, ['vorne']); broadcast('laut', lautInfo(), ['aktion', 'studio']); return { ok: true, label: (a.feld === 'lautstaerke' ? 'Alarme ' : 'Stimme ') + w + ' %' };
+  }
+  if (a.id === 'ueberspringen') { const r = reiheInfo(); if (!r.laeuft) return { ok: true, label: 'Gerade läuft kein Alarm' }; broadcast('extra', { typ: 'weiter', nr: r.laeuft.nr }, ['vorne']); remember({ art: 'aktion', quelle: 'knopf', text: 'Alarm übersprungen: ' + (r.laeuft.name || '') }); return { ok: true, label: 'Übersprungen' + (r.warten ? ', noch ' + r.warten + ' in der Reihe' : '') }; }
+  return null;
+}
+const lautInfo = () => { const v = settingsFor('vorne'); return { lautstaerke: Number(v.lautstaerke ?? 80), ttsLautstaerke: Number(v.ttsLautstaerke ?? 100) }; };
+const regieStand = () => ({ sicht: fensterSicht(), obskurz: obsKurz(), lumia: alarmStand(), quellen: quellenListe(), clip: clipInfo(), ton: tonInfo(), laut: lautInfo(), ablauf: ablaufInfo(), reihe: reiheInfo(), spielId: saved.spiel });
+
+// Rückgängig für alles, was man im Studio verstellt: Stand vor der Änderung im Speicher, höchstens 15 Schritte
+const undo = []; let undoNr = 0;
+const undoStand = () => JSON.stringify({ profile: saved.profile, spiele: saved.spiele, kategorien: saved.kategorien, lagen: saved.lagen, auftritt: saved.auftritt, szenenLagen: saved.szenenLagen });
+const undoListe = () => undo.map(({ nr, at, text }) => ({ nr, at, text }));
+function vorAenderung(art, text = '') {   // gleiche Stelle kurz hintereinander (Schieberegler, Tippen) = ein Schritt
+  const l = undo[0]; if (l && l.art === art && Date.now() - l.zuletzt < 4000) { l.zuletzt = Date.now(); return; }
+  undo.unshift({ nr: ++undoNr, at: Date.now(), zuletzt: Date.now(), art, text, stand: undoStand() }); undo.length = Math.min(undo.length, 15);
+}
+function rueckgaengig() {
+  const x = undo.shift(); if (!x) return { ok: false, fehler: 'Es gibt nichts mehr rückgängig zu machen.' };
+  Object.assign(saved, JSON.parse(x.stand)); if (!saved.spiele.some(y => y.id === saved.spiel)) saved.spiel = ''; saveSettings(); broadcastAll(); broadcast('lage', { lagen: saved.lagen, werte: settingsFor('vorne') }, ['vorne']); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']);
+  broadcast('spiele', { spiele: saved.spiele, kategorien: saved.kategorien }); broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); broadcast('musik', musikInfo()); flageMelden(true); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); return { ok: true, rueck: undoListe() };
+}
+// Ersetzte Uploads erst nach einem Tag löschen, sonst liefe „Rückgängig“ ins Leere
+saved.weg ||= [];
+function weglegen(f) { if (typeof f === 'string' && /^\/uploads\/(?!ki-)[\w.-]+$/.test(f)) { saved.weg.push({ f, at: Date.now() }); saveSettings(); } }
+function wegRaeumen() { const t = JSON.stringify([saved.profile, saved.spiele]), bleibt = []; for (const x of saved.weg) { if (t.includes(x.f)) continue; if (Date.now() - x.at < 24 * 3600e3) { bleibt.push(x); continue; } fs.rm(path.join(UPLOADS, path.basename(x.f)), () => {}); } if (bleibt.length !== saved.weg.length) { saved.weg = bleibt; saveSettings(); } }
+if (!PROBE) { setTimeout(wegRaeumen, 60e3).unref(); setInterval(wegRaeumen, 3600e3).unref(); }
+
 // Startklar-Prüfung: trägt den Stand zusammen, bewertet wird in app/startklar.mjs
 let startklarStand = null, startklarJob = null;
 async function elevenRest() {   // Kontingent nur, wenn der Schlüssel das Recht dazu hat; sonst unbekannt
@@ -1534,7 +1718,7 @@ function startklarPruefen() {
       quellen: quellenListe(), stumm: t && t.stumm, tonGeprueft: !!(t && t.n), stimme: { elevenlabs: !!(secret.elevenlabsKey && saved.tts.stimme), lokal: saved.tts.lokal !== false && lokalDa(), ...el },
       licht: { an: hueAn && saved.hue.lampen.length > 0, live: saved.hue.live, fehler: hue.status === 'fehler' ? hue.fehler : '', lampen: saved.hue.lampen.length, weg: gewaehlt.filter(x => !x.erreichbar).map(x => x.name) },
       mod: { twitch: tw.status === 'verbunden', youtube: yt.status === 'verbunden', fehler: [tw, yt].filter(x => x.status === 'abgelaufen').map(x => x.fehler).join(' ') }, clip: { ...clipInfo(), moeglich: clip.moeglich === true },
-      plattePcGB: stats && stats.ok && Number.isFinite(stats.data.availableDiskSpace) ? stats.data.availableDiskSpace / 1024 : null, dauerhaft: datenDauerhaft, aus: [musikInfo().titel === 'aus' && 'Musik', saved.ziel.aus && 'Tagesziel', v.logoBild && !F.logo && 'Logo'].filter(Boolean) });
+      plattePcGB: stats && stats.ok && Number.isFinite(stats.data.availableDiskSpace) ? stats.data.availableDiskSpace / 1024 : null, mikroStumm: tonInfo().mikroStumm, ansage: ansageKurz(saved.ansage).name || '', dauerhaft: datenDauerhaft, aus: [musikInfo().titel === 'aus' && 'Musik', saved.ziel.aus && 'Tagesziel', v.logoBild && !F.logo && 'Logo'].filter(Boolean) });
     broadcast('startklar', startklarStand, ['aktion', 'studio']); return startklarStand;
   })().finally(() => { startklarJob = null; });
   return startklarJob;
@@ -1542,9 +1726,9 @@ function startklarPruefen() {
 // Stream Deck: ein kleiner Gesamtstand statt vieler Einzelmeldungen, nur bei Änderung gesendet
 function deckStand() {
   const m = musikInfo(), z = zielInfo(), zf = x => (x ? { wert: x.wert, ziel: x.ziel, einheit: x.einheit, plattform: x.plattform } : null), zu = zuschauerInfo(), r = mod.regeln() || {};
-  return { fenster: fensterSicht(), musik: m.titel !== 'aus', atmo: !!m.atmoAn, spiel: saved.spiel, kanal: PRESETS[saved.profil].name,
+  return { fenster: fensterSicht(), musik: m.titel !== 'aus', laut: m.lautstaerke, alarmLaut: lautInfo().lautstaerke, atmo: !!m.atmoAn, spiel: saved.spiel, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), kameras: saved.kameras, sounds: eigeneSounds(),
     obs: { verbunden: obs.status === 'verbunden', stream: obsAusgabe.stream }, lumia: alarmStand().status === 'verbunden', zuschauer: zu.an ? zu.gesamt ?? null : null,
-    ziel: { an: z.an, hoch: zf(z.hoch), quer: zf(z.quer) }, clip: { laeuft: clip.laeuft, letzter: (saved.clips[0] || {}).at || 0 }, startklar: startklarStand ? { stand: startklarStand.stand, text: startklarStand.text } : null,
+    ziel: { an: z.an, hoch: zf(z.hoch), quer: zf(z.quer) }, ansage: ansageKurz(saved.ansage).id, mikro: tonInfo().mikroStumm, clip: { laeuft: clip.laeuft, letzter: (saved.clips[0] || {}).at || 0 }, startklar: startklarStand ? { stand: startklarStand.stand, text: startklarStand.text } : null,
     mod: { an: mod.twitch.daten().status === 'verbunden' && !!secret.deckHash, langsam: !!r.langsam, schild: !!r.schild },
     looks: saved.spiele.map(x => ({ id: x.id, name: x.name, kategorie: x.kategorie || '', bild: (/^\/hintergrund\/([\w/-]+)\.mp4$/.exec(x.video || '') || [])[1] || '' })), favoriten: saved.favoriten || [], musikListe: m.liste.map(({ id, name }) => ({ id, name })), titel: m.titel,
     knoepfe: String(settingsFor('aktion').knoepfe || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(l => l[0]).slice(0, 60).map(([id, name]) => ({ id, name: name || id })) };
@@ -1603,7 +1787,7 @@ function obsConnect() {
   if (!an || !host) { Object.assign(obs, { status: 'aus', fehler: an ? 'Adresse fehlt' : '' }); return obsStatus(); }
   Object.assign(obs, { status: 'verbinde', fehler: '' }); obsStatus();
   try { ows = new WebSocket(`ws://${host}:${Number(port) || 4455}`); }
-  catch (e) { Object.assign(obs, { status: 'fehler', fehler: String(e.message || e) }); obsStatus(); oretry = setTimeout(obsConnect, 10000); return; }
+  catch (e) { Object.assign(obs, { status: 'fehler', fehler: 'Die Adresse „' + host + '“ stimmt nicht. Nur die IP-Adresse oder den Namen des PCs eintragen, z. B. 127.0.0.1' }); obsStatus(); return; }
   ows.onmessage = (m) => {
     let msg; try { msg = JSON.parse(String(m.data)); } catch { return; }
     if (msg.op === 0) { // Hello
@@ -1620,16 +1804,19 @@ function obsConnect() {
       obsSend(6, { requestType: 'GetSceneList', requestId: 'szenen' });
       // Läuft schon ein Stream / die virtuelle Kamera? (für die Stream-Pause der Server-Dienste)
       setTimeout(async () => { const a = await obsRequest('GetStreamStatus', {}), b = await obsRequest('GetVirtualCamStatus', {});
-        obsAusgabe.stream = !!(a.ok && a.data.outputActive); obsAusgabe.vcam = !!(b.ok && b.data.outputActive); obsLiveMelden(); clipNachVerbinden(); }, 800);
+        obsAusgabe.stream = !!(a.ok && a.data.outputActive); if (a.ok && a.data.outputDuration > 0) obsAusgabe.seit = Date.now() - a.data.outputDuration; obsAusgabe.vcam = !!(b.ok && b.data.outputActive); obsLiveMelden(); clipNachVerbinden(); }, 800);
       // Quellen-Liste fürs Studio + Fenster-Quellen einmal angleichen
-      setTimeout(async () => { const r = await obsRequest('GetInputList', {}); if (r.ok) { obs.quellen = (r.data.inputs || []).map(x => x.inputName).sort(); obsStatus(); } quellenStand = {}; obsQuellenSync(); lageStand = ''; obsLageSync(); }, 500);
+      setTimeout(async () => { const r = await obsRequest('GetInputList', {}); if (r.ok) { obs.quellen = (r.data.inputs || []).map(x => x.inputName).sort(); obsStatus(); } quellenStand = {}; obsQuellenSync(); lageStand = ''; obsLageSync(); tonLaden(); }, 500);
     } else if (msg.op === 5 && msg.d && /^(Stream|Virtualcam)StateChanged$/.test(msg.d.eventType)) {
       obsAusgabe[msg.d.eventType.startsWith('Stream') ? 'stream' : 'vcam'] = !!(msg.d.eventData || {}).outputActive; obsLiveMelden();
     } else if (msg.op === 5 && msg.d && /^ReplayBuffer(StateChanged|Saved)$/.test(msg.d.eventType)) {
       clipEreignis(msg.d.eventType, msg.d.eventData || {});
     } else if (msg.op === 5 && msg.d && msg.d.eventType === 'CurrentProgramSceneChanged') {
       obsScene(msg.d.eventData.sceneName);
+    } else if (msg.op === 5 && msg.d && /^Input(MuteState|Volume)Changed$/.test(msg.d.eventType)) {
+      tonEreignis(msg.d.eventData || {});
     } else if (msg.op === 5 && msg.d && /^Input(Created|Removed|NameChanged)$/.test(msg.d.eventType)) {
+      clearTimeout(tonTimer); tonTimer = setTimeout(tonLaden, 600);
       obsRequest('GetInputList', {}).then(r => { if (r.ok) { obs.quellen = (r.data.inputs || []).map(x => x.inputName).sort(); obsStatus(); } });
     } else if (msg.op === 5 && msg.d && /^Scene(Created|Removed|NameChanged)$/.test(msg.d.eventType)) {
       obsSend(6, { requestType: 'GetSceneList', requestId: 'szenen' });
@@ -2533,7 +2720,7 @@ const server = http.createServer(async (req, res) => {
       // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
       const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
       req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fensterlage: flageInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), stand: STAND + (saved.eingespielt || '') })}\n\n`);
+      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fensterlage: flageInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), ansage: ansageKurz(saved.ansage), ...(role === 'aktion' || role === 'studio' ? regieStand() : {}), stand: STAND + (saved.eingespielt || '') })}\n\n`);
       if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
       if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
       return;
@@ -2541,7 +2728,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/ki' || p.startsWith('/api/ki/')) return await kiApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), kameras: saved.kameras, modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), ansage: ansageKurz(saved.ansage), ton: tonInfo(), tonWahl: { mikro: saved.ton.mikro, regler: saved.ton.regler, pause: saved.ton.pause }, ablauf: ablaufInfo(), rueck: undoListe(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       film: filmInfo(), eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
@@ -2550,6 +2737,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
       if (b.standard && BEREICHE.includes(b.standard.bereich) && Array.isArray(b.standard.felder)) { const k = b.standard.bereich, def = defaultsFor(saved.profil, k); b[k] = Object.fromEntries(b.standard.felder.filter(f => Object.hasOwn(def, f)).map(f => [f, def[f]])); }   // Studio: nur eine Seite auf die Vorgaben
+      const vorher = { vorne: settingsFor('vorne'), hinten: settingsFor('hinten') }; if (BEREICHE.some(k => b[k] || b.reset === k)) vorAenderung('settings:' + BEREICHE.map(k => Object.keys(b[k] || {}).join()).join('|'), b.reset || b.standard ? 'Auf Standard gesetzt' : '');
       for (const k of ['vorne', 'hinten', 'aktion']) if (b[k] && typeof b[k] === 'object') {
         for (const [key, v] of Object.entries(b[k])) {
           const def = defaultsFor(saved.profil, k);
@@ -2561,9 +2749,10 @@ const server = http.createServer(async (req, res) => {
         if (k === 'hinten') { clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); }
       }
       if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') { saved.lagen = { hoch: {}, quer: {} }; saved.auftritt = { hoch: {}, quer: {} }; } cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
+      knopfAufheben(vorher);
       if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
       if (b.vorne && 'discordAdresse' in b.vorne) { fensterMelden(); if (dcZeigt()) discordPruefen(); }
-      saveSettings(); return json(res, 200, { ok: true });
+      saveSettings(); return json(res, 200, { ok: true, rueck: undoListe()[0] || null });
     }
     if (p === '/api/discord' && req.method === 'POST') {   // Studio: gilt die Adresse, und wie lange noch?
       const roh = settingsFor('vorne').discordAdresse || '', a = dcAdresse(); fensterMelden();
@@ -2573,21 +2762,23 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auftritt' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || ''), a = auftrittPruefen(id, b.auftritt);
       if (!fmt || !a) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
-      if (a.art === 'blenden' && !a.alle && !a.dauer) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
+      vorAenderung('auftritt:' + id + fmt); if (a.art === 'blenden' && !a.alle && !a.dauer) delete saved.auftritt[fmt][id]; else saved.auftritt[fmt][id] = a; saveSettings(); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']); return json(res, 200, { ok: true, auftritt: saved.auftritt });
     }
     if (p === '/api/verlauf' && req.method === 'GET') return json(res, 200, { version: VERSION, gesehen: saved.neuGesehen, neu: neuSeit(saved.neuGesehen).map(x => x.version), verlauf: VERLAUF });
     if (p === '/api/verlauf' && req.method === 'POST') { saved.neuGesehen = VERSION; saveSettings(); return json(res, 200, { ok: true }); }   // „Verstanden“ – die Version bestimmt der Server
     if (p === '/api/fenster' && req.method === 'POST') {   // Schild, Rahmen und „wann zu sehen“ eines Fensters, gilt sofort ohne Neuladen
       const b = JSON.parse((await body(req, 5000)).toString() || '{}'), fmt = ['hoch', 'quer'].includes(b.format) ? b.format : '', id = String(b.id || ''), w = fensterWerte(b.werte);
       if (!fmt || !/^f[123]$/.test(id) || !w) return json(res, 400, { ok: false, fehler: 'Ungültige Angabe' });
+      vorAenderung('fenster:' + id + fmt); const vorher = { vorne: settingsFor('vorne'), hinten: settingsFor('hinten') };
       const std = defaultsFor(saved.profil, 'hinten'); if (fmt === 'quer' && 'Wann' in w) querLoesen(id);
       for (const [k, v] of Object.entries(w)) { const key = id + (fmt === 'quer' && JE_FORMAT.includes(k) ? 'Q' : '') + k; hintenSetzen(key, v === null ? std[key] : v); }
-      saveSettings(); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']); if ('Wann' in w) fensterMelden();
+      knopfAufheben(vorher); saveSettings(); broadcast('lage', { werte: settingsFor('hinten') }, ['hinten']); if ('Wann' in w) fensterMelden();
       return json(res, 200, { ok: true, hinten: settingsFor('hinten'), fensterSicht: fensterSicht() });
     }
     if (p === '/api/lage' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), fmt = b.format === 'quer' ? 'quer' : b.format === 'hoch' ? 'hoch' : '', id = String(b.id || '');
       if (!fmt || !(TEILE.includes(id) || FENSTER_TEILE.includes(id) || id === 'alle')) return json(res, 400, { ok: false, fehler: 'Unbekannte Einblendung' });
+      vorAenderung('lage:' + id + fmt);
       if (id === 'alle') { if (b.lage !== null) return json(res, 400, { ok: false, fehler: 'Nur Zurücksetzen möglich' }); saved.lagen[fmt] = {}; }
       else {
         const l = b.lage === null ? null : lagePruefen(id, b.lage); if (b.lage !== null && !l) return json(res, 400, { ok: false, fehler: 'Ungültige Lage' });
@@ -2774,7 +2965,7 @@ const server = http.createServer(async (req, res) => {
           broadcast('fensterstand', { fenster: fensterStand(), monitor: saved.monitor }, ['hinten']);
         }
         a.id = 'monitor'; a.art = saved.monitor || ''; a.an = !!saved.monitor; saveSettings();
-        a.label = 'Wand-Monitor ' + (saved.monitor === 'drucker' ? 'zeigt die Drucker-Kamera' : saved.monitor ? 'zeigt die Unterstützer' : 'aus') + hinweis; fensterMelden();
+        a.label = 'Wand-Monitor ' + (saved.monitor === 'drucker' ? 'zeigt ' + kamLang(2) : saved.monitor ? 'zeigt die Unterstützer' : 'aus') + hinweis; fensterMelden();
       }
       if (a.id === 'dienste') {
         if (!saved.dienste.an) return json(res, 200, { ok: true, label: 'Stream-Pause für Server-Dienste ist aus (Studio → Server-Dienste)' });
@@ -2783,13 +2974,14 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, label: 'Server-Dienste · ' + label, an: dienste.pause });
       }
       if (a.id === 'quelle') {   // eine der zugeordneten OBS-Quellen im offenen Fenster zeigen
-        const nr = Number(a.fenster), name = typeof a.name === 'string' ? a.name : '', FN = { 1: 'Spielfenster', 2: 'Drucker-Fenster', 3: 'Schreibtisch-Fenster' }[nr];
+        const nr = Number(a.fenster), name = typeof a.name === 'string' ? a.name : '', FN = { 1: 'Spielfenster', 2: 'Fenster „' + kamName(2) + '“', 3: 'Fenster „' + kamName(3) + '“' }[nr];
         if (!FN || (name && !quellWahl(QUELL_FENSTER[nr]).da.includes(name))) return json(res, 400, { fehler: 'Diese Quelle ist dem Fenster nicht zugeordnet' });
         if (!fensterSichtbar(nr)) return json(res, 200, { ok: true, label: FN + ' ist zu – erst das Fenster öffnen' });
         const was = quelleTippen(nr, name); saveSettings(); broadcast('fenster', fensterSicht(), ['aktion', 'studio']);
         obsLageSync().catch(() => {}).then(() => obsQuellenSync());   // erst ins Fenster setzen, dann zeigen
         return json(res, 200, { ok: true, label: FN + ': ' + (was === 'alle' ? 'alle Quellen' : '„' + name + '“' + (was === 'aus' ? ' aus' : !quellImBild(name).length ? ' gewählt, liegt aber nicht in der laufenden Szene' : '')) + (obs.status === 'verbunden' ? '' : ' (gilt, sobald ' + appName() + ' verbunden ist)') });
       }
+      const regie = await regieAktion(a, req); if (regie) return json(res, regie.status || 200, regie);
       if (a.id === 'clip') { const r = await clipSpeichern(); return json(res, 200, { ok: r.ok, label: r.label }); }
       if (a.id === 'startklar') { const r = await startklarPruefen(); return json(res, 200, { ok: true, label: 'Startklar: ' + r.text }); }
       if (a.id === 'rad') { const f = radDrehen({ name: a.name, grund: 'von Hand' }); return json(res, 200, { ok: !f, label: f || 'Glücksrad dreht' + (a.name ? ' für ' + String(a.name).slice(0, 40) : '') }); }
@@ -2812,10 +3004,14 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         filmZeigen(an); const label = an ? 'Werbefilm läuft (45 s, ' + wo.map(k => (k === 'hoch' ? 'hochkant' : 'quer')).join(' + ') + ')' : 'Werbefilm beendet'; remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an });
       }
       if (a.id === 'stopp') {   // alles, was gerade läuft, sofort beenden: Animation, Warteschlange, Stimme, Effekt
-        filmZeigen(false); radStopp(); silvStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
-        remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt' });
+        ablaufAbbrechen('STOPP'); filmZeigen(false); radStopp(); silvStopp(); zuschauerLicht = null; effektLaeuft && (effektLaeuft.id = ''); broadcast('extra', { typ: 'stopp' }, ['vorne']); if (hueAlert) { hueAlert = null; hueGesendet = {}; hueTick(); }
+        remember({ art: 'aktion', quelle: 'knopf', text: 'STOPP: Animation, Stimme und Effekte beendet' }); return json(res, 200, { ok: true, label: 'Alles gestoppt', hinweis: saved.ansage ? 'Die Ansage „' + ANSAGEN[saved.ansage.id] + '“ bleibt im Bild, „Weiter“ beendet sie.' : '' });
       }
-      if (typeof a.id === 'string' && a.id.startsWith('szene:')) hueAnsage(a.id.slice(6));
+      if (typeof a.id === 'string' && a.id.startsWith('szene:')) {
+        const x = ansageTippen(saved.ansage, a.id.slice(6), Number(settingsFor('vorne').szeneBrbMinuten) || 0), alt = saved.ansage; if (!x.zeigen) return json(res, 200, { ok: true, label: ANSAGEN[alt.id] + ' läuft schon', ansage: ansageKurz(alt) });
+        if (x.zeigen === 'aus' && alt) a.label = 'Ansage „' + ANSAGEN[alt.id] + '“ beendet'; a.id = 'szene:' + x.zeigen; ansageSetzen(x.neu); if (saved.ansage && saved.ansage.bis) a.rest = saved.ansage.bis - Date.now();
+        hueAnsage(x.zeigen); const m = await mikroZurAnsage(x.neu ? x.neu.id : '', x.zeigen, a.mikro === true); if (m) a.label = (a.label || (ANSAGEN[x.zeigen] ? 'Ansage „' + ANSAGEN[x.zeigen] + '“ läuft' : x.zeigen === 'weiter' ? 'Weiter geht’s' : 'Ansage weg')) + ' · ' + m;
+      }
       if (a.id === 'licht') {
         const vorher = hueBereit(); saved.hue.live = a.an === undefined ? !saved.hue.live : !!a.an; saveSettings(); await hueUmschalten(vorher); hueStatus();
         a.label = 'Licht ' + (saved.hue.live ? 'folgt dem Stream' : 'normal (Hue wie vorher)');
@@ -2874,7 +3070,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         const regel = fensterRegeln(), weg = an ? fensterZu(nr) : [], spielDa = nr !== 1 && !an && regel.zurueck && ![2, 3].some(x => fensterSichtbar(x) && regel.zu[x].includes(1)) && spielZurueck();
         if (weg.length || spielDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
         saveSettings(); fensterMelden();
-        a.label = ({ 1: 'Spielfenster ', 2: 'Drucker-Kamera ', 3: 'Schreibtisch-Kamera ' })[nr] + (an ? 'an' : 'aus') + (weg.length ? ' · ' + weg.join(', ') + ' zu' : spielDa && fensterSichtbar(1) ? ' · Spielfenster wieder an' : '');
+        a.label = ({ 1: 'Spielfenster ', 2: kamLang(2) + ' ', 3: kamLang(3) + ' ' })[nr] + (an ? 'an' : 'aus') + (weg.length ? ' · ' + weg.join(', ') + ' zu' : spielDa && fensterSichtbar(1) ? ' · Spielfenster wieder an' : '');
         // Spielfenster ohne eigene Szene, OBS steht noch auf der Szene einer Kamera → zurück
         const nurZurueck = nr === 1 && an && !(saved.obs.fensterSzenen || {})[1] && fensterSzene && !fensterSichtbar(fensterSzene.nr);
         const sz = nurZurueck ? await szeneFuerFenster(fensterSzene.nr, false) : await szeneFuerFenster(nr, an); if (sz) a.label += ' · ' + sz;
@@ -2893,8 +3089,23 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         return json(res, 200, { ok, label: ok ? e.ico + ' ' + e.name : 'Geschenk-Effekte sind ausgeschaltet' });
       }
       broadcast('aktion', a, ['vorne', 'hinten']); remember({ art: 'aktion', quelle: 'knopf', text: a.label || a.id });
-      return json(res, 200, { ok: true, label: a.label });
+      return json(res, 200, { ok: true, label: a.label, hinweis: knopfHinweis(a), ansage: ansageKurz(saved.ansage) });
     }
+    if (p === '/api/ablauf' && req.method === 'GET') return json(res, 200, ablaufInfo());
+    if (p === '/api/ablauf' && req.method === 'POST') { const r = ablaufApi(JSON.parse((await body(req, 2000)).toString() || '{}'), modPin.frei(req)); return json(res, r.status || 200, r); }
+    if (p === '/api/ton' && req.method === 'POST') {   // Studio: welche Quellen sind Mikrofone, welche Regler zeigt das Tablet
+      const b = JSON.parse((await body(req, 10000)).toString() || '{}'), l = x => [...new Set((Array.isArray(x) ? x : []).filter(y => typeof y === 'string' && y).map(y => y.slice(0, 200)))].slice(0, 12);
+      if (b.mikro) saved.ton.mikro = l(b.mikro); if (b.regler) saved.ton.regler = l(b.regler); if (typeof b.pause === 'boolean') saved.ton.pause = b.pause; saveSettings(); tonMelden(); return json(res, 200, { ok: true, ton: tonInfo() });
+    }
+    if (p === '/api/vorschau' && req.method === 'GET') return json(res, 200, await vorschauBild(url.searchParams.get('format') === 'hoch' ? 'hoch' : 'quer'));
+    if (p === '/api/reihe' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}'); if (['hoch', 'quer'].includes(b.format)) reiheMelden(b); return json(res, 200, { ok: true }); }
+    if (p === '/api/rueckgaengig' && req.method === 'POST') { const r = rueckgaengig(); return json(res, r.ok ? 200 : 409, r); }
+    if (p === '/api/kameras' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 2000)).toString() || '{}'), nr = Number(b.nr), name = nameSauber(b.name).slice(0, 24).trim(); if (![2, 3].includes(nr) || !name) return json(res, 400, { fehler: 'Bitte einen Namen eintragen, höchstens 24 Zeichen.' });
+      if (name.toLowerCase() === kamName(5 - nr).toLowerCase()) return json(res, 400, { fehler: 'So heißt schon die andere Kamera.' });
+      saved.kameras[nr] = { ico: /druck/i.test(name) ? '🖨️' : /tisch|pc|bildschirm/i.test(name) ? '🖥️' : '📷', name }; saveSettings(); broadcast('kameras', saved.kameras, ['aktion', 'studio']); deckMelden(); return json(res, 200, { ok: true, kameras: saved.kameras });
+    }
+    if (p === '/api/qr' && req.method === 'GET') { const q = qrCode(String(new URL(req.url, 'http://x').searchParams.get('text') || '').slice(0, 200)); return json(res, q ? 200 : 400, q ? { qr: q } : { fehler: 'Text ist leer oder zu lang' }); }
     if (p === '/api/kanaele' && req.method === 'POST') {
       const b = JSON.parse((await body(req, 4000)).toString() || '{}'), r = namenPruefen(b.namen); if (r.fehler) return json(res, 400, r);
       const alt = saved.kanaele, idsAlt = kennungen(alt), aktiv = PRESETS[saved.profil].name; saved.kanalAblage ||= {};
@@ -2949,6 +3160,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
     }
     if (p === '/api/obs' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}'), altObs = (saved.obs?.host || '') + ':' + (saved.obs?.port || 4455);
+      { const hn = String(b.host || '').trim(), pt = b.port === undefined || b.port === '' ? 1 : Number(b.port); if ((hn && !/^[A-Za-z0-9._-]{1,100}$/.test(hn)) || !Number.isInteger(pt) || pt < 1 || pt > 65535) return json(res, 400, { fehler: 'Adresse oder Port stimmt nicht. Bei „Adresse“ nur die IP-Adresse oder den Namen des PCs eintragen, z. B. 127.0.0.1, ohne http:// und ohne Port.' }); }
       const app = b.app === 'streamlabs' ? 'streamlabs' : 'obs', altApp = saved.obs.app === 'streamlabs' ? 'streamlabs' : 'obs';
       const wxh = v => (/^\s*\d{3,5}\s*[x×]\s*\d{3,5}\s*$/.test(String(v || '')) ? String(v).replace(/\s/g, '').replace('×', 'x') : '');
       saved.obs = { app, host: String(b.host || '').trim().slice(0, 100), port: Number(b.port) || (app === 'streamlabs' ? 59650 : 4455), an: !!b.an,
@@ -3059,12 +3271,16 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
     }
     if (p === '/api/musik' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
-      setMusik({ titel: b.titel, lautstaerke: b.lautstaerke, reihenfolge: b.reihenfolge, weiter: b.weiter, atmoAn: typeof b.atmoAn === 'boolean' ? b.atmoAn : undefined, atmoLautstaerke: b.atmoLautstaerke }, 'knopf');
+      setMusik({ titel: b.titel, lautstaerke: b.lautstaerke, reihenfolge: b.reihenfolge, weiter: b.weiter, atmoAn: typeof b.atmoAn === 'boolean' ? b.atmoAn : undefined, atmoLautstaerke: b.atmoLautstaerke, schritt: b.schritt }, 'knopf');
       return json(res, 200, { ok: true, musik: musikInfo() });
     }
     if (p === '/api/spiele' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
+      if (b.eintrag && typeof b.eintrag === 'object' && !b.spiele) {   // nur einen Hintergrund ändern: zwei offene Studios überschreiben sich so nicht die ganze Liste
+        const x = saved.spiele.find(y => y.id === b.eintrag.id); if (!x) return json(res, 404, { fehler: 'Diesen Hintergrund gibt es nicht mehr. Bitte die Seite neu laden.' });
+        b.spiele = saved.spiele.map(y => (y === x ? { ...y, ...b.eintrag } : y)); }
       if (!Array.isArray(b.spiele)) return json(res, 400, { fehler: 'ungültig' });
+      vorAenderung('spiele' + ((b.eintrag || {}).id || ''));
       if (Array.isArray(b.kategorien) && b.kategorien.length) {
         const ids = new Set();
         saved.kategorien = b.kategorien.slice(0, 20).map(k => { let id = String(k.id || k.name || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kat';
@@ -3072,11 +3288,11 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       }
       saved.spiele = b.spiele.slice(0, 50).map(x => ({ id: String(x.id || crypto.randomBytes(4).toString('hex')).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || crypto.randomBytes(4).toString('hex'),
         name: String(x.name || 'Spiel').slice(0, 60), video: String(x.video || '').slice(0, 300), videoQuer: String(x.videoQuer || '').slice(0, 300), szene: String(x.szene || '').slice(0, 200), musik: MUSIK.some(m => m.id === x.musik) ? x.musik : '',
-        kategorie: saved.kategorien.some(k => k.id === x.kategorie) ? x.kategorie : 'spiele', ohneFenster: !!x.ohneFenster, ...(typeof x.wandMonitor === 'boolean' ? { wandMonitor: x.wandMonitor } : {}), atmo: String(x.atmo || '').slice(0, 300), jingle: String(x.jingle || '').slice(0, 300), ...(x.licht && typeof x.licht === 'object' && HUE_EFFEKTE.some(e => e[0] === x.licht.effekt) ? { licht: { effekt: x.licht.effekt, farbe1: /^#[0-9a-f]{6}$/i.test(x.licht.farbe1) ? x.licht.farbe1 : '#ff3d7f', farbe2: /^#[0-9a-f]{6}$/i.test(x.licht.farbe2) ? x.licht.farbe2 : '#7c4dff', hell: Math.max(5, Math.min(100, Number(x.licht.hell) || 100)) } } : {}), start: String(x.start || '').slice(0, 160), ende: String(x.ende || '').slice(0, 160) }));
+        kategorie: saved.kategorien.some(k => k.id === x.kategorie) ? x.kategorie : 'spiele', ohneFenster: !!x.ohneFenster, ...(typeof x.wandMonitor === 'boolean' ? { wandMonitor: x.wandMonitor } : {}), atmo: String(x.atmo || '').slice(0, 300), jingle: String(x.jingle || '').slice(0, 300), titel: kurz(x.titel, 140), twSpiel: x.twSpiel && /^\d{1,20}$/.test(String(x.twSpiel.id)) ? { id: String(x.twSpiel.id), name: kurz(x.twSpiel.name, 100) } : null, ...(x.licht && typeof x.licht === 'object' && HUE_EFFEKTE.some(e => e[0] === x.licht.effekt) ? { licht: { effekt: x.licht.effekt, farbe1: /^#[0-9a-f]{6}$/i.test(x.licht.farbe1) ? x.licht.farbe1 : '#ff3d7f', farbe2: /^#[0-9a-f]{6}$/i.test(x.licht.farbe2) ? x.licht.farbe2 : '#7c4dff', hell: Math.max(5, Math.min(100, Number(x.licht.hell) || 100)) } } : {}), start: String(x.start || '').slice(0, 160), ende: String(x.ende || '').slice(0, 160) }));
       if (!saved.spiele.some(x => x.id === saved.spiel)) saved.spiel = '';
       saveSettings(); broadcast('spiele', { spiele: saved.spiele, kategorien: saved.kategorien }); hueRuhe();
       if (saved.modus === 'zocken') broadcast('modus', { modus: saved.modus, spiel: spielInfo() });
-      return json(res, 200, { ok: true, spiele: saved.spiele, kategorien: saved.kategorien });
+      return json(res, 200, { ok: true, spiele: saved.spiele, kategorien: saved.kategorien, rueck: undoListe()[0] || null });
     }
     if (p.startsWith('/api/upload-spiel/') && req.method === 'POST') {
       const [, , , id, key] = p.split('/');
@@ -3086,7 +3302,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const data = await body(req, 300e6);
       const file = `spiel-${id}-${key}-${crypto.randomBytes(4).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(UPLOADS, file), data);
-      if (sp[key] && /^\/uploads\/(?!ki-)/.test(sp[key])) fs.rm(path.join(UPLOADS, path.basename(sp[key])), () => {});
+      vorAenderung('upload:' + file, 'Datei ausgetauscht'); weglegen(sp[key]);
       sp[key] = '/uploads/' + file; saveSettings();
       if (saved.modus === 'zocken' && saved.spiel === id) broadcast('modus', { modus: saved.modus, spiel: spielInfo() });
       return json(res, 200, { ok: true, adresse: sp[key] });
@@ -3099,9 +3315,9 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const data = await body(req, 300e6);
       const file = `${bereich}-${key}-${crypto.randomBytes(4).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(UPLOADS, file), data);
-      const zp = zielProfil(bereich, key)[bereich], old = zp[key];
+      vorAenderung('upload:' + file, 'Datei ausgetauscht'); const zp = zielProfil(bereich, key)[bereich], old = zp[key];
       zp[key] = '/uploads/' + file; saveSettings();
-      if (old && /^\/uploads\/(?!ki-)/.test(old)) fs.rm(path.join(UPLOADS, path.basename(old)), () => {});
+      weglegen(old);
       broadcast('settings', { bereich, werte: settingsFor(bereich) }, [bereich]);
       return json(res, 200, { ok: true, adresse: zp[key] });
     }

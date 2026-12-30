@@ -9,18 +9,32 @@ const nameIn = document.getElementById('name');
 if (D.nameFeld === false) document.getElementById('nameRow').style.display = 'none';
 document.getElementById('nameClear').onclick = () => { nameIn.value = ''; };
 
-function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = 'status ' + (cls || ''); }
+// Meldung über der unteren Leiste: grün = wirkt, gelb = ging raus, aber da ist etwas; rot bleibt stehen, bis man sie wegtippt
+let statusT = null, titelFrage = null;
+function setStatus(text, cls) { clearTimeout(statusT); statusEl.textContent = text; statusEl.className = 'status zeig ' + (cls || ''); if (cls !== 'err') statusT = setTimeout(() => statusEl.classList.remove('zeig'), cls === 'warn' ? 9000 : 4000); }
+statusEl.onclick = () => statusEl.classList.remove('zeig');
 function jetztZeigen(name) { document.getElementById('jetzt').textContent = name || '–'; }
+const DURCH = /^(fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
+// Antwort des Servers anzeigen (label = was passiert ist, hinweis = was dabei fehlt)
+function ergebnis(r, name) { const t = (r && r.label) || name; if (r && r.ok === false) return setStatus('⚠ ' + (r.label || r.fehler || 'Das hat nicht geklappt'), 'err'); setStatus(r && r.hinweis ? '⚠ ' + t + '. ' + r.hinweis : /⚠/.test(t) ? t : '✓ ' + t, (r && r.hinweis) || /⚠|nicht verbunden|nicht gewechselt|gibt es nicht/.test(t) ? 'warn' : 'ok'); }
 async function send(payload, btn) {
-  btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
-  const aktion = JSON.stringify(payload);
+  const jetzt = Date.now(); if (btn && btn.dataset.letzt && jetzt - btn.dataset.letzt < 600) return null; if (btn) { btn.dataset.letzt = jetzt; btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit'); }   // Doppeltipp = ein Tipp
+  const aktion = JSON.stringify(payload), wart = setTimeout(() => setStatus('… ' + (payload.label || payload.id) + ', warte auf Antwort', 'warn'), 2500);
   try {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
-  } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
+    ergebnis(r, DURCH.test(payload.id) ? payload.label || payload.id : 'gesendet: ' + (payload.label || payload.id)); return r;
+  } catch (e) { setStatus('✕ ' + (e.message || 'Das hat nicht geklappt'), 'err'); return null; } finally { clearTimeout(wart); }
 }
+// Zweimal tippen bei allem, was man im Stream nicht aus Versehen auslösen will
+function zweimal(b, frage, tun) {
+  const text = b.lastChild, alt = text.textContent; let t = 0; b.classList.add('zweimal');
+  b.onclick = () => { if (t && Date.now() - t > 250) { clearTimeout(b.zt); t = 0; b.classList.remove('frage'); text.textContent = alt; return tun(); } if (t) return; t = Date.now(); b.classList.add('frage'); text.textContent = frage; b.zt = setTimeout(() => { t = 0; b.classList.remove('frage'); text.textContent = alt; }, 4000); };
+}
+// Schieberegler: solange der Finger dran ist (und kurz danach) nichts von außen übernehmen, danach wieder
+const reglerFrei = e => Date.now() - (Number(e.dataset.halt) || 0) > 1200;
+function regler(e, zeig, tun) { let t = null; e.addEventListener('input', () => { e.dataset.halt = Date.now(); zeig(Number(e.value)); clearTimeout(t); t = setTimeout(() => tun(Number(e.value)), 120); }); }
 function button(box, { id, label, ico }, extra = {}) {
   const b = document.createElement('button'); b.className = 'btn';
   const i = document.createElement('span'); i.className = 'ico'; i.textContent = ico || '✨';
@@ -32,15 +46,9 @@ function button(box, { id, label, ico }, extra = {}) {
 
 const SCENES = [['szene:start', 'Startet gleich', '⏳'], ['szene:pause', 'Kurze Pause', '☕'], ['szene:gleich', 'Gleich weiter', '⏱️'],
   ['szene:weiter', 'Weiter geht\'s!', '🚀'], ['szene:ende', 'Danke & Tschüss', '👋'], ['abspann', 'Abspann (Top-Unterstützer)', '🏆'], ['top:zeigen', 'Top 3 einmal zeigen', '🥇'], ['schatz', 'Schatzkiste: jetzt teilen', '💰'], ['tuete', 'Geschenketüte: jetzt teilen', '🛍️'], ['szene:brb', 'BRB – bin gleich zurück', '🚶'], ['szene:technik', 'Technik-Störung', '🛠️'], ['szene:aus', 'Ansage weg', '✖️'], ['likes', 'Like-Fontäne', '💗']];
-const sceneBox = document.getElementById('scenes');
+const sceneBox = document.getElementById('scenes'), sceneB = {}, SCHONEND = { 'szene:ende': 'Wirklich verabschieden?', film: 'Film wirklich zeigen?', 'silvester:10': 'Wirklich starten?', 'silvester:60': 'Wirklich starten?' };
 if (window.MM_FILM && window.MM_FILM.da) SCENES.push(['film', 'Werbefilm (45 s)', '🎬']);
-SCENES.forEach(([id, label, ico]) => {
-  const b = button(sceneBox, { id, label, ico });
-  b.addEventListener('click', () => {
-    sceneBox.querySelectorAll('.btn').forEach(x => x.classList.remove('active'));
-    if (['szene:start', 'szene:pause', 'szene:gleich', 'szene:ende', 'szene:brb', 'szene:technik'].includes(id)) b.classList.add('active');
-  });
-});
+SCENES.forEach(([id, label, ico]) => { const b = sceneB[id] = button(sceneBox, { id, label, ico }); if (SCHONEND[id]) { const tun = b.onclick; zweimal(b, SCHONEND[id], tun); } });
 
 const lines = String(D.knoepfe || '').split('\n').map(l => l.split('|').map(s => s.trim())).filter(l => l[0]);
 const btnBox = document.getElementById('buttons');
@@ -60,7 +68,7 @@ else {
   silvUhrKnopf = button(sb, { id: 'silvester:uhr', label: 'Countdown-Uhr', ico: '🕛' });
   [['silvester:10', 'Letzte 10 Sekunden starten', '🔟'], ['silvester:60', 'Letzte Minute starten', '⏱️'], ['silvester:danke', 'Danke fürs alte Jahr', '💖'], ['silvester:rakete', 'Eine Rakete', '🚀'], ['silvester:feuerwerk', 'Feuerwerk (20 s)', '🎆'], ['silvester:orakel', 'Orakel-Spruch', '🔮'],
     ...(window.MM_LIST || []).filter(a => /^silv-/.test(a.id)).map(a => [a.id, a.label, a.ico || '🎆']),
-    ['sound:silv-boeller', 'Böller', '🧨'], ['sound:silv-rakete', 'Raketenpfeifen', '🎇'], ['sound:silv-korken', 'Korken knallt', '🍾'], ['sound:silv-jubel', 'Jubel', '🙌'], ['sound:silv-troete', 'Tröte', '🎺']].forEach(([id, label, ico]) => button(sb, { id, label, ico }));
+    ['sound:silv-boeller', 'Böller', '🧨'], ['sound:silv-rakete', 'Raketenpfeifen', '🎇'], ['sound:silv-korken', 'Korken knallt', '🍾'], ['sound:silv-jubel', 'Jubel', '🙌'], ['sound:silv-troete', 'Tröte', '🎺']].forEach(([id, label, ico]) => { const b = button(sb, { id, label, ico }); if (SCHONEND[id]) zweimal(b, SCHONEND[id], b.onclick); });
 }
 
 // Weihnachten: Animationen + reine Sounds (sound:<name> spielt /sounds/<name>.mp3)
@@ -113,9 +121,9 @@ async function testEreignis(t, btn) {
 const modeBox = document.getElementById('modes');
 // Zeigt, ob die OBS-Szene mitgeschaltet hat (Server meldet „OK:<Szene>“ oder den Grund)
 function obsMeldung(text, info) {
-  if (!info) return setStatus(text, 'ok');
-  if (String(info).startsWith('OK:')) return setStatus(text + ' · OBS: ' + String(info).slice(3), 'ok');
-  setStatus(text + ' · ⚠ ' + info, 'err');
+  if (!info) return setStatus('✓ ' + text, 'ok');
+  if (String(info).startsWith('OK:')) return setStatus('✓ ' + text + ' · OBS: ' + String(info).slice(3), 'ok');
+  setStatus('⚠ ' + text + ' · ' + info, /ist aus|Kopplung/.test(info) ? 'ok' : 'warn');
 }
 async function setMode(m, b) {
   modeBox.querySelectorAll('.btn').forEach(x => x.classList.toggle('active', x === b));
@@ -123,7 +131,7 @@ async function setMode(m, b) {
     let obsInfo = '';
     if (window.Overlay) obsInfo = await Overlay.setVariable('mm_modus', m); else if (window.TEST_SEND) window.TEST_SEND('modus:' + m);
     obsMeldung((m === 'zocken' ? (D.modus2Name || 'Zockmodus') : (D.modus1Name || 'Party')) + ' an', obsInfo);
-  } catch (e) { setStatus('Modus konnte nicht gesetzt werden', 'err'); }
+  } catch (e) { setStatus('✕ ' + e.message, 'err'); }
 }
 [['party', D.modus1Name || 'Party', '🎉'], ['zocken', D.modus2Name || 'Zockmodus', D.modus2Ico || '🎮']].forEach(([m, label, ico]) => {
   const b = document.createElement('button'); b.className = 'btn';
@@ -138,7 +146,7 @@ if ((window.MM_PROFILE || []).length > 1) {
   window.MM_PROFILE.forEach(p => {
     const b = document.createElement('button'); b.className = 'btn' + (p.id === window.MM_PROFIL ? ' active' : '');
     b.innerHTML = '<span class="ico">📺</span><span></span>'; b.lastChild.textContent = p.name;
-    b.onclick = async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('Kanal: ' + p.name, 'ok'); } catch (e) { setStatus('Kanal konnte nicht gewechselt werden', 'err'); } };
+    if (p.id !== window.MM_PROFIL) zweimal(b, 'Zu ' + p.name + ' wechseln?', async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('✓ Kanal: ' + p.name, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }); else b.onclick = () => setStatus(p.name + ' ist schon eingestellt', 'ok');
     kb.append(b);
   });
 }
@@ -159,8 +167,8 @@ if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
     if (jpg) { const im = new Image(); im.onload = () => { b.classList.add('bild'); b.style.backgroundImage = `linear-gradient(rgba(10,6,20,.05) 30%, rgba(10,6,20,.85)), url("${jpg}")`; }; im.src = jpg; }
     b.onclick = async () => {
       if (waehlen) { favs.has(sp.id) ? favs.delete(sp.id) : favs.add(sp.id); send({ id: 'favorit', liste: [...favs], label: 'Favoriten' }, b); alle.forEach(x => x.dataset.spiel === sp.id && x.classList.toggle('fav', favs.has(sp.id))); return; }
-      alle.forEach(x => x.classList.toggle('active', x.dataset.spiel === sp.id)); window.MM_SPIEL = sp.id; jetztZeigen(sp.name);
-      try { obsMeldung('Läuft: ' + sp.name, await Overlay.setVariable('mm_spiel', sp.id)); } catch (e) { setStatus('Fehler beim Umschalten', 'err'); }
+      if (b.dataset.letzt && Date.now() - b.dataset.letzt < 600) return; b.dataset.letzt = Date.now(); b.classList.add('wartet');
+      try { const info = await Overlay.setVariable('mm_spiel', sp.id); alle.forEach(x => x.classList.toggle('active', x.dataset.spiel === sp.id)); window.MM_SPIEL = sp.id; jetztZeigen(sp.name); obsMeldung('Läuft: ' + sp.name, info); if (titelFrage) titelFrage(sp); } catch (e) { setStatus('✕ ' + e.message, 'err'); } b.classList.remove('wartet');
     };
     return b;
   };
@@ -170,7 +178,7 @@ if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
     const g = document.createElement('div'); g.className = 'grid scenes' + (kat.gross ? ' gross' : ''); box.append(g); liste.forEach(sp => g.append(kachel(sp, kats.find(k => k.id === sp.kategorie) || kat)));
   };
   const zeichnen = () => {
-    box.replaceChildren(); alle.length = 0; box.classList.toggle('waehlen', waehlen);
+    const sf = document.getElementById('schnellLooks'); sf.replaceChildren(); box.replaceChildren(); alle.length = 0; for (const id of favs) { const sp = window.MM_SPIELE.find(x => x.id === id); if (sp && !waehlen) sf.append(kachel(sp, null)); } box.classList.toggle('waehlen', waehlen);
     if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => window.MM_SPIELE.find(sp => sp.id === id)).filter(Boolean));
     const rest = window.MM_SPIELE.filter(sp => waehlen || !favs.has(sp.id));
     kats.forEach(k => gruppe(k, rest.filter(sp => sp.kategorie === k.id))); gruppe({ name: 'Sonstiges', ico: '✨' }, rest.filter(sp => !kats.some(k => k.id === sp.kategorie)));
@@ -194,7 +202,7 @@ if (window.MM_MUSIK) {
     const n = (m.dateien || []).length; infoE.textContent = m.titel === 'aus' ? '' : n > 1 ? n + ' Stücke in diesem Genre' : '1 Stück (Schleife)'; weiterB.disabled = n < 2; };
   const ICO = { standard: '🎉', hype: '⚡', funk: '🕺', chill: '☕', fantasy: '🐉', space: '🚀', synthwave: '🌆', chiptune: '👾', mittelalter: '🏰', mystisch: '🔮' };
   const mark = t => box.querySelectorAll('.btn').forEach(x => x.classList.toggle('active', x.dataset.id === t));
-  const send = async (data, text) => { try { await Overlay.setVariable('mm_musik', data); if (text) setStatus(text, 'ok'); } catch (e) { setStatus('Fehler bei der Musik', 'err'); } };
+  const send = async (data, text) => { try { await Overlay.setVariable('mm_musik', data); if (text) setStatus('✓ ' + text, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } };
   [...window.MM_MUSIK.liste, { id: 'aus', name: 'Musik aus' }].forEach(t => {
     const b = document.createElement('button'); b.className = 'btn'; b.dataset.id = t.id;
     b.innerHTML = '<span class="ico"></span><span></span>'; b.firstChild.textContent = t.id === 'aus' ? '⏹️' : (ICO[t.id] || '🎵'); b.lastChild.textContent = t.name;
@@ -205,37 +213,38 @@ if (window.MM_MUSIK) {
   const quick = document.getElementById('musikSchnell'); quick.style.display = '';
   const quickShow = t => { const aus = t === 'aus'; quick.textContent = aus ? '🔊 Musik an' : '🔇 Musik aus'; quick.classList.toggle('aus', aus); quick.dataset.t = t; };
   quick.onclick = () => { const an = quick.dataset.t === 'aus'; quickShow(an ? 'an' : 'aus'); if (!an) mark('aus'); send({ titel: an ? 'an' : 'aus' }, an ? 'Musik an' : 'Musik blendet aus'); };
-  const show = m => { mark(m.titel); quickShow(m.titel); extraShow(m); if (document.activeElement !== vol) { vol.value = m.lautstaerke; wert.textContent = m.lautstaerke + ' %'; } };
+  const show = m => { mark(m.titel); quickShow(m.titel); extraShow(m); if (reglerFrei(vol)) { vol.value = m.lautstaerke; wert.textContent = m.lautstaerke + ' %'; } };
   show(window.MM_MUSIK);
-  let tm = null;
-  vol.oninput = () => { wert.textContent = vol.value + ' %'; clearTimeout(tm); tm = setTimeout(() => send({ lautstaerke: Number(vol.value) }), 120); };
+  regler(vol, w => { wert.textContent = w + ' %'; }, w => send({ lautstaerke: w }));
   // Hintergrund-Geräusche (Atmo: Kaminfeuer, Wind …): an/aus + eigene Lautstärke
   const aBox = document.getElementById('atmoRegler'), aB = document.getElementById('atmoSchalter'), aVol = document.getElementById('atmoVol'), aWert = document.getElementById('atmoVolWert');
   aBox.style.display = '';
   const atmoShow = m => { if (typeof m.atmoAn !== 'boolean') return; aB.dataset.an = m.atmoAn ? '1' : '';
     aB.textContent = m.atmoAn ? '🔇 Geräusche aus' : '🌲 Geräusche an'; aB.classList.toggle('aus', !m.atmoAn);
-    if (document.activeElement !== aVol) { aVol.value = m.atmoLautstaerke; aWert.textContent = m.atmoLautstaerke + ' %'; } };
+    if (reglerFrei(aVol)) { aVol.value = m.atmoLautstaerke; aWert.textContent = m.atmoLautstaerke + ' %'; } };
   aB.onclick = () => { const an = !aB.dataset.an; atmoShow({ atmoAn: an, atmoLautstaerke: Number(aVol.value) }); send({ atmoAn: an }, an ? 'Hintergrund-Geräusche an' : 'Hintergrund-Geräusche blenden aus'); };
-  let atm = null;
-  aVol.oninput = () => { aWert.textContent = aVol.value + ' %'; clearTimeout(atm); atm = setTimeout(() => send({ atmoLautstaerke: Number(aVol.value) }), 120); };
+  regler(aVol, w => { aWert.textContent = w + ' %'; }, w => send({ atmoLautstaerke: w }));
   atmoShow(window.MM_MUSIK);
   if (window.Overlay) Overlay.on('overlaycontent', d => { const c = String(d.content || ''); if (c.startsWith('musik:')) try { const m = JSON.parse(c.slice(6)); show(m); atmoShow(m); } catch (e) {} });
 }
 
 // Kameras & Fenster: große Kacheln oben rechts, zeigen an, was gerade zu sehen ist
 const fensterBox = document.getElementById('fenster');
-const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Schreibtisch', '🖥️'], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: Drucker-Kamera', '🖨️'], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['top', 'Top 3', '🏆'], ['discord', 'Discord', '🎧'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
+const KAM = { 2: { name: 'Drucker', ico: '🖨️' }, 3: { name: 'Schreibtisch', ico: '🖥️' }, ...(window.MM_KAMERAS || {}) };
+const FENSTER = [[1, 'Spielfenster', '🪟'], [2, KAM[2].name, KAM[2].ico], [3, KAM[3].name, KAM[3].ico], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: ' + KAM[2].name, KAM[2].ico], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['top', 'Top 3', '🏆'], ['discord', 'Discord', '🎧'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
   const b = document.createElement('button'); b.className = 'btn';
   b.innerHTML = '<span class="ico"></span><span></span><span class="zu"></span>'; b.children[0].textContent = ico; b.children[1].textContent = label;
   b.onclick = () => send({ id: typeof nr === 'string' ? nr : nr === 1 ? 'fenster' : 'fenster' + nr, label: label + ' ein/aus' }, b);
-  (['licht', 'ruhe', 'dienste', 'ziel', 'logo'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
+  (['licht', 'ruhe', 'dienste'].includes(nr) ? document.getElementById('schalter') : typeof nr === 'number' || String(nr).startsWith('monitor') ? fensterBox : document.getElementById('einbl')).append(b); return { nr, b };
 });
-{ const r = document.createElement('div'); r.className = 'leeren'; r.append('Leeren:'); for (const [id, l] of [['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { if (b.dataset.sicher) { clearTimeout(b.t); delete b.dataset.sicher; b.textContent = l; send({ id, label: l + ' leeren' }, b); } else { b.dataset.sicher = 1; b.textContent = 'Wirklich leeren?'; b.t = setTimeout(() => { delete b.dataset.sicher; b.textContent = l; }, 3500); } }; r.append(b); } fensterBox.after(r); }
+{ const r = document.createElement('div'); r.className = 'leeren'; r.append('Leeren:'); for (const [id, l] of [['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { if (b.dataset.sicher) { clearTimeout(b.t); delete b.dataset.sicher; b.textContent = l; send({ id, label: l + ' leeren' }, b); } else { b.dataset.sicher = 1; b.textContent = 'Wirklich leeren?'; b.t = setTimeout(() => { delete b.dataset.sicher; b.textContent = l; }, 3500); } }; r.append(b); } document.getElementById('einbl').after(r); }
 // Je offenem Fenster die zugeordneten OBS-Quellen: antippen = nur diese im Fenster zeigen, nochmal = aus
 const quellBox = document.getElementById('quellwahl'); let quellAlt = '';
+// Schnellreihe im Reiter „Live“: die drei Fenster, damit man zum Umschalten nicht vom Chat weg muss
+const schnellF = FENSTER.filter(f => typeof f.nr === 'number').map(f => { const b = document.createElement('button'); b.className = 'quick aus sf'; b.textContent = f.b.children[0].textContent + ' ' + f.b.children[1].textContent; b.onclick = () => f.b.onclick(); document.getElementById('schnellFenster').append(b); return { nr: f.nr, b }; });
 function quellenZeigen(q) {
   const t = JSON.stringify(q || {}); if (t === quellAlt) return; quellAlt = t; quellBox.replaceChildren();
-  for (const [nr, titel] of [[1, '🪟 Im Spielfenster'], [2, '🖨️ Im Drucker-Fenster'], [3, '🖥️ Im Schreibtisch-Fenster']]) {
+  for (const [nr, titel] of [[1, '🪟 Im Spielfenster'], [2, KAM[2].ico + ' Im Fenster „' + KAM[2].name + '“'], [3, KAM[3].ico + ' Im Fenster „' + KAM[3].name + '“']]) {
     const l = (q || {})[nr] || []; if (!l.length) continue; const r = document.createElement('div'), b = document.createElement('b'); r.className = 'qreihe'; b.textContent = titel; r.append(b);
     const knopf = (text, an, name, label) => { const k = document.createElement('button'); k.type = 'button'; k.className = 'quick qk' + (an ? ' an' : ''); k.setAttribute('aria-pressed', an); k.textContent = text; k.onclick = () => send({ id: 'quelle', fenster: nr, name, label }, k); r.append(k); };
     for (const x of l) knopf((x.fehlt ? '⚠️ ' : x.an ? '● ' : '') + x.name + (x.fehlt ? ' (nicht in OBS)' : ''), x.an, x.name, x.name);
@@ -244,7 +253,7 @@ function quellenZeigen(q) {
   }
 }
 function fensterZeigen(sicht) {
-  quellenZeigen(sicht && sicht.quellen);
+  quellenZeigen(sicht && sicht.quellen); for (const f of schnellF) { const an = !!(sicht && sicht[f.nr]); f.b.classList.toggle('an', an); f.b.setAttribute('aria-pressed', an); }
   if (silvUhrKnopf) silvUhrKnopf.classList.toggle('active', !!(sicht && sicht.silvUhr));
   for (const f of FENSTER) {
     if (f.nr === 'licht') f.b.style.display = sicht && sicht.lichtMoeglich ? '' : 'none';
@@ -276,13 +285,57 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   if (!ansicht && window.MM_START) { const mf = document.getElementById('modFenster'); mf.style.display = '';
     mf.onclick = () => { const w = window.open('/aktion?ansicht=mod', 'mm-mod', 'popup,width=1200,height=800'); if (w) { zeige('looks'); setStatus('Mod-Ansicht geöffnet – auf den zweiten Bildschirm ziehen', 'ok'); } else setStatus('Browser blockt das Fenster – Adresse /aktion?ansicht=mod selbst öffnen', 'err'); }; }
 
-  // Notfall-Leiste: auf jedem Reiter an derselben Stelle
-  const n = document.getElementById('notfall');
-  for (const [id, label, ico] of [['szene:brb', 'BRB', '🚶'], ['szene:pause', 'Pause', '☕'], ['szene:technik', 'Technik', '🛠️'], ['szene:weiter', 'Weiter', '🚀'], ['musik', 'Musik aus', '🔇'], ['clip', 'Clip', '🎬'], ['stopp', 'STOPP', '⛔']]) {
-    const b = el('button', 'nf ' + id.replace(':', '-')); b.append(el('span', 'ico', ico), el('span', '', label)); n.append(b);
-    b.onclick = () => (id === 'musik' ? document.getElementById('musikSchnell').onclick() : send({ id, label }, b));
+  // Notfall-Leiste: auf jedem Reiter an derselben Stelle. Am Handy bleiben vier große Knöpfe, der Rest steckt hinter „⋯“
+  const n = document.getElementById('notfall'), nf = {};
+  for (const [id, label, ico, art] of [['szene:brb', 'BRB', '🚶', ''], ['szene:pause', 'Pause', '☕', 'neben'], ['szene:technik', 'Technik', '🛠️', 'neben'], ['szene:weiter', 'Weiter', '🚀', ''], ['mikro', 'Mikro', '🎙️', ''], ['musik', 'Musik aus', '🔇', 'neben'], ['clip', 'Clip', '🎬', 'neben'], ['mehr', 'Mehr', '⋯', 'nurhandy'], ['stopp', 'STOPP', '⛔', '']]) {
+    const b = nf[id] = el('button', 'nf ' + id.replace(':', '-') + (art ? ' ' + art : '')); b.append(el('span', 'ico', ico), el('span', '', label)); n.append(b);
+    b.onclick = () => { if (id === 'mehr') { const auf = n.classList.toggle('auf'); b.setAttribute('aria-expanded', auf); return; } n.classList.remove('auf'); if (id === 'musik') document.getElementById('musikSchnell').onclick(); else send(id === 'mikro' ? { id, an: ton.mikroStumm === true, label } : { id, label }, b); };
     if (id === 'musik') { const q = document.getElementById('musikSchnell'), zeig = () => { const aus = q.dataset.t === 'aus'; b.children[0].textContent = aus ? '🔊' : '🔇'; b.children[1].textContent = aus ? 'Musik an' : 'Musik aus'; }; zeig(); new MutationObserver(zeig).observe(q, { attributes: true }); }
   }
+  nf.stopp.title = 'Beendet Animation, Reihe, Stimme und Effekte sofort. Eine laufende Ansage bleibt stehen.'; nf['szene:pause'].title = 'Text im Bild, die Kamera bleibt zu sehen'; nf['szene:brb'].title = 'Vollbild, die Kamera ist verdeckt';
+
+  // ---------- Bänder über dem Inhalt: Verbindung, laufende Ansage, stummes Mikrofon, stockender Stream, Name ----------
+  const baender = document.getElementById('baender'), band = {}; let ansage = null, ton = window.MM_TON || {}, seit0 = Date.now(), liveSeit = 0;
+  const bandZeigen = (id, art, teile) => { if (!teile) { if (band[id]) { band[id].remove(); delete band[id]; } return null; } const b = el('div', 'band ' + art); b.dataset.b = id; b.append(...teile); if (band[id]) band[id].replaceWith(b); else baender.append(b); band[id] = b; return b; };
+  const dauer = ms => { const x = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(x / 3600); return (h ? h + ':' + String(Math.floor(x / 60) % 60).padStart(2, '0') : Math.floor(x / 60)) + ':' + String(x % 60).padStart(2, '0'); };
+  const klein = (text, tun) => { const b = el('button', 'quick', text); b.type = 'button'; b.onclick = () => tun(b); return b; };
+  let netzT = null;
+  function netz(an) {
+    clearTimeout(netzT); if (an) { if (az.classList.contains('getrennt')) { az.classList.remove('getrennt'); bandZeigen('netz', 'gut', [el('b', '', '✓ Wieder verbunden. Alles ist auf dem neuesten Stand.')]); netzT = setTimeout(() => bandZeigen('netz'), 3000); } return; }
+    netzT = setTimeout(() => { az.classList.add('getrennt'); bandZeigen('netz', 'rot', [el('b', '', 'Keine Verbindung zu Saugut Live.'), el('span', '', 'Dein Stream läuft in OBS weiter, nur die Knöpfe hier gehen gerade nicht. Neuer Versuch läuft …')]); for (const id of ['aObs', 'aLumia', 'aQuellen']) document.getElementById(id).className = 'ampel aus'; }, 2000);
+  }
+  function ansageZeigen(a) {
+    ansage = a && a.id ? a : null; setTimeout(() => ablaufNeu && ablaufNeu()); if (ansage) seit0 = Date.now() - ansage.seit; for (const [id, b] of Object.entries({ ...sceneB })) b.classList.toggle('active', !!ansage && id === 'szene:' + ansage.id); for (const id of ['brb', 'pause', 'technik']) { nf['szene:' + id].classList.toggle('laeuft', !!ansage && ansage.id === id); nf['szene:' + id].setAttribute('aria-pressed', !!ansage && ansage.id === id); } nf['szene:weiter'].classList.toggle('ruft', !!ansage);
+    if (!ansage) return bandZeigen('ansage'); ansage.bis = ansage.rest === null || ansage.rest === undefined ? 0 : Date.now() + ansage.rest;
+    bandZeigen('ansage', 'gelb', [el('b', '', '📣 „' + ansage.name + '“ läuft im Stream'), el('span', 'uhr', ''), klein('🚀 Weiter', b => send({ id: 'szene:weiter', label: 'Weiter' }, b))]); uhren();
+  }
+  function uhren() {
+    if (ansage && band.ansage) band.ansage.querySelector('.uhr').textContent = 'seit ' + dauer(Date.now() - seit0) + (ansage.bis ? (ansage.bis > Date.now() ? ' · Countdown ' + dauer(ansage.bis - Date.now()) : ' · Countdown ist abgelaufen') : '');
+    const p = document.getElementById('livePill'); if (liveSeit) p.lastChild.textContent = 'LIVE ' + dauer(Date.now() - liveSeit); if (ablaufZeit) ablaufZeit();
+  }
+  let ablaufZeit = null, ablaufNeu = null; setInterval(uhren, 1000);
+  function tonZeigen(t) {
+    ton = t || {}; const m = nf.mikro, st = ton.mikroStumm; m.classList.toggle('stumm', st === true); m.classList.toggle('offen', st === false); m.classList.toggle('fehlt', st === null || st === undefined); m.children[0].textContent = st === true ? '🔇' : '🎙️'; m.children[1].textContent = st === true ? 'Mikro stumm' : 'Mikro'; m.title = st === null || st === undefined ? ton.grund || '' : st ? 'Mikrofon ist stumm, antippen schaltet es ein' : 'Mikrofon ist an, antippen schaltet es stumm'; m.setAttribute('aria-pressed', st === true);
+    bandZeigen('mikro', 'rot', st === true ? [el('b', '', '🔇 Dein Mikrofon ist stumm.'), el('span', '', 'Niemand hört dich.'), klein('🎙️ Einschalten', b => send({ id: 'mikro', an: true, label: 'Mikro' }, b))] : null); mischpult();
+  }
+  // Mischpult: Alarme und Stimme (bei uns), dazu die Tonquellen aus OBS
+  const mp = document.getElementById('mischpult'), zeilen = {}; let laut = window.MM_LAUT || null;
+  function mpZeile(id, name, opt) {
+    let z = zeilen[id]; if (!z) { const e = el('div', 'vol-row'), i = el('input'), w = el('b'), t = el('span', 'mpname', name); i.type = 'range'; i.min = opt.min; i.max = opt.max; i.step = opt.step; i.setAttribute('aria-label', 'Lautstärke ' + name); e.append(t, i, w); const sb = opt.stumm ? el('button', 'quick aus') : null; if (sb) { sb.type = 'button'; sb.onclick = () => opt.stumm(z, sb); e.prepend(sb); } regler(i, v => { w.textContent = opt.text(v); }, v => opt.tun(v)); z = zeilen[id] = { e, i, w, sb, text: opt.text }; }
+    return z;
+  }
+  const mpStand = (z, wert, stumm) => { if (reglerFrei(z.i)) { z.i.value = wert; z.w.textContent = z.text(wert); } if (z.sb) { z.stumm = stumm; z.sb.textContent = stumm ? '🔇 stumm' : '🔊 an'; z.sb.classList.toggle('rot', !!stumm); z.sb.setAttribute('aria-pressed', !!stumm); } };
+  function mischpult() {
+    const l = []; if (laut) for (const [feld, name, max] of [['lautstaerke', '🎁 Alarme & Animationen', 100], ['ttsLautstaerke', '🗣️ Danke-Stimme', 150]]) { const z = mpZeile(feld, name, { min: 0, max, step: 5, text: v => v + ' %', tun: v => send({ id: 'laut', feld, wert: v, label: name }) }); mpStand(z, laut[feld]); l.push(z.e); }
+    for (const x of ton.regler || []) { const mic = (ton.mikro || []).includes(x.name), z = mpZeile('o:' + x.name, (mic ? '🎙️ ' : '🎚️ ') + x.name, { min: -40, max: 0, step: 1, text: v => (v <= -40 ? 'aus' : v + ' dB'), tun: v => send({ id: 'ton', name: x.name, db: v <= -40 ? -60 : v, label: x.name }), stumm: (y, b) => send({ id: 'ton', name: x.name, stumm: !y.stumm, label: x.name }, b) }); mpStand(z, Math.max(-40, x.db), x.stumm); l.push(z.e); }
+    for (const [i, e] of l.entries()) if (mp.children[i] !== e) mp.insertBefore(e, mp.children[i] || null); while (mp.children.length > l.length) mp.lastChild.remove();
+    document.getElementById('mpInfo').textContent = (ton.regler || []).length ? 'Welche Regler hier stehen, wählst du im Studio unter „Ton“.' : ton.grund || '';
+  }
+  // Alarm-Reihe: was läuft, wie viele warten, einzeln überspringen
+  function reiheZeigen(q) { const e = document.getElementById('reihe'), l = q && q.laeuft; e.classList.toggle('an', !!l); e.querySelector('span').textContent = l ? '▶ ' + [l.name, l.text].filter(Boolean).join(' ') + (q.warten ? ' · ' + q.warten + ' warten' : '') : 'Kein Alarm läuft'; e.querySelector('button').disabled = !l; }
+  document.querySelector('#reihe button').onclick = e => send({ id: 'ueberspringen', label: 'Überspringen' }, e.currentTarget);
+  nameIn.addEventListener('input', nameBand); document.getElementById('nameClear').addEventListener('click', nameBand);
+  function nameBand() { const w = nameIn.value.trim(); bandZeigen('name', 'blau', w ? [el('span', '', 'Knöpfe laufen für: ' + w), klein('✕ Name weg', () => { nameIn.value = ''; nameBand(); })] : null); }
 
   // Clip-Knopf: speichert die letzten Sekunden aus OBS; Liste unter „Mehr“
   const clipZeigen = c => {
@@ -297,16 +350,16 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   const skZeigen = s => {
     if (!s || !s.punkte) return; skK.className = 'quick sk ' + s.stand; skK.textContent = s.stand === 'ok' ? 'Startklar ✓' : s.text;
     const kopf = el('div', 'kopf'), zu = el('button', 'quick aus', 'Schließen'), neu = el('button', 'quick', 'Neu prüfen'); zu.onclick = () => skAuf(false); neu.onclick = () => skPruefen(); const kn = el('div', 'skknoepfe'); kn.append(neu, zu); kopf.append(el('h2', '', s.text), kn); skF.replaceChildren(kopf);
-    const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 }; for (const p of [...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand])) { const z = el('div', 'skz ' + p.stand), t = el('div'); t.append(el('b', '', p.name), el('span', '', p.text)); z.append(el('i', '', SK[p.stand]), t); skF.append(z); }
+    const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 }; for (const p of [...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand])) { const z = el('div', 'skz ' + p.stand), t = el('div'); t.append(el('b', '', p.name), el('span', '', p.text)); z.append(el('i', '', SK[p.stand]), t); if (p.stand === 'rot' || p.stand === 'gelb') { if (p.tun) { const k = klein(p.tun.text, async b => { await (p.tun.id === 'musik' ? document.getElementById('musikSchnell').onclick() : send({ ...p.tun.aktion, label: p.tun.text }, b)); setTimeout(skPruefen, 700); }); k.classList.add('aus'); z.append(k); } else if (p.seite) { const k = el('a', 'quick aus', 'Beheben →'); k.href = '/studio#' + p.seite; k.target = 'mm-studio'; z.append(k); } } skF.append(z); }
   };
   const skAuf = an => { skF.hidden = !an; skK.setAttribute('aria-expanded', an); };
   async function skPruefen() { skAuf(true); if (!skF.children.length) skF.append(el('p', 'leer', 'Prüfe Alarme, OBS, Quellen, Stimme und Licht …')); skF.classList.add('laeuft');
-    try { const r = await fetch('/api/startklar', { method: 'POST', headers: { 'x-mm': '1' } }); if (!r.ok) throw 0; skZeigen(await r.json()); } catch (e) { skF.replaceChildren(el('p', 'leer', 'Prüfung nicht möglich – das Live-Studio antwortet nicht.')); skK.className = 'quick sk rot'; } skF.classList.remove('laeuft'); }
+    try { const r = await fetch('/api/startklar', { method: 'POST', headers: { 'x-mm': '1' } }); if (!r.ok) throw 0; skZeigen(await r.json()); } catch (e) { skF.replaceChildren(el('p', 'leer', 'Prüfung nicht möglich. Saugut Live antwortet nicht.')); skK.className = 'quick sk rot'; } skF.classList.remove('laeuft'); }
   if (window.MM_START) { skK.onclick = () => (skF.hidden ? skPruefen() : skAuf(false)); addEventListener('keydown', e => { if (e.key === 'Escape') skAuf(false); }); Overlay.on('clip', clipZeigen); Overlay.on('startklar', skZeigen); fetch('/api/clip').then(r => r.json()).then(clipZeigen).catch(() => {}); } else skK.hidden = true;
   clipZeigen(null);
 
-  const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : 'err'); };
-  const obs = o => { o = o || {}; ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };
+  const ampel = (id, art, text) => { const e = document.getElementById(id); e.className = 'ampel ' + art; e.title = text; e.onclick = () => setStatus(text, art === 'ok' ? 'ok' : art === 'aus' ? 'warn' : 'err'); };
+  const obs = o => { o = o || {}; const lp = document.getElementById('livePill'); liveSeit = o.stream ? (o.dauer === null || o.dauer === undefined ? liveSeit || Date.now() : Date.now() - o.dauer) : 0; lp.hidden = !o.stream; lp.classList.toggle('stockt', !!o.warnung); bandZeigen('stockt', 'rot', o.warnung ? [el('b', '', '📶 ' + o.warnung)] : null); uhren(); ampel('aObs', !o.an ? 'aus' : o.status === 'verbunden' ? 'ok' : 'err', !o.an ? 'OBS-Kopplung ist aus (Studio → OBS)' : o.status === 'verbunden' ? 'OBS verbunden' + (o.szene ? ' · Szene: ' + o.szene : '') : 'OBS nicht verbunden' + (o.fehler ? ': ' + o.fehler : '')); };
   const lum = l => { l = l || {}; ampel('aLumia', l.status === 'verbunden' ? 'ok' : l.status === 'aus' ? 'aus' : 'err', l.status === 'verbunden' ? 'Alarme kommen an (verbunden)' : 'Keine Alarme: Verbindung ' + (l.status === 'aus' ? 'ist aus' : 'nicht verbunden') + (l.fehler ? ' – ' + l.fehler : '')); };
   const qu = q => { q = q || []; const v = q.filter(x => x.rolle === 'vorne').length, h = q.filter(x => x.rolle === 'hinten').length; ampel('aQuellen', v && h ? 'ok' : v || h ? 'warn' : 'err', 'Browserquellen: ' + v + '× Animationen, ' + h + '× Hintergrund' + (v && h ? '' : ' – ' + (!v ? 'Animationen fehlen' : 'Hintergrund fehlt') + ' (Quelle in OBS sichtbar?)')); };
   obs(window.MM_OBS); lum(window.MM_LUMIA); qu(window.MM_QUELLEN);
@@ -320,6 +373,7 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   const leer = (l, t) => { if (!l.children.length) l.append(el('p', 'leer', t)); }, leerWeg = l => { const p = l.querySelector('.leer'); if (p) p.remove(); };
   function chatDazu(m, neu) {
     if (m.entfernen) { for (const z of chatL.children) if (z.dataset.id === m.entfernen) { z.remove(); break; } if (modM && modM.id === m.entfernen) karteZu(); return; }
+    if (m.id && [...chatL.children].some(z => z.dataset.id === m.id)) return;   // nach dem Neuverbinden kommt der Verlauf noch einmal
     leerWeg(chatL); const unten = chatL.scrollHeight - chatL.scrollTop - chatL.clientHeight < 80, z = el('div', 'zeile'); z.dataset.id = m.id; z.dataset.pf = m.plattform; z.hidden = !!filter && filter !== m.plattform;
     z.append(schild(m.plattform), el('b', '', m.name), el('span', 'txt', m.text), el('time', '', uhr(m.at || Date.now()))); chatL.append(z); if (m.aus) z.classList.add('weg'); if (window.MM_START) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.onclick = () => modWahl(m, z); z.onkeydown = e => { if (e.key === 'Enter') modWahl(m, z); }; } while (chatL.children.length > 200) chatL.firstChild.remove();
     if (unten) chatL.scrollTop = chatL.scrollHeight; if (neu && az.dataset.tab !== 'live') zahl.textContent = ++ungelesen > 99 ? '99+' : ungelesen;
@@ -372,7 +426,7 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   if (window.MM_START) modLaden(); else mB.style.display = 'none';
   if (window.Overlay && Overlay.on) Overlay.on('mod', () => modLaden());
   leer(chatL, 'Noch keine Nachrichten. Hier läuft der Chat von TikTok, Twitch und YouTube zusammen.'); ereignisseZeigen([]);
-  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; }).catch(() => {});
+  const liveLaden = () => fetch('/api/live', { cache: 'no-store' }).then(r => r.json()).then(d => { (d.chat || []).forEach(m => chatDazu(m)); ereignisseZeigen(d.letzte); chatL.scrollTop = chatL.scrollHeight; zuschauerZeigen(d.zuschauer); gaesteZeigen(d.gaeste); radZeigen(d.rad); }).catch(() => {});
   if (window.Overlay && Overlay.on) { Overlay.on('obs', obs); Overlay.on('lumia', lum); Overlay.on('quellen', qu); Overlay.on('chat', m => chatDazu(m, true)); Overlay.on('letzte', d => d.liste && ereignisseZeigen(d.liste)); }
   // Zuschauerliste: wer kommt rein (abhaken = gegrüßt), wer ist noch dabei
   const gN = document.getElementById('gastNeu'), gD = document.getElementById('gastDabei'); let gStand = null, gHalt = 0, gWarte = null;
@@ -399,11 +453,9 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
     k.replaceChildren(teil('👁', 'Gesamt', z(d.gesamt), 'gesamt'), ...d.kanaele.map(x => teil(schild(x.plattform), '', z(x.zahl))));
     if (!d.kanaele.length) k.append(el('span', 'leise', d.hinweis || 'Gerade ist kein Kanal live'));
   }
-  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => zuschauerZeigen(d.zuschauer)).catch(() => {});
   if (window.Overlay && Overlay.on) Overlay.on('zuschauer', zuschauerZeigen);
   document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
   if (D.gaesteAn === false) az.classList.add('ohne-gaeste'); gaesteZeigen({ neu: [], dabei: [], an: D.gaesteAn !== false });
-  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => gaesteZeigen(d.gaeste)).catch(() => {});
   if (window.Overlay && Overlay.on) Overlay.on('gaeste', gaesteZeigen);
   // Mitmachen: Glücksrad, Infotafel, Lichtfarbe von Hand (mit dem Namen aus „Ansagen“, falls eingetragen)
   if (D.mitmachenAn === false) document.getElementById('mitBox').style.display = 'none';
@@ -419,7 +471,64 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
     r = r || {}; aufg.replaceChildren(); if (r.laeuft) aufg.append(el('p', 'dreht', '🎡 Dreht' + (r.laeuft.name ? ' für ' + r.laeuft.name : '') + (r.warten ? ' · ' + r.warten + ' warten' : '')));
     for (const e of (r.liste || []).slice(0, 12)) { const z = el('div', 'aufgabe'), b = el('button', '', '✓'); b.setAttribute('aria-label', 'Erledigt'); b.onclick = () => send({ id: 'rad:erledigt', nr: e.id, label: 'Erledigt' }, b); z.append(el('span', 'ico', '🎡'), el('b', '', e.feld), el('span', 'txt', [e.name, e.grund].filter(Boolean).join(' · ') + (e.test ? ' (Test)' : '')), b); aufg.append(z); }
   }
-  if (window.MM_START) fetch('/api/live').then(r => r.json()).then(d => radZeigen(d.rad)).catch(() => {});
   if (window.Overlay && Overlay.on) Overlay.on('rad', radZeigen);
+  // ---------- Stream beginnen, kurze Pause, beenden ----------
+  const abB = document.getElementById('ablauf'); let abI = window.MM_ABLAUF || {}, abEnde = 0, abNeu = true, abWeg = ''; try { abWeg = localStorage.abWeg || ''; } catch (e) {}
+  const abPost = async d => { const r = await fetch('/api/ablauf', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(d), signal: AbortSignal.timeout(8000) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.fehler || 'Das hat nicht geklappt'), { status: r.status }); return j; };
+  // 2 Sekunden gedrückt halten (oder Leertaste/Enter halten): aus Versehen geht hier nichts live oder aus
+  function halten(text, art, tun) {
+    const b = el('button', 'halten ' + art); b.type = 'button'; b.append(el('i'), el('span', '', text), el('small', '', '2 Sekunden gedrückt halten')); let t = null;
+    const los = e => { if (t || (e.type === 'keydown' && ![' ', 'Enter'].includes(e.key))) return; if (e.type === 'keydown') e.preventDefault(); b.classList.add('drueckt'); t = setTimeout(() => { t = null; b.classList.remove('drueckt'); tun(b); }, 2000); }, ab = () => { clearTimeout(t); t = null; b.classList.remove('drueckt'); };
+    b.addEventListener('pointerdown', los); b.addEventListener('keydown', los); for (const x of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) b.addEventListener(x, ab); b.addEventListener('contextmenu', e => e.preventDefault()); return b;
+  }
+  async function abLos(art, b) {
+    if (!modStand.frei) { modDanach = () => { setStatus('Entsperrt. Jetzt den Knopf noch einmal gedrückt halten.', 'ok'); zeige('ansagen'); }; zeige('live'); mF.hidden = false; mB.setAttribute('aria-expanded', 'true'); modZeigen(); const i = mF.querySelector('input'); if (i) i.focus(); return setStatus('Bitte erst die PIN eingeben', 'warn'); }
+    b.disabled = true; try { const f = await abPost({ aktion: 'freigeben', art }), r = await abPost({ aktion: 'los', art, code: f.code, neu: art === 'start' && abNeu }); setStatus('✓ ' + r.label, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); if (e.status === 401) modLaden(); } b.disabled = false;
+  }
+  function ablaufZeigen(i) {
+    abI = i || {}; const l = abI.laeuft; abEnde = l ? Date.now() + l.rest : 0;
+    bandZeigen('ablauf', 'rot', l ? [el('b', '', ''), klein('Abbrechen', async () => { try { const r = await abPost({ aktion: 'abbrechen' }); setStatus('✓ ' + r.label, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } })] : abI.fehler ? [el('b', '', '⚠ ' + abI.fehler)] : null);
+    ablaufZeit = l ? () => { if (band.ablauf) band.ablauf.firstChild.textContent = (l.art === 'start' ? '▶ Stream startet in ' : '⏹ Stream endet in ') + Math.max(0, Math.ceil((abEnde - Date.now()) / 1000)) + ' s'; } : null; if (ablaufZeit) ablaufZeit();
+    const t = [], z = abI.letzter; if (z && !abI.stream && Date.now() - z.at < 12 * 3600e3 && String(z.at) !== abWeg) {
+      const k = el('div', 'abschluss'), d = el('dl'); k.append(el('h2', '', 'Dein letzter Stream')); for (const [n, w] of z.punkte) { const p = el('div'); p.append(el('dt', '', n), el('dd', '', w)); d.append(p); } k.append(d); if (z.top && z.top.length) k.append(el('p', 'hint', '🏆 ' + z.top.map(x => x.name + (x.text ? ' (' + x.text + ')' : '')).join(' · '))); k.append(klein('Schließen', () => { abWeg = String(z.at); try { localStorage.abWeg = abWeg; } catch (e) {} ablaufZeigen(abI); })); t.push(k); }
+    if (abI.an) { const r = el('div', 'abreihe'), p = ansage && ['brb', 'pause'].includes(ansage.id), kurz = el('button', 'halten pause'); kurz.type = 'button'; kurz.append(el('span', '', p ? '🚀 Weiter geht’s' : '☕ Kurze Pause'), el('small', '', p ? 'Ansage weg, Mikrofon wieder an' : 'BRB im Bild, Mikrofon stumm')); kurz.onclick = () => send(p ? { id: 'szene:weiter', label: 'Weiter' } : { id: 'szene:brb', label: 'Kurze Pause', mikro: true }, kurz);
+      const start = halten('▶ Stream beginnen', 'start', b => abLos('start', b)), stopp = halten('⏹ Stream beenden', 'stoppen', b => abLos('stopp', b)); start.disabled = !!abI.grund || abI.stream || !!l; stopp.disabled = !!abI.grund || !abI.stream || !!l; r.append(abI.stream ? kurz : start, ...(abI.stream ? [stopp] : [])); t.push(el('h2', '', 'Stream'), r);
+      t.push(el('p', 'hint', abI.grund || (abI.stream ? 'Beenden zeigt erst „Danke & Tschüss“, nach ' + abI.ende + ' Sekunden geht der Stream aus. Bis dahin kannst du abbrechen.' : 'Zeigt zuerst „Startet gleich“, nach ' + abI.vorlauf + ' Sekunden startet der Stream in OBS. Bis dahin kannst du abbrechen.')));
+      if (!abI.stream) { const c = el('input'); c.type = 'checkbox'; c.checked = abNeu; c.onchange = () => (abNeu = c.checked); const la = el('label', 'haken'); la.append(c, 'Tagesziel, Likes, Top-Listen und Danke-Glas von vorn zählen'); t.push(la); } }
+    abB.replaceChildren(...t);
+  }
+  ablaufNeu = () => ablaufZeigen(abI);
+
+  // ---------- „Im Bild“: kleines Standbild beider Leinwände, nur solange es offen und zu sehen ist ----------
+  const vsB = document.getElementById('vorschau'), vsK = document.getElementById('vsKnopf'); let vsT = null;
+  const vsF = Object.fromEntries([['quer', 'Quer (Twitch)'], ['hoch', 'Hochkant (TikTok)']].map(([f, n]) => { const d = el('figure', f), i = el('img'), c = el('figcaption', '', n); i.alt = 'Vorschau ' + n; i.hidden = true; d.append(i, c); vsB.append(d); return [f, { i, c, n }]; }));
+  async function vsLaden() {
+    clearTimeout(vsT); if (vsB.hidden) return; if (document.hidden || az.dataset.tab !== 'looks' || az.classList.contains('getrennt')) { vsT = setTimeout(vsLaden, 1500); return; }
+    await Promise.all(Object.entries(vsF).map(async ([f, x]) => { try { const d = await (await fetch('/api/vorschau?format=' + f, { cache: 'no-store', signal: AbortSignal.timeout(8000) })).json(); x.i.hidden = !d.bild; if (d.bild) x.i.src = d.bild; x.c.textContent = x.n + (d.szene ? ' · ' + d.szene : '') + (d.grund ? ': ' + d.grund : ''); } catch (e) { x.i.hidden = true; x.c.textContent = x.n + ': keine Antwort'; } })); vsT = setTimeout(vsLaden, 3000);
+  }
+  vsK.onclick = () => { vsB.hidden = !vsB.hidden; vsK.setAttribute('aria-expanded', String(!vsB.hidden)); vsK.classList.toggle('aus', vsB.hidden); vsLaden(); };
+
+  // ---------- Titel, Kategorie, Umfrage, Raid, Shoutout, Marker ----------
+  const kS = document.getElementById('kanalSteuern'), feldT = (label, attr = {}) => { const l = el('label', 'eingabe'), i = Object.assign(el('input'), { type: 'text', autocomplete: 'off', ...attr }); l.append(el('span', '', label), i); return [l, i]; };
+  let tiSpiel = null;
+  const [tL, tI] = feldT('Titel', { maxLength: 140, id: 'tiTitel' }), [sL, sI] = feldT('Kategorie auf Twitch suchen', { maxLength: 80, id: 'tiSuche', placeholder: 'z. B. World of Warcraft' }), sErg = el('div', 'modreihe'), tiHaken = {};
+  function titelBauen() {
+    const zeile = (...x) => { const r = el('div', 'modreihe'); r.append(...x); return r; }, haken = (id, n) => { const c = el('input'), l = el('label', 'haken'); c.type = 'checkbox'; c.checked = true; tiHaken[id] = c; l.append(c, n); return l; };
+    let st = null; const sucheLos = async () => { if (!sI.value.trim()) return sErg.replaceChildren(); try { const r = await modPost('/spiele', { text: sI.value }); sErg.replaceChildren(...(r.liste.length ? r.liste.map(x => knopf(x.name, 'klein', () => { tiSpiel = x; sI.value = x.name; sErg.replaceChildren(el('span', 'hint', '✓ ' + x.name)); })) : [el('span', 'hint', 'Nichts gefunden')])); } catch (e) { sErg.replaceChildren(el('span', 'hint', e.status === 401 ? 'Zum Suchen erst die PIN eingeben (Knopf „🛡️ Moderation“ im Reiter Live).' : e.message)); } };
+    sI.oninput = () => { tiSpiel = null; clearTimeout(st); st = setTimeout(sucheLos, 500); };
+    const ytHaken = haken('youtube', 'YouTube (nur Titel, nur im laufenden Live)'); if (!modStand.ytTitel) { ytHaken.style.display = 'none'; tiHaken.youtube.checked = false; }
+    const tKarte = el('div', 'skarte'); tKarte.append(el('h3', '', '📝 Titel & Kategorie'), tL, sL, sErg, zeile(haken('twitch', 'Twitch'), ytHaken), zeile(knopf('Übernehmen', '', b => modTun({ art: 'titel', titel: tI.value, spiel: tiSpiel ? tiSpiel.id : '', twitch: tiHaken.twitch.checked, youtube: tiHaken.youtube.checked }, b)), knopf('Jetzigen Titel holen', '', async () => { if (!modStand.frei) return modTun({ art: '' }); try { const r = await modPost('/titel', {}); if (r.twitch) { tI.value = r.twitch.titel; tiSpiel = r.twitch.spiel.id ? r.twitch.spiel : null; sI.value = r.twitch.spiel.name; setStatus('✓ Titel von Twitch geholt', 'ok'); } else setStatus('Twitch ist nicht verbunden: Studio → Moderation', 'warn'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } })), el('p', 'hint', 'Den Titel deines TikTok-Lives kann man nur in TikTok selbst ändern. Feste Titel je Hintergrund trägst du im Studio unter „Hintergründe & Spiele“ ein.'));
+    const [fL, fI] = feldT('Frage', { maxLength: 60 }), a = [1, 2, 3, 4].map(n => feldT('Antwort ' + n + (n > 2 ? ' (muss nicht)' : ''), { maxLength: 25 })), dau = el('select'); for (const [v, n] of [[60, '1 Minute'], [120, '2 Minuten'], [300, '5 Minuten'], [600, '10 Minuten']]) { const o = el('option', '', n); o.value = v; dau.append(o); } dau.value = 120; dau.setAttribute('aria-label', 'Dauer');
+    const uKarte = el('div', 'skarte'); uKarte.append(el('h3', '', '📊 Umfrage auf Twitch'), fL, ...a.map(x => x[0]), zeile(dau, knopf('Umfrage starten', '', b => modTun({ art: 'umfrage', frage: fI.value, antworten: a.map(x => x[1].value), dauer: Number(dau.value) }, b))));
+    const [wL, wI] = feldT('Kanalname auf Twitch', { maxLength: 30 }), rKarte = el('div', 'skarte'); rKarte.append(el('h3', '', '📣 Shoutout, Raid, Marker'), wL, zeile(knopf('Shoutout', '', b => modTun({ art: 'shoutout', login: wI.value }, b)), sicher('Raid dorthin', 'Wirklich raiden?', b => modTun({ art: 'raid', login: wI.value }, b)), knopf('Raid abbrechen', '', b => modTun({ art: 'raid-ab' }, b)), knopf('📍 Marker setzen', '', b => modTun({ art: 'marker', text: 'Tablet' }, b))), el('p', 'hint', 'Ein Marker merkt sich die Stelle in deiner Twitch-Aufzeichnung, damit du sie später zum Schneiden findest.'));
+    kS.replaceChildren(tKarte, uKarte, rKarte);
+  }
+  titelBauen();
+  // Neuer Hintergrund mit hinterlegtem Titel: nachfragen, nie von selbst ändern
+  titelFrage = sp => { if (!sp || !(sp.titel || sp.twSpiel) || !(modStand.twitch || (modStand.ytTitel && modStand.youtube))) return bandZeigen('titel'); const w = [sp.titel && '„' + sp.titel + '“', sp.twSpiel && sp.twSpiel.name].filter(Boolean).join(' · ');
+    bandZeigen('titel', 'blau', [el('span', '', '📝 Titel passend ändern? ' + w), klein('Ändern', b => { bandZeigen('titel'); modTun({ art: 'titel', titel: sp.titel || '', spiel: sp.twSpiel ? sp.twSpiel.id : '', twitch: !!modStand.twitch, youtube: !!modStand.ytTitel && !!modStand.youtube && !!sp.titel }); }), klein('Nein', () => bandZeigen('titel'))]); };
+  ablaufZeigen(abI); ansageZeigen(window.MM_ANSAGE); tonZeigen(window.MM_TON); reiheZeigen(null); nameBand();
+  if (window.Overlay && Overlay.on) { Overlay.on('ansage', ansageZeigen); Overlay.on('ton', tonZeigen); Overlay.on('laut', x => { laut = x; mischpult(); }); Overlay.on('reihe', reiheZeigen); Overlay.on('verbindung', netz); Overlay.on('ablauf', ablaufZeigen); Overlay.on('neuverbunden', () => { liveLaden(); modLaden(); }); }
+  if (window.MM_START) liveLaden();
   zeige(start);
 }

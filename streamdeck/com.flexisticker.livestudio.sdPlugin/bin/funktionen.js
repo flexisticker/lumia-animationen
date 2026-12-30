@@ -5,18 +5,26 @@ const schalter = (id, name, ico, farbe, an, x = {}) => ({ ...aktion(id, name, ic
 const ordner = (id, name, ico, farbe) => ({ id: 'ordner:' + id, name, ico, farbe, ordner: id });
 const anim = (id, name, ico, farbe = 'spass') => aktion(id, name, ico, farbe);
 
+// Ansage: farbig wie jede Taste, leuchtet grün, solange sie im Bild steht
+const ansage = (id, name, ico) => ({ ...aktion('szene:' + id, name, ico, 'ansage'), an: s => s.ansage === id, voll: true });
+
 const LISTE = [
   aktion('stopp', 'STOPP', 'octagon-x', 'rot'),
-  aktion('szene:brb', 'BRB', 'footprints', 'ansage'), aktion('szene:pause', 'Pause', 'coffee', 'ansage'), aktion('szene:technik', 'Technik', 'wrench', 'ansage'), aktion('szene:weiter', 'Weiter', 'rocket', 'weiter'),
+  ansage('brb', 'BRB', 'footprints'), ansage('pause', 'Pause', 'coffee'), ansage('technik', 'Technik', 'wrench'), aktion('szene:weiter', 'Weiter', 'rocket', 'weiter'),
   schalter('clip', 'Clip', 'clapperboard', 'clip', s => s.clip.laeuft, { quittung: true }),
   schalter('fenster', 'Spiel', 'gamepad-2', 'kamera', s => s.fenster[1]), schalter('fenster2', 'Drucker', 'printer', 'kamera', s => s.fenster[2]), schalter('fenster3', 'Tisch', 'monitor', 'kamera', s => s.fenster[3]),
   { id: 'startklar', name: 'Startklar?', ico: 'circle-check', farbe: 'neutral', tun: ['/api/startklar', {}], stufe: s => (s.startklar ? s.startklar.stand : ''), stufen: { ok: ['Startklar', 'an'], gelb: ['Hinweis', 'gelb'], rot: ['Problem', 'rot'] } },
-  ordner('looks', 'Looks', 'layout-grid', 'look'), ordner('musik', 'Musik', 'music', 'musik'), ordner('effekte', 'Effekte', 'sparkles', 'effekt'), ordner('bild', 'Im Bild', 'layers', 'bild'), ordner('mehr', 'Mehr', 'ellipsis', 'neutral'),
+  // Mikrofon: grün = offen, rot = stumm, ohne Farbe = OBS nicht da oder kein Mikrofon gewählt
+  { id: 'mikro', name: 'Mikrofon', ico: 'mic', farbe: 'neutral', tun: ['/api/aktion', { id: 'mikro' }], stufe: s => (s.mikro === false ? 'ok' : s.mikro ? 'rot' : ''), stufen: { ok: ['Mikro an', 'an'], rot: ['STUMM', 'rot', 'mic-off'] } },
+  ordner('quellen', 'Quellen', 'cable', 'kamera'), ordner('looks', 'Looks', 'layout-grid', 'look'), ordner('musik', 'Musik', 'music', 'musik'), ordner('effekte', 'Effekte', 'sparkles', 'effekt'), ordner('bild', 'Im Bild', 'layers', 'bild'), ordner('mehr', 'Mehr', 'ellipsis', 'neutral'),
   ordner('ansagen', 'Ansagen', 'megaphone', 'ansage'), ordner('spass', 'Gimmicks', 'party-popper', 'spass'), ordner('sounds', 'Sounds', 'volume-2', 'spass'), ordner('mod', 'Mod', 'shield', 'mod'), ordner('silvester', 'Silvester', 'rocket', 'effekt'), ordner('weihnachten', 'Advent', 'tree-pine', 'weiter'),
   { id: 'zurueck', name: 'Zurück', ico: 'arrow-left', farbe: 'neutral', zurueck: true }, { id: 'weiter', name: 'Mehr', ico: 'chevrons-right', farbe: 'neutral', blaettern: true },
   // Musik
   { id: 'musik', name: 'Musik', ico: 'music', farbe: 'musik', an: s => s.musik, tun: s => ['/api/musik', { titel: s.musik ? 'aus' : 'an' }] },
   { id: 'musik:weiter', name: 'Nächstes\nStück', ico: 'skip-forward', farbe: 'musik', tun: ['/api/musik', { weiter: true }] },
+  { id: 'musik:leiser', name: 'Musik\nleiser', ico: 'volume-1', farbe: 'musik', tun: ['/api/musik', { schritt: -10 }] }, { id: 'musik:lauter', name: 'Musik\nlauter', ico: 'volume-2', farbe: 'musik', tun: ['/api/musik', { schritt: 10 }] },
+  { ...aktion('laut:leiser', 'Alarme\nleiser', 'volume-1', 'clip'), tun: ['/api/aktion', { id: 'laut', feld: 'lautstaerke', schritt: -10 }] }, { ...aktion('laut:lauter', 'Alarme\nlauter', 'volume-2', 'clip'), tun: ['/api/aktion', { id: 'laut', feld: 'lautstaerke', schritt: 10 }] },
+  aktion('ueberspringen', 'Nächster\nAlarm', 'skip-forward', 'clip'),
   { id: 'atmo', name: 'Geräusche', ico: 'leaf', farbe: 'musik', an: s => s.atmo, tun: s => ['/api/musik', { atmoAn: !s.atmo }] },
   // Effekte
   aktion('effekt:schnee', 'Schnee', 'snowflake', 'effekt'), aktion('effekt:konfetti', 'Konfetti', 'party-popper', 'effekt'), aktion('effekt:herzen', 'Herzen', 'heart', 'effekt'), aktion('effekt:sterne', 'Sterne', 'star', 'effekt'), aktion('effekt:disco', 'Disco', 'disc-3', 'effekt'), aktion('effekt:feuerwerk', 'Feuerwerk', 'rocket', 'effekt'), aktion('effekt:aus', 'Effekt aus', 'square', 'rot'),
@@ -29,7 +37,7 @@ const LISTE = [
   { id: 'zahl:zuschauer', name: '', ico: 'users', farbe: 'neutral', text: s => (s.zuschauer === null ? '–' : String(s.zuschauer)), beschreibung: 'Anzeige: Zuschauer' },
   { id: 'zahl:hoch', name: '', ico: 'target', farbe: 'bild', text: s => prozent(s.ziel.hoch), beschreibung: 'Anzeige: Tagesziel hochkant' }, { id: 'zahl:quer', name: '', ico: 'target', farbe: 'mod', text: s => prozent(s.ziel.quer), beschreibung: 'Anzeige: Tagesziel quer' },
   // Ansagen
-  aktion('szene:start', 'Startet\ngleich', 'hourglass', 'ansage'), aktion('szene:gleich', 'Gleich\nweiter', 'timer', 'ansage'), aktion('szene:ende', 'Tschüss', 'hand', 'ansage'), aktion('film', 'Werbefilm', 'tv', 'ansage'), aktion('szene:aus', 'Ansage weg', 'square', 'rot'), aktion('schatz', 'Schatz-\nkiste', 'gem', 'ansage'), aktion('tuete', 'Geschenk-\ntüte', 'gift', 'ansage'),
+  ansage('start', 'Startet\ngleich', 'hourglass'), ansage('gleich', 'Gleich\nweiter', 'timer'), ansage('ende', 'Tschüss', 'hand'), aktion('film', 'Werbefilm', 'tv', 'ansage'), aktion('szene:aus', 'Ansage weg', 'square', 'rot'), aktion('schatz', 'Schatz-\nkiste', 'gem', 'ansage'), aktion('tuete', 'Geschenk-\ntüte', 'gift', 'ansage'),
   // Gimmicks
   anim('airhorn', 'Airhorn', 'megaphone'), anim('torjubel', 'Torjubel', 'goal'), anim('trommelwirbel', 'Trommel', 'drum'), anim('applaus', 'Applaus', 'hand'), anim('konfetti', 'Kanone', 'party-popper'), anim('verlosung', 'Verlosung', 'dice-5'), anim('fanfare', 'Fanfare', 'trophy'), anim('lacher', 'Lacher', 'laugh'), anim('wow', 'Wow', 'zap'), anim('rimshot', 'Ba-dum-tss', 'drum'), anim('herzregen', 'Herzregen', 'heart'), anim('partyalarm', 'Partyalarm', 'disc-3'),
   // Sounds
@@ -43,9 +51,9 @@ const LISTE = [
 function prozent(z) { return !z || !z.ziel ? '–' : Math.min(100, Math.floor(z.wert / z.ziel * 100)) + ' %'; }
 export const FUNKTIONEN = new Map(LISTE.map(f => [f.id, f]));
 export const SEITEN = {
-  start: ['stopp', 'szene:brb', 'szene:pause', 'szene:technik', 'szene:weiter', 'clip', 'fenster', 'fenster2', 'fenster3', 'startklar', 'ordner:looks', 'ordner:musik', 'ordner:effekte', 'ordner:bild', 'ordner:mehr'],
-  musik: ['musik', 'musik:weiter', 'atmo'], effekte: ['effekt:schnee', 'effekt:konfetti', 'effekt:herzen', 'effekt:sterne', 'effekt:disco', 'effekt:feuerwerk', 'rad', 'likes', 'ordner:spass', 'ordner:sounds', 'ordner:silvester', 'ordner:weihnachten', 'effekt:aus'],
-  bild: ['chat', 'streamprint', 'logo', 'ziel', 'glas', 'top', 'discord', 'monitor', 'monitor-drucker', 'tafel', 'abspann', 'zahl:hoch', 'zahl:quer'], mehr: ['ordner:ansagen', 'ordner:spass', 'ordner:sounds', 'ordner:mod', 'licht', 'ruhe', 'dienste', 'zahl:zuschauer', 'startklar', 'clip'],
+  start: ['stopp', 'szene:brb', 'szene:pause', 'szene:technik', 'szene:weiter', 'clip', 'fenster', 'fenster2', 'fenster3', 'mikro', 'ordner:looks', 'ordner:musik', 'ordner:effekte', 'ordner:bild', 'ordner:mehr'],
+  musik: ['musik', 'musik:weiter', 'musik:leiser', 'musik:lauter', 'laut:leiser', 'laut:lauter', 'atmo'], effekte: ['effekt:schnee', 'effekt:konfetti', 'effekt:herzen', 'effekt:sterne', 'effekt:disco', 'effekt:feuerwerk', 'rad', 'likes', 'ordner:spass', 'ordner:sounds', 'ordner:silvester', 'ordner:weihnachten', 'effekt:aus'],
+  bild: ['chat', 'streamprint', 'logo', 'ziel', 'glas', 'top', 'discord', 'monitor', 'monitor-drucker', 'tafel', 'abspann', 'zahl:hoch', 'zahl:quer'], mehr: ['startklar', 'ordner:quellen', 'kanal', 'ueberspringen', 'ordner:ansagen', 'ordner:spass', 'ordner:sounds', 'ordner:mod', 'licht', 'ruhe', 'dienste', 'zahl:zuschauer'],
   ansagen: ['szene:start', 'szene:pause', 'szene:gleich', 'szene:weiter', 'szene:brb', 'szene:technik', 'szene:ende', 'film', 'abspann', 'schatz', 'tuete', 'likes', 'szene:aus'],
   spass: ['airhorn', 'torjubel', 'trommelwirbel', 'applaus', 'konfetti', 'verlosung', 'fanfare', 'lacher', 'wow', 'rimshot', 'herzregen', 'partyalarm'], sounds: ['sound:yt-applaus', 'sound:yt-fanfare', 'sound:yt-glocke', 'sound:yt-kasse', 'sound:yt-sticker', 'sound:silv-jubel', 'sound:silv-troete', 'sound:prost'],
   mod: ['mod:schild', 'mod:langsam', 'chat', 'zahl:zuschauer'], silvester: ['silvester:uhr', 'silvester:10', 'silvester:60', 'silvester:danke', 'silvester:rakete', 'silvester:feuerwerk', 'silvester:orakel', 'silv-anstossen', 'sound:silv-boeller', 'sound:silv-korken'], weihnachten: ['sound:hohoho', 'sound:schlitten', 'sound:zauber', 'xmas-schnee', 'xmas-geschenke', 'xmas-baum', 'xmas-sternschnuppe']
@@ -53,7 +61,12 @@ export const SEITEN = {
 export const bildName = id => id.replace(/[^a-z0-9-]/gi, '_');
 // Looks und Musiktitel kommen live aus dem Live-Studio
 export function funktion(id, s) {
+  // Selbst benannte Kamera: gleiche Taste, aber mit ihrem Namen
+  const kam = { fenster2: 2, fenster3: 3 }[id], kn = kam && s && s.kameras && s.kameras[kam] && s.kameras[kam].name; if (kn && kn !== { 2: 'Drucker', 3: 'Schreibtisch' }[kam]) return { ...FUNKTIONEN.get(id), titel: kn, bild: 'kam_' };
   if (FUNKTIONEN.has(id)) return FUNKTIONEN.get(id);
+  if (id === 'kanal') { const l = (s && s.profile) || [], i = l.findIndex(x => x.id === s.profil); return l.length < 2 ? null : { id, titel: l[i < 0 ? 0 : i].name, bild: 'kanal_', an: () => false, tun: ['/api/profil', { profil: l[(i + 1) % l.length].id }] }; }
+  if (id.startsWith('quelle:')) { const nr = Number(id[7]), name = id.slice(9), da = st => ((st.fenster.quellen || {})[nr] || []).find(q => q.name === name); return s && da(s) ? { id, titel: name, bild: 'quelle_', an: st => !!(da(st) || {}).an, tun: ['/api/aktion', { id: 'quelle', fenster: nr, name }] } : null; }
+  if (id.startsWith('sound:ki-')) { const x = s && (s.sounds || []).find(q => q.id === id); return x && { id, titel: x.name, bild: 'titel_', an: () => false, tun: ['/api/aktion', { id, label: x.name }] }; }
   if (id.startsWith('look:')) { const x = s && s.looks.find(l => l.id === id.slice(5)); return x && { id, titel: x.name, bild: x.bild ? 'look_' + x.bild.split('/').pop() : 'look_', ico: 'layout-grid', an: st => st.spiel === x.id, tun: ['/api/modus', { modus: 'zocken', spiel: x.id }] }; }
   if (id.startsWith('titel:')) { const x = s && s.musikListe.find(l => l.id === id.slice(6)); return x && { id, titel: x.name, bild: 'titel_', ico: 'music', an: st => st.titel === x.id, tun: ['/api/musik', { titel: x.id }] }; }
   return null;
@@ -61,7 +74,8 @@ export function funktion(id, s) {
 // Alle Tasten eines Ordners, ohne Zurück/Blättern/STOPP
 export function inhalt(seite, s) {
   if (seite === 'looks') { const fav = (s && s.favoriten) || [], l = ((s && s.looks) || []).map(x => x.id); return [...fav.filter(x => l.includes(x)), ...l.filter(x => !fav.includes(x))].map(x => 'look:' + x); }
-  const l = SEITEN[seite] || []; return seite === 'musik' ? [...l, ...((s && s.musikListe) || []).map(x => 'titel:' + x.id)] : l;
+  if (seite === 'quellen') return [1, 2, 3].flatMap(n => ((((s && s.fenster) || {}).quellen || {})[n] || []).filter(q => !q.fehlt).map(q => 'quelle:' + n + ':' + q.name));
+  const l = (SEITEN[seite] || []).filter(x => x !== 'kanal' || (s && (s.profile || []).length > 1)); if (seite === 'sounds') return [...l, ...((s && s.sounds) || []).map(x => x.id)]; return seite === 'musik' ? [...l, ...((s && s.musikListe) || []).map(x => 'titel:' + x.id)] : l;
 }
 // Belegung für ein Gerät mit n Tasten: Startseite fest, in Ordnern oben links Zurück und unten rechts immer STOPP
 export function belegung(seite, blatt, n, s) {

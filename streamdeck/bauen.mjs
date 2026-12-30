@@ -17,13 +17,14 @@ const css = `*{margin:0;box-sizing:border-box}body{background:transparent;font-f
 const auftraege = [], dazu = (datei, html, gr = 144, typ = 'png') => auftraege.push({ datei, html, gr, typ });
 for (const f of FUNKTIONEN.values()) {
   const b = T + '/' + bildName(f.id);
-  if (f.stufen) { dazu(b, taste({ ...f, art: 'voll' })); for (const [k, [name, farbe]] of Object.entries(f.stufen)) dazu(b + '_' + k, taste({ ...f, name, farbe, art: k === 'ok' ? 'an' : 'voll', ico: k === 'ok' ? f.ico : 'info' })); continue; }
-  if (f.an) { dazu(b + '_an', taste({ ...f, art: 'an' })); dazu(b + '_aus', taste({ ...f, art: 'aus' })); if (f.mod) dazu(b + '_zu', taste({ ...f, name: 'Freigabe\nfehlt', art: 'grau' })); continue; }
+  if (f.stufen) { dazu(b, taste({ ...f, art: 'voll' })); for (const [k, [name, farbe, ico]] of Object.entries(f.stufen)) dazu(b + '_' + k, taste({ ...f, name, farbe, art: k === 'ok' ? 'an' : 'voll', ico: ico || (k === 'ok' ? f.ico : 'info') })); continue; }
+  if (f.an) { dazu(b + '_an', taste({ ...f, art: 'an' })); dazu(b + '_aus', taste({ ...f, art: f.voll ? 'voll' : 'aus' })); if (f.mod) dazu(b + '_zu', taste({ ...f, name: 'Freigabe\nfehlt', art: 'grau' })); continue; }
   if (f.text) { dazu(b, taste({ ...f, name: '', art: 'voll' }).replace('top:18px', 'top:16px').replace(/78px/g, '66px').replace('-39px', '-33px')); continue; }
   dazu(b, taste(f));
 }
 dazu(T + '/leer', '<div class="t" style="background:#0d0817"></div>'); dazu(T + '/offline', taste({ name: 'Live-Studio\nnicht da', ico: 'zap', art: 'grau' }));
-for (const [n, ico, farbe] of [['look_', 'layout-grid', 'look'], ['titel_', 'music', 'musik']]) { const l = a => taste({ ico, farbe, art: a }).replace('top:18px', 'top:14px').replace(/78px/g, '62px').replace('-39px', '-31px'); dazu(T + '/' + n, l('voll')); dazu(T + '/' + n + '_an', l('an')); }
+for (const [n, ico, farbe] of [['look_', 'layout-grid', 'look'], ['titel_', 'music', 'musik'], ['quelle_', 'cable', 'kamera'], ['kanal_', 'repeat', 'neutral']]) { const l = a => taste({ ico, farbe, art: a }).replace('top:18px', 'top:14px').replace(/78px/g, '62px').replace('-39px', '-31px'); dazu(T + '/' + n, l('voll')); dazu(T + '/' + n + '_an', l('an')); }
+{ const l = a => taste({ ico: 'video', farbe: 'kamera', art: a }).replace('top:18px', 'top:14px').replace(/78px/g, '62px').replace('-39px', '-31px'); dazu(T + '/kam_', l('aus')); dazu(T + '/kam__an', l('an')); }
 const jpgs = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? jpgs(d + '/' + e.name) : /\.jpg$/.test(e.name) ? [d + '/' + e.name] : []));
 for (const j of jpgs(HIER + '/../medien/hintergrund')) { const n = path.basename(j, '.jpg'); dazu(T + '/look_' + n, look(j, false), 144, 'jpeg'); dazu(T + '/look_' + n + '_an', look(j, true), 144, 'jpeg'); }
 const br = await chromium.launch(), seite = async (gr, faktor) => { const p = await br.newPage({ viewport: { width: gr, height: gr }, deviceScaleFactor: faktor }); return p; }, p = await seite(144, 1);

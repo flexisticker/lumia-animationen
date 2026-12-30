@@ -89,6 +89,10 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
 @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @keyframes dot { 0%,100% { opacity: .2; } 30% { opacity: 1; } }
 
+/* Alarme bleiben auch über einer Ansage zu sehen (BRB, Startet gleich …) */
+body.ansage-voll #fx, body.ansage-voll #clip.direkt { z-index: 6; }
+body.ansage-voll .lage[data-lage=name] { z-index: 7 !important; }
+
 /* StreamPrint (virtueller Bondrucker) */
 .sp { position: fixed; z-index: 2; opacity: 0; transform: translateY(3vh) scale(.96); transition: opacity .6s, transform .7s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
 .sp.show { opacity: 1; transform: none; }
@@ -268,7 +272,8 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
   background: linear-gradient(180deg, rgba(30,18,60,.86), rgba(12,8,30,.86)); border: .16em solid #ffc94d; }
 .silv-uhr b { font-variant-numeric: tabular-nums; color: #ffd76a; font-size: 1.25em; font-weight: 900; margin: 0 .1em; }
 .silv:is([data-art=gross], [data-art=zahl], [data-art=froh]) .silv-mitte { display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; inset: 0; }
-.silv[data-art=gross] .silv-mitte { inset: 19% 0 auto; } body.quer .silv[data-art=gross] .silv-mitte { inset: 21% 0 auto; }
+.silv[data-art=gross] .silv-mitte { inset: var(--siM, 20%) 0 auto; }
+body.silvgross :is(#ziel, #banner) { visibility: hidden; }
 .silv-mitte > div { color: #ffe9a8; background: linear-gradient(180deg, #fffbe6 12%, #ffd34d 48%, #e08a00 88%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 .03em 0 #4a2300) drop-shadow(0 .05em .1em rgba(0,0,0,.85)); line-height: 1.05; }
 .silv-zeile { font-size: min(4.6vh, 8vw); }
 .silv-sek { font-size: min(17vh, 34vw); font-variant-numeric: tabular-nums; animation: silvPuls .9s ease-out; }

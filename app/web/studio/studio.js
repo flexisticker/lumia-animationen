@@ -39,12 +39,15 @@ function go(id, tab, feld) {
   if (THEMEN[page.id]) page.von = { id, seite: page.id };
   page.id = id; if (tab) page.tab[id] = tab; page.feld = feld || null; if (feld) aufklappen(feld);
   if (decodeURIComponent(location.hash.slice(1)) !== adresse()) location.hash = adresse();
-  renderNav(); render(); if (!feld) scrollTo(0, 0);
+  menuAuf(false); renderNav(); render(); if (!feld) scrollTo(0, 0);
 }
+function menuAuf(an) { const a = document.querySelector('aside'), b = $('#menuAuf'); a.classList.toggle('auf', an); b.setAttribute('aria-expanded', String(an)); b.textContent = an ? '✕ Schließen' : '☰ Menü'; }
+document.addEventListener('click', e => { if (e.target.id === 'menuAuf') menuAuf(!document.querySelector('aside').classList.contains('auf')); });
 addEventListener('hashchange', () => { if (!S || decodeURIComponent(location.hash.slice(1)) === adresse()) return; try { ausAdresse(); } catch { return; } page.feld = null; renderNav(); render(); scrollTo(0, 0); });   // „Zurück“ im Browser
-function toast(text, art) {
-  let t = $('#toast'); if (!t) { t = h('div', { id: 'toast' }); document.body.append(t); }
-  t.textContent = text; t.className = 'show ' + (art || ''); clearTimeout(t.tm); t.tm = setTimeout(() => (t.className = ''), 2200);
+function toast(text, art, knopf) {
+  let t = $('#toast'); if (!t) { t = h('div', { id: 'toast' }); document.body.append(t); } t.setAttribute('role', art === 'err' ? 'alert' : 'status');
+  t.replaceChildren(h('span', {}, text), ...(knopf ? [h('button', { class: 'b', onclick: () => { t.className = ''; knopf[1](); } }, knopf[0])] : art === 'err' ? [h('button', { class: 'b', 'aria-label': 'Meldung schließen', onclick: () => (t.className = '') }, '✕')] : []));
+  t.className = 'show ' + (art || ''); clearTimeout(t.tm); t.tm = setTimeout(() => (t.className = ''), knopf || art === 'err' ? 10000 : art === 'warn' ? 6000 : 2600);
 }
 const vorschau = src => src ? src + (src.includes('#') ? '' : '#t=1.2') : src;   // Vorschaubild aus der Mitte statt schwarzem ersten Bild
 const renderNavRuhig = () => { if ((document.activeElement || {}).id !== 'suche') renderNav(); };   // Suche beim Tippen nicht wegzeichnen
@@ -64,13 +67,17 @@ function renderNav() {
     id === 'verbindungen' ? h('i', { class: 'dot ' + punkt, title: { ok: 'alles gut', warn: 'etwas fehlt noch', err: 'Problem bei einer Verbindung' }[punkt] }) : null));
 }
 // ---------- Suche: Seiten, Themen und einzelne Einstellungen ----------
-const suchForm = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+const suchForm = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/([aou])e/g, '$1');   // größe = groesse = grosse
+const SYNONYME = ['folgen folgt follow follower', 'kamera cam fenster', 'schild name beschriftung', 'text satz spruch', 'laut lautstarke volume leiser lauter ton', 'mikro mikrofon mic', 'hintergrund spiel look thema', 'alarm alert benachrichtigung', 'stimme sprache tts vorlesen', 'abo sub subscriber abonnent', 'geschenk gift', 'szene ansage', 'overlay einblendung browserquelle', 'titel kategorie', 'loschen entfernen weg', 'bild vorschau'].map(z => z.split(' ')), gleich = w => [w, ...SYNONYME.filter(g => g.some(x => x === w || (w.length > 3 && x.startsWith(w)))).flat()];
 let suchText = '', SUCHE = null;
 function suchListe() {
   if (SUCHE) return SUCHE; const l = [];
   for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'erzeugen' ? ' neu generieren ki fal hintergrund animation sound musik geräusche bibliothek' : id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
   l.push({ ico: '💬', name: 'Fragen? Discord öffnen', wo: 'Testen & Hilfe', los: () => { window.open(HILFE_DISCORD, '_blank', 'noopener'); renderNav(); }, t: 'fragen hilfe support problem kontakt discord', rang: 1 });
   for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
+  l.push({ ico: '↶', name: 'Letzte Änderung rückgängig machen', wo: 'nimmt den letzten gespeicherten Schritt zurück', los: zurueckNehmen, t: 'ruckgangig zurucknehmen zurucksetzen undo versehen', rang: 1 }, { ico: '📃', name: 'Impressum und Datenschutz', wo: 'ganz unten im Menü', los: () => { $('.recht').scrollIntoView({ block: 'center' }); renderNav(); }, t: 'impressum datenschutz bedingungen rechtliches', rang: 1 });
+  for (const g of S.spiele || []) l.push({ ico: '🎮', name: g.name, wo: 'Hintergründe & Spiele', los: () => { page.spiel = g.id; go('spiele'); }, t: g.name + ' hintergrund spiel musik gerausche licht szene titel', rang: 1.2 });
+  for (const g of GESCHENKE || []) l.push({ ico: '🎁', name: g.name, wo: 'Geschenke zuordnen', los: () => { gSuche = g.name; gFilter = 'alle'; go('geschenke'); }, t: g.name + ' geschenk gift animation', rang: 1.6 });
   for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
     const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
     const name = a ? f.label.replace(a[1] === 'an' ? /: an$/ : /: eigenes Video.*$/, a[1] === 'an' ? '' : ': eigenes Video') : f.label.split(' (')[0]; if (a && a[1] === 'v' && !SCHEMA[b]['an_' + a[2]]) continue;
@@ -80,22 +87,22 @@ function suchListe() {
 function sucheFeld() {
   const liste = h('div', { class: 'treffer', role: 'listbox' }), feld = h('input', { type: 'search', id: 'suche', placeholder: '🔍 Einstellung suchen …', 'aria-label': 'Einstellung suchen', autocomplete: 'off' }); feld.value = suchText;
   const zeig = () => { const w = suchForm(feld.value).split(/\s+/).filter(Boolean); suchText = feld.value; if (!w.length) return liste.replaceChildren();
-    const f = suchListe().filter(x => w.every(y => x.t.includes(y))).map(x => [x.rang + (suchForm(x.name).includes(w[0]) ? 0 : 1.5), x]).sort((a, b) => a[0] - b[0]).slice(0, 14).map(x => x[1]);
-    liste.replaceChildren(...(f.length ? f.map(x => h('button', { role: 'option', onclick: () => { suchText = ''; x.los(); } }, h('span', { class: 'ico' }, x.ico), h('span', { class: 'txt' }, x.name, x.wo ? h('small', {}, x.wo) : null))) : [h('p', { class: 'hint' }, 'Nichts gefunden. Versuch ein anderes Wort.')])); };
-  feld.oninput = zeig; feld.onkeydown = e => { if (e.key === 'Enter') { const b = $('button', liste); if (b) b.click(); } if (e.key === 'Escape') { feld.value = ''; zeig(); } }; zeig();
+    const nah = suchListe(), gr = w.map(gleich), voll = nah.filter(x => gr.every(g => g.some(y => x.t.includes(y)))), treff = x => gr.filter(g => g.some(y => x.t.includes(y))).length, best = voll.length ? 0 : Math.max(0, ...nah.map(treff)), f = (voll.length ? voll : best ? nah.filter(x => treff(x) === best) : []).map(x => [x.rang + (w.every(y => suchForm(x.name).includes(y)) ? -.8 : w.some(y => suchForm(x.name).includes(y)) ? 0 : w.every(y => x.t.includes(y)) ? 1.5 : 2.5), x]).sort((a, b) => a[0] - b[0]).slice(0, 14).map(x => x[1]);
+    liste.replaceChildren(...(f.length && !voll.length ? [h('p', { class: 'hint' }, 'Kein genauer Treffer. Am ehesten passt:')] : []), ...(f.length ? f.map(x => h('button', { role: 'option', onclick: () => { suchText = ''; x.los(); } }, h('span', { class: 'ico' }, x.ico), h('span', { class: 'txt' }, x.name, x.wo ? h('small', {}, x.wo) : null))) : [h('p', { class: 'hint' }, 'Nichts gefunden. Versuch ein anderes Wort.')])); };
+  feld.onfocus = async () => { if (GESCHENKE || feld.holt) return; feld.holt = true; try { GESCHENKE = (await fetch('/api/geschenke').then(r => r.json())).geschenke; SUCHE = null; } catch {} }; feld.oninput = zeig; feld.onkeydown = e => { if (e.key === 'Enter') { const b = $('button', liste); if (b) b.click(); } if (e.key === 'Escape') { feld.value = ''; zeig(); } }; zeig();
   return h('div', { class: 'suche' }, feld, liste);
 }
 // ---------- Übersichtsseiten mit Kacheln ----------
 async function schalten(id, label) { const r = await post('/api/aktion', { id, label }), d = await r.json().catch(() => ({})); toast(d.label || (r.ok ? '✓' : 'Hat nicht geklappt'), r.ok ? '' : 'warn'); }
 function themenSeite(m, seite) {
-  const T = THEMEN[seite], F = S.fensterSicht || {};
+  const T = THEMEN[seite], F = S.fensterSicht || {}, nm = k => (k.ansicht === 'f2' ? kamLang(2) : k.ansicht === 'f3' ? kamLang(3) : k.name), ic = k => (k.ansicht === 'f2' ? kam(2).ico : k.ansicht === 'f3' ? kam(3).ico : k.ico);
   m.append(h('h1', {}, T.titel), h('p', { class: 'hint' }, T.text));
   if (seite === 'hilfe') m.append(h('div', { class: 'card info', id: 'hilfe-discord' }, h('span', { style: 'flex:1' }, h('b', {}, '💬 Du hast eine Frage?'), h('br'), 'Auf unserem Discord bekommst du Hilfe.'), h('a', { class: 'b p', href: HILFE_DISCORD, target: '_blank', rel: 'noopener noreferrer' }, 'Discord öffnen')));
   for (const [name, liste] of T.gruppen) { const da = liste.filter(k => gibtEs(k.ziel[0])); if (!da.length) continue; if (name) m.append(h('h2', {}, name));
     m.append(h('div', { class: 'themen' }, ...da.map(k => { const amp = seite === 'verbindungen' ? ampel(k.ziel[0]) : '';
       let schalter = null; const an = k.an ? S.vorne[k.an] !== false && !!S.vorne[k.an] : k.knopf ? !!F[k.knopf[1]] : null;
       if (an !== null) { schalter = h('button', { class: 'ea' + (an ? ' an' : ''), role: 'switch', 'aria-checked': String(an), 'aria-label': k.name, title: an ? 'Ausschalten' : 'Einschalten', onclick: async e => { e.stopPropagation(); if (k.an) { queueSave('vorne', k.an, !an); render(); } else await schalten(k.knopf[0], k.name); } }, an ? 'an' : 'aus'); }
-      return h('div', { class: 'thema' + (amp ? ' ' + amp : '') }, h('button', { class: 'th-auf', onclick: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])) }, h('span', { class: 'ico' }, k.ico), h('b', {}, k.name), h('small', {}, k.text)), schalter, amp ? h('i', { class: 'dot ' + amp, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[amp] }) : null); }))); }
+      return h('div', { class: 'thema' + (amp ? ' ' + amp : '') }, h('button', { class: 'th-auf', onclick: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])) }, h('span', { class: 'ico' }, ic(k)), h('b', {}, nm(k)), h('small', {}, k.text)), schalter, amp ? h('i', { class: 'dot ' + amp, title: { ok: 'verbunden', warn: 'unvollständig', err: 'Problem', aus: 'aus' }[amp] }) : null); }))); }
 }
 function status(st) {
   const map = { verbunden: ['ok', 'verbunden'], verbinde: ['warn', 'verbinde …'], getrennt: ['err', 'getrennt'], fehler: ['err', 'Fehler'], aus: ['', 'aus'] };
@@ -106,10 +113,11 @@ function render() {
   const m = $('#main'); m.innerHTML = '';
   if (S.datenDauerhaft === false) m.append(h('div', { class: 'card warnbox' }, h('b', {}, '⚠ Einstellungen werden nicht dauerhaft gespeichert!'),
     h('p', {}, 'Der Container hat keinen Daten-Ordner. Bei jedem Update gehen alle Einstellungen verloren. In Unraid beim Container auf „Edit“ → „Add another Path, Port, Variable…“ → Config Type „Path“, Container Path ', h('code', {}, '/data'), ', Host Path ', h('code', {}, '/mnt/user/appdata/live-studio'), ' → Speichern. Danach einmal alles einstellen – ab dann bleibt es erhalten.')));
+  if (!S.einrichtungFertig && anlSchritt !== null && page.id !== 'anleitung' && S.kanalNamen.length) m.append(h('div', { class: 'card info', id: 'einr-zurueck' }, h('span', { style: 'flex:1' }, '🧭 Du bist mitten in der Einrichtung (Schritt ' + (anlSchritt + 1) + ').'), h('button', { class: 'b p', onclick: () => go('anleitung') }, '← Zurück zur Einrichtung')));
   { const k = !MENUE.some(([id]) => id === page.id) && kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null); if (k) m.append(h('p', { class: 'pfad' }, h('a', { href: '#' + k.seite, onclick: e => { e.preventDefault(); go(k.seite); } }, '← ' + THEMEN[k.seite].titel))); }
   if (THEMEN[page.id]) return themenSeite(m, page.id);
   ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
-    ansicht: ansichtPage, galerie, hinten: () => settingsPage('hinten'),
+    ansicht: ansichtPage, galerie, ton: tonPage, hinten: () => settingsPage('hinten'),
     aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, film: filmPage, sicherung: sicherungPage, neu: neuPage, erzeugen: erzeugenPage }[page.id] || start)(m);
 }
 // ---------- Übersicht ----------
@@ -125,7 +133,7 @@ function start(m) {
     kachel('sprache', '🗣️', 'Sprachausgabe', !(S.tts && S.tts.schluessel) ? 'Kein ElevenLabs-Schlüssel – Danke-Stimme ist aus.' : S.tts.stimme ? 'Stimme: ' + (S.tts.stimmeName || S.tts.stimme) : 'Schlüssel da, aber keine Stimme gewählt.'),
     kachel('quellen', '🔗', 'Browserquellen', 'Vorne: ' + zahl('vorne', 'hoch') + ' hoch / ' + zahl('vorne', 'quer') + ' quer · Hinten: ' + zahl('hinten', 'hoch') + ' hoch / ' + zahl('hinten', 'quer') + ' quer · Tablet: ' + zahl('aktion'))));
   if (!S.einrichtungFertig) m.append(h('div', { class: 'card', id: 'einr-hinweis' }, h('b', {}, '🧭 Neu hier?'), h('p', { class: 'hint' }, 'Die geführte Einrichtung geht mit dir Schritt für Schritt durch: Programme und Plugins, OBS, Alarme und Chat, Browserquellen, Kameras und Tablet.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('anleitung') }, 'Einrichtung starten'), h('button', { class: 'b', onclick: async () => { await post('/api/einrichtung', { fertig: true }); S.einrichtungFertig = true; render(); } }, 'Brauche ich nicht'))));
-  startklarKarte(m);
+  m.append(regieKarte()); startklarKarte(m);
   // Was läuft gerade (ersetzt den alten Modus): Schnellwahl nach Kategorien
   m.append(h('h2', {}, 'Hintergründe & Spiele'));
   for (const k of [...(S.kategorien || []), { id: null, name: 'Sonstiges', ico: '✨' }]) {
@@ -138,8 +146,8 @@ function start(m) {
   }
   // Fenster & Kameras wie am Tablet
   const F = S.fensterSicht || {};
-  const fk = [['fenster', 1, '🪟 Spielfenster'], ['fenster2', 2, '🖨️ Drucker'], ['fenster3', 3, '🖥️ Schreibtisch']];
-  fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: Drucker']);
+  const fk = [['fenster', 1, '🪟 Spielfenster'], ['fenster2', 2, kam(2).ico + ' ' + kam(2).name], ['fenster3', 3, kam(3).ico + ' ' + kam(3).name]];
+  fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: ' + kam(2).name]);
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
   fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3'], ['discord', 'discord', '🎧 Discord']);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
@@ -149,7 +157,7 @@ function start(m) {
   m.append(h('h2', {}, 'Kameras & Fenster'), h('div', { class: 'row' }, ...fk.map(([id, k, l]) => h('button', { class: 'b schalter' + (F[k] ? ' an' : ''), onclick: async () => {
     const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); if (d.label) toast(d.label); } }, l, h('small', {}, F[k] ? 'an' : 'aus')))),
     h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Leeren:'), ...[['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']].map(([id, l]) => h('button', { class: 'b', onclick: async () => { if (!confirm(l + ' wirklich leeren?')) return; const r = await post('/api/aktion', { id }); const d = await r.json().catch(() => ({})); toast(d.label || 'Geleert'); } }, l))),
-    ...[[1, '🪟 Im Spielfenster'], [2, '🖨️ Im Drucker-Fenster'], [3, '🖥️ Im Schreibtisch-Fenster']].map(([nr, l]) => [nr, l, (F.quellen || {})[nr] || []]).filter(x => x[2].length).map(([nr, l, q]) => h('div', { class: 'row quellwahl' }, h('b', { style: 'min-width:190px' }, l),
+    ...[[1, '🪟 Im Spielfenster'], [2, kam(2).ico + ' Im Fenster „' + kam(2).name + '“'], [3, kam(3).ico + ' Im Fenster „' + kam(3).name + '“']].map(([nr, l]) => [nr, l, (F.quellen || {})[nr] || []]).filter(x => x[2].length).map(([nr, l, q]) => h('div', { class: 'row quellwahl' }, h('b', { style: 'min-width:190px' }, l),
       ...[...q, ...(q.length > 1 && q.some(x => !x.an && !x.fehlt) ? [{ name: '', text: 'Alle zeigen' }] : [])].map(x => h('button', { class: 'b schalter' + (x.an ? ' an' : ''), onclick: async () => { const r = await post('/api/aktion', { id: 'quelle', fenster: nr, name: x.name }); const d = await r.json().catch(() => ({})); toast(d.label || d.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'err'); } }, x.text || x.name, x.text ? null : h('small', {}, x.fehlt ? 'nicht in OBS' : x.an ? 'zu sehen' : 'aus'))))),
     h('p', { class: 'hint' }, 'Welche OBS-Quelle zu welchem Fenster mitgeschaltet wird, stellst du unter ', h('a', { href: '#obs', onclick: e => { e.preventDefault(); go('obs'); } }, 'OBS & Fenster-Quellen'), ' ein.'));
   {
@@ -160,8 +168,8 @@ function start(m) {
       h('button', { class: 'b', onclick: async () => { if (!confirm('Alle Tagesziele auf 0 zurücksetzen?')) return; await post('/api/ziel', { aktion: 'reset' }); zLaden(); toast('Tagesziel zurückgesetzt'); } }, '↺ Zurücksetzen')),
       h('p', { class: 'hint' }, 'Was gezählt wird, Zielwert und Texte stellst du unter Einblendungen → „Tagesziel“ ein. Nach einer längeren Pause (neuer Stream) beginnt es automatisch wieder bei 0.'));
   }
-  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:pause', '☕ Pause'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:weiter', "🚀 Weiter geht's"], ['szene:brb', '🚶 BRB'], ['szene:technik', '🛠️ Technik'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['top:zeigen', '🥇 Top 3 einmal zeigen'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
-    .map(([id, l]) => h('button', { class: 'b', onclick: () => { post('/api/aktion', { id, label: l }); toast(l); } }, l))));
+  m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['top:zeigen', '🥇 Top 3 einmal zeigen'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
+    .map(([id, l]) => h('button', { class: 'b' + ((S.ansage || {}).id && id === 'szene:' + S.ansage.id ? ' an' : ''), onclick: () => tun(id, l) }, l))));
   m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']]
     .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
     h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Mitmachen & Effekte → „Geschenk-Effekte“ ein.'));
@@ -229,7 +237,7 @@ async function renderPage(m) {
         h('button', { class: 'b', onclick: ablauf({ umstellen: true }, 'Empfang eingerichtet und NDI-Quellen ersetzt', speichern) }, 'Empfang einrichten + NDI-Quellen ersetzen'),
         h('button', { class: 'b', onclick: ablauf({ nurTauschen: true, richtung: 'ndi' }, 'Zurück zu NDI') }, 'Zurück zu NDI'),
         h('button', { class: 'b', onclick: ablauf({ pruefen: true }, 'Prüfung fertig') }, '🔍 Bild & Ton prüfen')),
-      h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alerts und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
+      h('p', { class: 'hint' }, 'Mischbetrieb: Animationen sofort am PC (Browserquelle, keine Verzögerung bei Alarmen und Knöpfen), nur der Hintergrund kommt vom Server. Dafür oben „Animationen hochkant/quer“ abhaken und „Render-Server einrichten“ drücken – der Ton der Animationen kommt dann vom PC.'),
       h('div', { class: 'row' },
         h('button', { class: 'b p', onclick: ablauf({ vorneLokal: true }, 'Animationen laufen jetzt direkt am PC') }, 'Animationen direkt am PC'),
         h('button', { class: 'b', onclick: ablauf({ vorneLokal: false }, 'Animationen kommen wieder vom Server') }, 'Animationen wieder vom Server'))),
@@ -279,7 +287,7 @@ function dienstePage(m) {
 // ---------- Sprachausgabe (ElevenLabs) ----------
 function sprachePage(m) {
   const T = S.tts || {};
-  m.append(h('h1', {}, 'Sprachausgabe: Stimme'), h('p', { class: 'hint' }, 'Bei Geschenken, Follows, Subs, Bits und Raids sagt eine Stimme „Danke …“ mit dem Namen. Die Stimme kommt von deinem ElevenLabs-Konto. Der Schlüssel bleibt nur auf deinem Server. Die Texte stellst du unter „Alarme & Danke → Danke-Stimme: Texte“ ein und schaltest sie dort an.'));
+  m.append(h('h1', {}, 'Sprachausgabe: Stimme'), h('p', { class: 'hint' }, 'Bei Geschenken, Follows, Subs, Bits und Raids sagt eine Stimme „Danke …“ mit dem Namen. Die Stimme kommt von deinem ElevenLabs-Konto. Der Schlüssel bleibt nur auf deinem Gerät. Die Texte stellst du unter „Alarme & Danke → Danke-Stimme: Texte“ ein und schaltest sie dort an.'));
   const key = h('input', { type: 'password', placeholder: T.schluessel ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : 'API-Schlüssel aus ElevenLabs (Profil → API Keys)' });
   const stimme = h('select', {}, h('option', { value: T.stimme || '' }, T.stimme ? (T.stimmeName || T.stimme) : '– erst Stimmen laden –'));
   const modell = h('select', {}, ...[['eleven_multilingual_v2', 'Multilingual v2 (beste Qualität)'], ['eleven_flash_v2_5', 'Flash v2.5 (schnell, günstig)'], ['eleven_turbo_v2_5', 'Turbo v2.5']]
@@ -307,8 +315,8 @@ function sprachePage(m) {
       h('div', { class: 'row' }, ...[['gut', '▶ ElevenLabs-Stimme'], ['lokal', '▶ Kostenlose Stimme']].map(([art, l]) => h('button', { class: 'b', onclick: async () => { await speichern(); key.value = ''; probeInfo.textContent = 'erzeugt …';
         const r = await post('/api/tts', { text: testText.value, art }); const d = await r.json();
         if (!r.ok) { probeInfo.textContent = d.fehler || 'Fehler'; return; } probeInfo.textContent = d.notfall ? 'Notfall-Stimme spricht' + (d.fehler ? ': ' + d.fehler : '') : d.stimme === 'lokal' ? 'kostenlose Stimme' : 'ElevenLabs'; probe.src = d.url; probe.play(); } }, l)), probeInfo), probe),
-    h('div', { class: 'card' }, h('b', {}, 'Kostenlose Stimme (läuft auf deinem Server, ohne Internet)'),
-      h('p', { class: 'hint' }, T.lokalDa ? 'Spricht die kleinen Like-Stufen und springt automatisch ein, wenn ElevenLabs ausfällt oder das Guthaben leer ist.' : 'Ist in dieser Installation nicht enthalten – bitte das Update aus Unraid laden.'),
+    h('div', { class: 'card' }, h('b', {}, 'Kostenlose Stimme (läuft ohne Internet)'),
+      h('p', { class: 'hint' }, T.lokalDa ? 'Spricht die kleinen Like-Stufen und springt automatisch ein, wenn ElevenLabs ausfällt oder das Guthaben leer ist.' : 'Ist in dieser Installation nicht enthalten. Bitte das neueste Update laden.'),
       field('Kostenlose Stimme benutzen', lokal)),
     h('p', { class: 'hint' }, 'Kosten: ElevenLabs rechnet nach Zeichen ab. Gleiche Sätze (z. B. „Danke fürs Folgen, Anna!“) werden zwischengespeichert und nicht erneut berechnet.'));
 }
@@ -318,7 +326,7 @@ function lumiaPage(m) {
   const Q = S.alarmquellen, wahl = { ...Q.wahl }, NAME = { lumia: 'Lumia Stream', streamerbot: 'Streamer.bot (kostenlos)', tikfinity: 'TikFinity (Desktop-App)' };
   const auswahl = (pf, liste) => h('select', { 'data-pf': pf, onchange: e => { wahl[pf] = e.target.value; zeigen(); } }, ...liste.map(x => { const p = h('option', { value: x }, NAME[x]); if (wahl[pf] === x) p.selected = true; return p; }));
   const ein = (art, wert, mehr) => h('input', { type: art, value: wert, ...mehr }), sbH = ein('text', Q.streamerbot.host), sbP = ein('number', Q.streamerbot.port), sbW = ein('password', '', { autocomplete: 'off', placeholder: Q.streamerbot.passwort ? '•••••••• (gespeichert)' : 'nur wenn in Streamer.bot eingeschaltet' }), tfH = ein('text', Q.tikfinity.host), tfP = ein('number', Q.tikfinity.port);
-  const kSb = h('div', { class: 'card' }, h('b', {}, 'Streamer.bot (Twitch und YouTube)'), h('ol', {}, h('li', {}, 'Streamer.bot auf dem Stream-PC installieren und dort Twitch bzw. YouTube anmelden.'), h('li', {}, 'In Streamer.bot unter „Servers/Clients“ → „WebSocket Server“ den Server starten und „Auto Start“ anhaken.'), h('li', {}, 'Läuft Micha’s Saugut Live auf einem anderen Rechner (z. B. Unraid): dort als Adresse 0.0.0.0 eintragen, ein Passwort setzen und hier die IP des Stream-PCs eintragen.')), field('Adresse', sbH), field('Port', sbP), field('Passwort', sbW));
+  const kSb = h('div', { class: 'card' }, h('b', {}, 'Streamer.bot (Twitch und YouTube)'), h('ol', {}, h('li', {}, 'Streamer.bot auf dem Stream-PC installieren und dort Twitch bzw. YouTube anmelden.'), h('li', {}, 'In Streamer.bot unter „Servers/Clients“ → „WebSocket Server“ den Server starten und „Auto Start“ anhaken.'), h('li', {}, 'Läuft Micha’s Saugut Live auf einem anderen Rechner (z. B. einem Server): dort als Adresse 0.0.0.0 eintragen, ein Passwort setzen und hier die IP des Stream-PCs eintragen.')), field('Adresse', sbH), field('Port', sbP), field('Passwort', sbW));
   const kTf = h('div', { class: 'card' }, h('b', {}, 'TikFinity (TikTok)'), h('ol', {}, h('li', {}, 'Die TikFinity-Desktop-App auf dem Stream-PC installieren und mit deinem TikTok-Namen verbinden.'), h('li', {}, 'Die App muss während des Streams laufen. Sie gibt Alarme und Chat nur auf demselben PC weiter.')), h('p', { class: 'hint' }, S.programm && S.programm.an ? 'Passt für diese Windows-Fassung ohne weitere Einstellung.' : 'Achtung: Micha’s Saugut Live läuft hier auf dem Server. TikFinity ist laut Anbieter nur vom selben PC aus erreichbar – das klappt mit der Windows-Fassung von Micha’s Saugut Live.'), field('Adresse', tfH), field('Port', tfP));
   const lum = h('div'); const zeigen = () => { const w = Object.values(wahl); kSb.hidden = !w.includes('streamerbot'); kTf.hidden = !w.includes('tikfinity'); lum.hidden = !w.includes('lumia'); };
   m.append(h('h1', {}, 'Alarme & Chat'), h('p', { class: 'hint' }, 'Woher kommen Geschenke, Follower, Abos und der Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.'),
@@ -327,23 +335,22 @@ function lumiaPage(m) {
         const r = await post('/api/alarmquellen', { wahl, streamerbot: { host: sbH.value, port: sbP.value }, tikfinity: { host: tfH.value, port: tfP.value }, passwort: sbW.value }); const j = await r.json().catch(() => ({})); toast(r.ok ? '✓ Gespeichert' : j.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'err'); if (r.ok) { await reload(); } } }, 'Quellen speichern'), status(S.status)),
       ...(S.status.quellen || []).filter(x => x.fehler).map(x => h('p', { class: 'hint' }, x.fehler))), kSb, kTf, lum);
   m = lum; zeigen(); m.append(h('h2', {}, 'Lumia Stream'));
-  const host = h('input', { type: 'text', value: L.host || '', placeholder: 'z. B. 192.168.175.20' });
+  const win = S.programm && S.programm.an, host = h('input', { type: 'text', value: L.host || (win ? '127.0.0.1' : ''), placeholder: 'z. B. 192.168.1.20' });
   const port = h('input', { type: 'number', value: L.port || 39231 });
   const key = h('input', { type: 'password', placeholder: L.schluessel ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : 'API-Schlüssel aus Lumia' });
-  const an = h('input', { type: 'checkbox' }); an.checked = !!L.an;
+  const an = h('input', { type: 'checkbox' }); an.checked = !!L.an || !L.host;
   m.append(h('div', { class: 'card' },
-    field('Verbindung an', an), field('IP-Adresse des Stream-PCs', host), field('Port', port), field('API-Schlüssel', key),
+    field('Verbindung an', an), field(win ? 'Adresse (Lumia auf diesem PC: 127.0.0.1)' : 'IP-Adresse des Stream-PCs', host), field('Port', port), field('API-Schlüssel', key),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', onclick: async () => {
-      await post('/api/lumia', { host: host.value, port: port.value, an: an.checked, schluessel: key.value }); key.value = ''; await reload(); } }, 'Speichern & verbinden'),
+      if (an.checked && !host.value.trim()) return toast('Bitte noch die Adresse des Stream-PCs eintragen.', 'err'); if (an.checked && !key.value.trim() && !L.schluessel) return toast('Bitte noch den API-Schlüssel aus Lumia eintragen.', 'err'); await post('/api/lumia', { host: host.value, port: port.value, an: an.checked, schluessel: key.value }); key.value = ''; await reload(); } }, 'Speichern & verbinden'),
       L.schluessel ? h('button', { class: 'b', onclick: async () => { if (confirm('Schlüssel löschen?')) { await post('/api/lumia', { ...L, schluesselLoeschen: true }); await reload(); } } }, 'Schlüssel löschen') : null,
       status(S.status)),
     S.status.fehler ? h('p', { class: 'hint' }, S.status.fehler) : null));
   m.append(h('div', { class: 'card' }, h('b', {}, 'So richtest du Lumia ein'), h('ol', {},
     h('li', {}, 'Lumia → Einstellungen → API → „Enable Developers API“ anhaken und den Schlüssel (Token) kopieren.'),
-    h('li', {}, 'Dort den Zugriff aus dem Netzwerk (LAN-Zugriff) erlauben und Lumia neu starten.'),
-    h('li', {}, 'In der Windows-Firewall eingehend Port 39231 (TCP) für Lumia erlauben.'),
+    ...(win ? [] : [h('li', {}, 'Dort den Zugriff aus dem Netzwerk (LAN-Zugriff) erlauben und Lumia neu starten.'), h('li', {}, 'In der Windows-Firewall eingehend Port 39231 (TCP) für Lumia erlauben.')]),
     h('li', { id: 'lumia-alarme-an' }, h('b', {}, 'Die Alarme in Lumia müssen eingeschaltet bleiben'), ' und der Stream-Modus („Stream Mode“) an. Laut Lumia-Anleitung schickt Lumia ausgeschaltete Alarme nicht weiter. Damit nichts doppelt kommt, nimm in Lumia nur den Inhalt heraus: Overlay, Ton, Stimme und Licht.'),
-    h('li', {}, 'Hier IP-Adresse des PCs, Port und Schlüssel eintragen, „Verbindung an“ und speichern. Lumia zeigt dann „Live-Studio verbunden“.'))));
+    h('li', {}, 'Hier den Schlüssel eintragen und auf „Speichern & verbinden“. Lumia zeigt dann „Live-Studio verbunden“.'))));
 }
 // ---------- Geführte Einrichtung ----------
 // Programme mit offizieller Quelle. wann: immer | hoch | bot | tikfinity | lumia | server (nur Render-Server) | deck
@@ -385,7 +392,7 @@ async function anleitungPage(haupt) {
         h('div', { class: 'row', style: 'margin:12px 0 22px' }, h('button', { class: 'b' + (S.kanalNamen.length ? '' : ' p'), id: 'einr-namen-ok', onclick: async e => { e.currentTarget.disabled = true; const btn = e.currentTarget, a = await post('/api/kanaele', { namen: N.zwei ? N.namen : [N.namen[0]] }), j = await a.json().catch(() => ({})); btn.disabled = false;
           if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Namen ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanalNamen.join(' + ')) : null, meld), S.kanalNamen.length ? '' : h('p', { class: 'hint' }, 'Du hast schon eine Sicherung von einem anderen PC oder Server? ', h('button', { class: 'b', id: 'einr-sicherung', onclick: () => go('sicherung') }, '💾 Sicherung einspielen')));
       const box = f => { const c = h('input', { type: 'checkbox', 'data-wahl': f, onchange: async e => { await merke({ wahl: { [f]: e.target.checked } }); neu(); } }); c.checked = W[f]; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, fName[f]); };
-      k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
+      k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), h('p', { style: 'margin-top:18px' }, 'Was machst du meistens? Dazu stellen wir den passenden Hintergrund ein, ändern kannst du ihn jederzeit.'), h('div', { class: 'row', id: 'einr-art' }, ...[['zockerbude', '🎮 Zocken'], ['talk', '💬 Reden'], ['werkstatt', '🛠️ Basteln & Werkstatt']].filter(([x]) => S.spiele.some(g => g.id === x)).map(([x, l]) => h('button', { class: 'b' + (S.spiel === x ? ' p' : ''), 'data-art': x, onclick: async () => { await post('/api/modus', { modus: 'zocken', spiel: x }); S.spiel = x; neu(); } }, l))), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
     { name: 'Programme & Plugins', fertig: pflicht.every(p => erkannt(p) || E.hak[p.id] || (p.id === 'vertikal' && E.hak.restream)), bau: k => {
       k.append(h('p', {}, 'Lade nur, was hier steht, und nur über diese Links. OBS vor dem Installieren eines Plugins schließen. Was Micha’s Saugut Live selbst erkennt, wird grün; den Rest hakst du ab.'));
       for (const p of programme) { const c = h('input', { type: 'checkbox', 'data-hak': p.id, onchange: async e => { await merke({ hak: p.id, an: e.target.checked }); neu(); } }); c.checked = !!E.hak[p.id];
@@ -397,14 +404,14 @@ async function anleitungPage(haupt) {
       const host = h('input', { type: 'text', id: 'einr-host', value: S.obs.host || (win ? '127.0.0.1' : ''), placeholder: 'z. B. 192.168.1.20' }), port = h('input', { type: 'number', value: S.obs.port || 4455 }), pw = h('input', { type: 'password', id: 'einr-pw', autocomplete: 'off', placeholder: S.obs.passwort ? '•••••••• (gespeichert)' : 'aus „Verbindungsinfo anzeigen“' });
       k.append(h('ol', {}, h('li', {}, 'OBS öffnen → Werkzeuge → WebSocket-Server-Einstellungen.'), h('li', {}, '„WebSocket-Server aktivieren“ anhaken, Port 4455 lassen, auf „Übernehmen“.'), h('li', {}, 'Auf „Verbindungsinfo anzeigen“ klicken und das Passwort hier einfügen.')),
         field(win ? 'Adresse (OBS auf diesem PC: 127.0.0.1)' : 'IP-Adresse des Stream-PCs', host), field('Port', port), field('Passwort', pw), h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', id: 'einr-verbinden', onclick: async () => {
-          await post('/api/obs', { ...S.obs, app: 'obs', host: host.value, port: port.value, an: true, passwort: pw.value }); pw.value = ''; toast('Verbinde mit OBS …'); setTimeout(async () => { await reload(); }, 1500); } }, 'Verbinden'), obsStatusPill(O)), !obsDa && O.fehler ? h('p', { class: 'hint warntext' }, O.fehler) : null); } },
+          const ro = await post('/api/obs', { ...S.obs, app: 'obs', host: host.value, port: port.value, an: true, passwort: pw.value }); if (!ro.ok) return toast((await ro.json().catch(() => ({}))).fehler || 'Das hat nicht geklappt', 'err'); pw.value = ''; toast('Verbinde mit OBS …'); setTimeout(async () => { await reload(); }, 1500); } }, 'Verbinden'), obsStatusPill(O)), !obsDa && O.fehler ? h('p', { class: 'hint warntext' }, O.fehler) : null); } },
     { name: 'Alarme & Chat', fertig: S.status.status === 'verbunden', bau: k => {
       const NAME = { lumia: 'Lumia Stream', streamerbot: 'Streamer.bot', tikfinity: 'TikFinity' };
       k.append(h('p', {}, 'Geschenke, Follower, Abos und der Chat kommen über:'), h('ul', {}, ...Object.entries(aq).filter(([p]) => benutzt(p)).map(([p, x]) => h('li', {}, ({ tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube' })[p] + ': ' + NAME[x]))),
         h('p', { class: 'hint' }, 'Auf der nächsten Seite wählst du je Plattform das Programm und siehst, was du dort eintragen musst. Danach hierher zurück.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('lumia') }, 'Alarme & Chat einrichten'), status(S.status)), S.status.fehler ? h('p', { class: 'hint warntext' }, S.status.fehler) : null); } },
     { name: 'Bilder in OBS einsetzen', fertig: formate.length > 0 && formate.every(quelleDa), bau: k => {
       const wahl = {}; k.append(h('p', {}, 'Micha’s Saugut Live liefert je Bildformat zwei Ebenen: den Hintergrund und die Animationen. Wähle die Szene, der Knopf legt beide an.'));
-      if (!obsDa) { k.append(h('p', { class: 'hint warntext' }, 'Dafür muss OBS verbunden sein (voriger Schritt).')); return; }
+      if (!obsDa) { k.append(h('p', { class: 'hint warntext' }, 'Dafür muss OBS verbunden sein. ', h('button', { class: 'b', onclick: () => zu(2) }, 'OBS verbinden'))); return; }
       if (SL) { k.append(h('button', { class: 'b p', onclick: () => go('obs') }, 'In Streamlabs einrichten')); return; }
       for (const f of formate) { const l = E.szenen[f]; if (!l.length) { k.append(h('p', { class: 'hint warntext' }, fName[f] + ': ' + (f === 'hoch' ? 'OBS hat noch kein Hochkant-Bild. Installiere ein Hochkant-Plugin (Schritt 2) und starte OBS neu. Streamst du nur hochkant, stelle OBS unter Einstellungen → Video auf 1080 × 1920.' : 'Die Leinwand in OBS steht auf hochkant. Unter Einstellungen → Video 1920 × 1080 wählen.'))); continue; }
         wahl[f] = l.includes(E.aktuell) ? E.aktuell : l[0]; const sel = h('select', { 'data-szene': f, onchange: e => (wahl[f] = e.target.value) }, ...l.map(n => { const o = h('option', { value: n }, n); o.selected = n === wahl[f]; return o; })); k.append(field('Szene für ' + fName[f], sel)); }
@@ -413,12 +420,12 @@ async function anleitungPage(haupt) {
         const r = await post('/api/einrichtung/quellen', { szenen: wahl, basis: location.origin }), j = await r.json().catch(() => ({})); b.disabled = false; anlLog = j.log || [j.fehler || 'Das hat nicht geklappt']; if (!aus.isConnected) neu(); aus.replaceChildren(...anlLog.map(t => h('div', {}, t))); toast(j.ok ? '✓ In OBS angelegt' : 'Bitte die Hinweise lesen', j.ok ? '' : 'warn'); } }, 'In OBS anlegen'), ...formate.map(f => quelleDa(f) ? auto(fName[f] + ' verbunden') : warte(fName[f] + ': noch nicht verbunden'))), aus,
         h('b', {}, 'Richtige Reihenfolge in OBS (von oben nach unten)'), h('ol', {}, h('li', {}, 'Live-Studio Animationen'), h('li', {}, 'Deine freigestellte Kamera'), h('li', {}, 'Live-Studio Hintergrund'), h('li', {}, 'Spiel, Drucker- und Schreibtisch-Kamera (sie scheinen durch die Fenster im Hintergrund)')),
         h('p', { class: 'hint' }, 'Der Hintergrund wird ganz unten eingefügt, damit er nichts verdeckt. Ziehe Spiel und Zusatzkameras in OBS danach unter ihn.')); } },
-    { name: 'Spiel & Kameras', optional: true, fertig: Object.values(S.obs.quellen || {}).some(Boolean), bau: k => k.append(h('p', {}, 'Ordne den Fenstern im Hintergrund deine OBS-Quellen zu. Dann gehen sie mit dem Knopf am Tablet auf und zu, auf Wunsch mit Szenenwechsel.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('obs') }, 'Quellen zuordnen'), h('button', { class: 'b', onclick: () => go('ansicht') }, 'Fenster verschieben'))) },
-    { name: 'Tablet', optional: true, fertig: q.some(x => x.rolle === 'aktion'), bau: k => { const adr = win ? E.adressen : [location.origin]; k.append(h('p', {}, 'Öffne auf dem Tablet oder Handy im selben WLAN eine dieser Adressen:'), ...(adr.length ? adr.map(a => h('p', {}, h('code', { style: 'font-size:18px' }, a + '/aktion'))) : [h('p', { class: 'hint warntext' }, 'Dieser PC ist mit keinem Heimnetz verbunden.')]), h('p', { class: 'hint' }, 'Am iPad: Teilen → „Zum Home-Bildschirm“.' + (win ? ' Lädt nichts, fehlt die Firewall-Freigabe: Setup noch einmal starten und „Zugriff vom Tablet“ anhaken.' : '')), q.some(x => x.rolle === 'aktion') ? auto('Steuerung ist verbunden') : warte('noch nicht verbunden')); } },
+    { name: 'Spiel & Kameras', optional: true, fertig: Object.values(S.obs.quellen || {}).some(Boolean), bau: k => k.append((S.fensterSicht || {})[1] ? '' : h('p', { class: 'warntext', id: 'einr-fensterzu' }, 'Gerade ist das Spielfenster zu, eine Spielquelle bleibt deshalb in OBS ausgeblendet. ', h('button', { class: 'b', onclick: async () => { const g = S.spiele.find(x => x.id === S.spiel); if (g && g.ohneFenster) { await post('/api/modus', { modus: 'zocken', spiel: 'zockerbude' }); } else await post('/api/aktion', { id: 'fenster', an: true }); setTimeout(reload, 600); } }, 'Spielfenster öffnen')), h('p', {}, 'Ordne den Fenstern im Hintergrund deine OBS-Quellen zu. Dann gehen sie mit dem Knopf am Tablet auf und zu, auf Wunsch mit Szenenwechsel.'), h('div', { class: 'row' }, h('button', { class: 'b p', onclick: () => go('obs') }, 'Quellen zuordnen'), h('button', { class: 'b', onclick: () => go('ansicht') }, 'Fenster verschieben'))) },
+    { name: 'Tablet', optional: true, fertig: q.some(x => x.rolle === 'aktion'), bau: k => { k.append(tabletKarte(), h('p', { class: 'hint' }, 'Am iPad: Teilen → „Zum Home-Bildschirm“.' + (win ? ' Lädt nichts, fehlt die Firewall-Freigabe: Setup noch einmal starten und „Zugriff vom Tablet“ anhaken.' : '')), q.some(x => x.rolle === 'aktion') ? auto('Steuerung ist verbunden') : warte('noch nicht verbunden')); } },
     { name: 'Moderation', optional: true, fertig: !!(E.mod.twitch || E.mod.youtube), bau: k => k.append(h('p', {}, 'Nachrichten löschen, Auszeit und Bann direkt aus dem gemeinsamen Chat, für Twitch und YouTube. Dafür legst du beim jeweiligen Dienst einmal eine eigene kostenlose Anwendung an. Was du dort einträgst, steht Schritt für Schritt auf der nächsten Seite.'),
       h('p', { class: 'hint' }, 'Zuerst vergibst du eine PIN, damit nicht jeder im Heimnetz moderieren kann. TikTok bietet dafür keinen offiziellen Weg.'), h('div', { class: 'row' }, h('button', { class: 'b p', id: 'einr-mod', onclick: () => go('moderation') }, 'Moderation einrichten'), ...[['twitch', 'Twitch'], ['youtube', 'YouTube']].map(([d, n]) => E.mod[d] ? auto(n + ' verbunden') : warte(n + ': nicht verbunden')))) },
-    { name: 'Test', fertig: !!E.fertig, bau: k => { k.append(h('p', {}, 'Löse einen Alarm aus und schau in OBS, ob er erscheint und zu hören ist.'), h('div', { class: 'row' }, W.hoch ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'tiktok-gift', extraSettings: { username: 'Test', giftName: 'Rose', giftAmount: 1, coins: 1 } }); toast('Rose geschickt'); } }, '🌹 TikTok-Rose') : null, W.quer ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'twitch-follower', extraSettings: { username: 'Test' } }); toast('Follower geschickt'); } }, '💜 Twitch-Follower') : null)); startklarKarte(k);
-      k.append(h('button', { class: 'b p', id: 'einr-fertig', onclick: async () => { await merke({ fertig: true }); S.einrichtungFertig = true; toast('✓ Einrichtung abgeschlossen'); go('start'); } }, 'Einrichtung abschließen')); } },
+    { name: 'Test', fertig: !!E.fertig, bau: k => { const ohneBild = !q.some(x => x.rolle === 'vorne'); k.append(ohneBild ? h('p', { class: 'warntext' }, 'In OBS ist noch keine Animationsquelle verbunden, vom Test ist deshalb nichts zu sehen. ', h('button', { class: 'b', onclick: () => zu(4) }, 'Bilder in OBS einsetzen')) : '', h('p', {}, 'Löse einen Alarm aus und schau in OBS, ob er erscheint und zu hören ist.'), h('div', { class: 'row' }, W.hoch ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'tiktok-gift', extraSettings: { username: 'Test', giftName: 'Rose', giftAmount: 1, coins: 1 } }); toast('Rose geschickt'); } }, '🌹 TikTok-Rose') : null, W.quer ? h('button', { class: 'b', onclick: async () => { await post('/api/test', { alert: 'twitch-follower', extraSettings: { username: 'Test' } }); toast('Follower geschickt'); } }, '💜 Twitch-Follower') : null)); startklarKarte(k);
+      k.append(h('button', { class: 'b p', id: 'einr-fertig', onclick: async () => { const rest = schritte.filter(x => !x.fertig && !x.optional && x.name !== 'Test').map(x => x.name); if (rest.length && !confirm('Noch offen: ' + rest.join(', ') + '. Trotzdem abschließen?')) return; await merke({ fertig: true }); S.einrichtungFertig = true; toast('✓ Einrichtung abgeschlossen'); go('start'); } }, 'Einrichtung abschließen')); } },
   ];
   const offen = schritte.findIndex(s => !s.fertig && !s.optional); if (anlSchritt === null) anlSchritt = Math.min(E.schritt || 0, schritte.length - 1);
   const zu = i => { anlSchritt = i; merke({ schritt: i }); neu(); scrollTo(0, 0); }, i = anlSchritt, s = schritte[i], karte = h('div', { class: 'card', id: 'einr-karte' }, h('h2', { style: 'margin-top:0' }, 'Schritt ' + (i + 1) + ' von ' + schritte.length + ': ' + s.name));
@@ -463,6 +470,7 @@ async function modPage(haupt) {
       if (k.status !== 'verbunden') unten.append(field('Client-ID', id), mitSecret ? field('Clientschlüssel', geheim) : '');
       return h('div', { class: 'card' }, h('div', { class: 'row' }, h('b', {}, name), h('span', { class: 'pill ' + ({ verbunden: 'ok', warten: 'warn', abgelaufen: 'err' }[k.status] || '') }, { verbunden: 'verbunden: ' + k.name, warten: 'wartet auf dich', abgelaufen: 'Anmeldung abgelaufen' }[k.status] || 'nicht verbunden')),
         k.fehler ? h('p', { class: 'warntext' }, k.fehler) : null,
+        dienst === 'twitch' && k.status === 'verbunden' && !D.steuern ? h('p', { class: 'warntext', id: 'tw-rechte' }, 'Neu: Stream-Titel, Kategorie, Umfragen, Raids und Marker vom Tablet aus. Dafür fehlt deiner Anmeldung noch die Erlaubnis. Einmal „Trennen“, dann „Verbinden“ drücken. Alles andere läuft auch ohne weiter.') : null,
         k.status === 'warten' ? h('div', {}, h('p', {}, 'Öffne ', link(k.url, 'diese Seite von ' + name.split(' ')[0]), ', melde dich mit deinem Kanal an und bestätige diesen Code:'), h('p', { style: 'font-size:34px;font-weight:800;letter-spacing:.12em' }, k.code), h('p', { class: 'hint' }, 'Die Seite hier merkt von selbst, wenn du fertig bist.')) : null,
         dienst === 'youtube' && k.status === 'warten' ? h('ul', {}, h('li', {}, 'Wähle das Google-Konto und den Kanal, auf dem du streamst.'), h('li', {}, 'Google warnt, dass es die App nicht überprüft hat. Das ist deine eigene App von eben: „Erweitert“ (oder „Weitere Informationen“) → „Weiter zu Live-Studio“.'), h('li', {}, 'Fragt Google nach dem Zugriff auf dein YouTube-Konto, stimme zu. Sonst kann Micha’s Saugut Live nichts löschen.')) : null,
         dienst === 'youtube' ? h('p', { class: 'hint', id: 'yt-recht' }, 'Das Programm nutzt die YouTube API Services. Mit dem Verbinden gelten die ', link('https://www.youtube.com/t/terms', 'Nutzungsbedingungen von YouTube'), ' und die ', link('https://policies.google.com/privacy', 'Datenschutzerklärung von Google'), '. Was wir mit den Daten machen, steht in unserem ', link('https://lizenz.vedly.de/live-studio/datenschutz', 'Datenschutz'), '. Zugriff entziehen: hier auf „Trennen“ oder im ', link('https://myaccount.google.com/permissions', 'Google-Konto'), '.') : null,
@@ -486,7 +494,7 @@ const SK_ART = { ok: ['ok', 'bereit'], gelb: ['warn', 'Hinweis'], rot: ['err', '
 function startklarKarte(m) {
   const liste = h('div'), titel = h('b', {}, 'Startklar für den Stream?'), knopf = h('button', { class: 'b p' }, 'Jetzt prüfen');
   const zeig = s => { if (!s || !s.punkte) return; titel.textContent = s.text; const rang = { rot: 0, gelb: 1, ok: 2, aus: 3 };
-    liste.replaceChildren(h('table', { class: 'tab', style: 'width:100%;margin-top:10px' }, ...[...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand]).map(p => h('tr', {}, h('td', { style: 'white-space:nowrap;padding:5px 12px 5px 0;vertical-align:top' }, h('i', { class: 'dot ' + SK_ART[p.stand][0], title: SK_ART[p.stand][1] }), ' ', p.name), h('td', { style: 'padding:5px 0' }, p.text, ' ', p.seite !== 'start' && ['rot', 'gelb'].includes(p.stand) ? h('a', { href: '#' + p.seite, onclick: e => { e.preventDefault(); go(p.seite); } }, 'Öffnen →') : null))))); };
+    liste.replaceChildren(h('table', { class: 'tab', style: 'width:100%;margin-top:10px' }, ...[...s.punkte].sort((a, b) => rang[a.stand] - rang[b.stand]).map(p => h('tr', {}, h('td', { style: 'white-space:nowrap;padding:5px 12px 5px 0;vertical-align:top' }, h('i', { class: 'dot ' + SK_ART[p.stand][0], title: SK_ART[p.stand][1] }), ' ', p.name), h('td', { style: 'padding:5px 0' }, p.text, ' ', p.tun ? h('button', { class: 'b', onclick: async () => { await (p.tun.id === 'musik' ? post('/api/musik', { titel: 'an' }) : tun(p.tun.aktion.id, p.tun.text, p.tun.aktion)); knopf.click(); } }, p.tun.text) : null, ' ', p.seite !== 'start' && ['rot', 'gelb'].includes(p.stand) ? h('a', { href: '#' + p.seite, onclick: e => { e.preventDefault(); go(p.seite); } }, 'Öffnen →') : null))))); };
   knopf.onclick = async () => { knopf.disabled = true; knopf.textContent = 'Prüfe …'; try { S.startklar = await (await post('/api/startklar', {})).json(); zeig(S.startklar); } catch { toast('Prüfung nicht möglich', 'warn'); } knopf.disabled = false; knopf.textContent = 'Neu prüfen'; };
   zeig(S.startklar); m.append(h('div', { class: 'card' }, h('div', { class: 'row' }, titel, knopf), h('p', { class: 'hint' }, 'Prüft vor dem Start Lumia, OBS, alle Browserquellen, Ton, Stimme, Licht, Moderation, Clip-Knopf und Speicherplatz.'), liste));
 }
@@ -691,12 +699,87 @@ async function deckPage(haupt) {
     h('div', { class: 'card log' }, h('b', {}, 'Gespeicherte Clips'), ...((C.liste || []).length ? C.liste.map(x => h('div', {}, new Date(x.at).toLocaleString('de-DE') + (x.streamMin === null ? '' : ' · Minute ' + x.streamMin) + (x.anlass ? ' · ' + x.anlass : '') + (x.datei ? ' · ' + x.datei : ''))) : [h('div', {}, 'Noch keine.')])));
 }
 // ---------- Einstellungsseiten aus dem Schema ----------
-function field(label, input, extra) { return h('div', { class: 'f' }, h('label', {}, label), h('div', {}, input, extra || null)); }
-let pending = {}, timer = null;
-function queueSave(bereich, key, value) {
-  (pending[bereich] ||= {})[key] = value; S[bereich][key] = value; $('#save').classList.add('show');
-  clearTimeout(timer); timer = setTimeout(async () => { const p = pending; pending = {}; const r = await post('/api/settings', p); $('#save').classList.remove('show'); toast(r.ok ? '✓ Gespeichert' : 'Speichern fehlgeschlagen', r.ok ? '' : 'warn'); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); }, 600);
+let feldNr = 0; function field(label, input, extra) { const z = 'input:not([type=file]):not([type=color]),select,textarea', i = input && input.nodeType === 1 ? (input.matches(z) ? input : input.querySelector(z)) : null; if (i && !i.id) i.id = 'fe' + ++feldNr; return h('div', { class: 'f' }, h('label', i ? { for: i.id } : {}, label), h('div', {}, input, extra || null)); }
+// ---------- Sichern: sofort, nichts geht still verloren, zehn Sekunden Zeit zum Zurücknehmen ----------
+let pending = {}, timer = null, sendet = false;
+const offenDa = () => Object.keys(pending).length > 0, tippt = () => !!document.activeElement && document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),select,textarea');
+const saveZeigen = (text, fehler) => { const b = $('#save'); b.firstElementChild.textContent = text || 'Änderungen werden gespeichert …'; b.classList.toggle('fehler', !!fehler); b.classList.toggle('show', offenDa() || sendet); };
+function queueSave(bereich, key, value) { (pending[bereich] ||= {})[key] = value; S[bereich][key] = value; clearTimeout(timer); timer = setTimeout(speichernLos, 600); saveZeigen(); }
+async function speichernLos() {
+  if (sendet || !offenDa()) return; sendet = true; const p = pending; pending = {}; let r = null, j = {};
+  try { r = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(p), signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); } catch {} sendet = false;
+  if (r && r.ok) { gespeichert(j.rueck); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); if (offenDa()) speichernLos(); return saveZeigen(); }
+  if (r && r.status >= 400 && r.status < 500) { saveZeigen(); return toast('Nicht gespeichert: ' + (j.fehler || 'Das Programm hat die Änderung abgelehnt.'), 'err'); }
+  for (const [b, w] of Object.entries(p)) pending[b] = { ...w, ...(pending[b] || {}) };   // Neueres gewinnt
+  saveZeigen('⚠ Noch nicht gespeichert. Keine Verbindung, ich versuche es weiter …', true); clearTimeout(timer); timer = setTimeout(speichernLos, 3000);
 }
+addEventListener('beforeunload', e => { if (offenDa() || sendet) { e.preventDefault(); e.returnValue = ''; } });
+function gespeichert(rueck, text) { toast(text || '✓ Gespeichert', '', rueck ? ['Rückgängig', zurueckNehmen] : null); if (rueck) letzterSchritt = Date.now(); }
+let letzterSchritt = 0;
+async function zurueckNehmen() {
+  if (offenDa()) await speichernLos(); const r = await post('/api/rueckgaengig', {}).catch(() => null), j = r ? await r.json().catch(() => ({})) : {}; if (!r || !r.ok || j.ok === false) return toast(j.fehler || 'Das hat nicht geklappt', 'err');
+  if (document.activeElement) document.activeElement.blur(); await reload(); const n = (j.rueck || []).length; toast('↶ Zurückgenommen', '', n ? ['Noch einen Schritt zurück', zurueckNehmen] : null); if (n) letzterSchritt = Date.now();
+}
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.defaultPrevented && !tippt() && page.id !== 'ansicht' && Date.now() - letzterSchritt < 600000) { e.preventDefault(); zurueckNehmen(); } });
+addEventListener('unhandledrejection', e => { if (e.reason instanceof TypeError && /fetch|network|load failed/i.test(e.reason.message)) toast('Keine Verbindung zum Programm. Das ist gerade nicht passiert.', 'err'); });
+// ---------- Regie auf der Übersicht: was läuft, Notfall, Musik, Ton ----------
+const uhr = ms => { const x = Math.max(0, Math.floor(ms / 1000)), h2 = Math.floor(x / 3600); return (h2 ? h2 + ':' + String(Math.floor(x / 60) % 60).padStart(2, '0') : Math.floor(x / 60)) + ':' + String(x % 60).padStart(2, '0'); };
+const tun = async (id, label, mehr) => { const r = await post('/api/aktion', { id, label, ...mehr }).catch(() => null), d = r ? await r.json().catch(() => ({})) : {}; toast(r && r.ok && d.ok !== false ? [d.label || label, d.hinweis].filter(Boolean).join(' · ') : d.fehler || d.label || 'Keine Verbindung, nichts passiert', r && r.ok && d.ok !== false ? (d.hinweis ? 'warn' : '') : 'err'); return d; };
+function regieKarte() {
+  const A = S.ansage || {}, T = S.ton || {}, M = S.musik || {}, laeuft = M.titel && M.titel !== 'aus', k = h('div', { class: 'card', id: 'regie' }), titel = (M.liste || []).find(x => x.id === M.titel);
+  const b = (id, l, an, mehr) => h('button', { class: 'b' + (an ? ' an' : ''), 'aria-pressed': String(!!an), onclick: () => tun(id, l, mehr) }, l);
+  k.append(A.id ? h('p', { class: 'regie-an' }, h('b', {}, '📣 „' + A.name + '“ steht gerade im Stream'), ' ', h('button', { class: 'b', onclick: () => tun('szene:weiter', 'Weiter') }, '🚀 Weiter')) : '',
+    h('div', { class: 'row' }, b('szene:brb', '🚶 BRB', A.id === 'brb'), b('szene:pause', '☕ Pause', A.id === 'pause'), b('szene:technik', '🛠️ Technik', A.id === 'technik'), b('szene:weiter', '🚀 Weiter'),
+      h('button', { class: 'b' + (T.mikroStumm ? ' rot' : ''), title: T.grund || '', ...(T.mikroStumm === null || T.mikroStumm === undefined ? { onclick: () => go('ton') } : { onclick: () => tun('mikro', 'Mikrofon') }) }, T.mikroStumm ? '🔇 Mikrofon ist stumm' : T.mikroStumm === false ? '🎙️ Mikrofon an' : '🎙️ Mikrofon wählen'),
+      h('button', { class: 'b stopp', title: 'Beendet Animation, Warteschlange, Stimme und Effekte sofort', onclick: () => tun('stopp', 'STOPP') }, '⛔ STOPP')),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b', onclick: () => post('/api/musik', { titel: laeuft ? 'aus' : 'an' }) }, laeuft ? '🔇 Musik aus' : '🎵 Musik an'), laeuft && (titel || {}).dateien > 1 ? h('button', { class: 'b', onclick: () => post('/api/musik', { weiter: true }) }, '⏭ Nächstes Stück') : null,
+      h('span', { class: 'hint', style: 'margin:0' }, laeuft ? 'Läuft: ' + ((titel || {}).name || M.titel) : 'Musik ist aus'), h('span', { style: 'flex:1' }), h('button', { class: 'b', onclick: () => go('ton') }, '🎚️ Ton & Lautstärken')));
+  return k;
+}
+// ---------- Ton ----------
+function tonPage(m) {
+  const T = S.ton || { alle: [] }, W = S.tonWahl || { mikro: [], regler: [], pause: false }, echt = (T.alle || []).filter(x => !x.eigen), sichern = async p => { const r = await post('/api/ton', p).catch(() => null), j = r ? await r.json().catch(() => ({})) : {}; if (!r || !r.ok) return toast(j.fehler || 'Das hat nicht geklappt', 'err'); Object.assign(W, p); S.tonWahl = W; if (j.ton) S.ton = j.ton; toast('✓ Gespeichert'); render(); };
+  m.append(h('h1', {}, 'Ton & Mikrofon'), h('p', { class: 'hint' }, 'Alle Lautstärken an einem Ort. Dieselben Regler findest du am Tablet unter „Musik“.'));
+  const regler = (label, b, key) => { const f = SCHEMA[b][key]; return f ? field(label, control(b, key, { ...f, options: { ...(f.options || {}), suffix: ' %' } })) : null; };
+  m.append(h('h2', {}, 'Töne aus Saugut Live'), h('div', { class: 'card' }, regler('🎁 Alarme & Animationen', 'vorne', 'lautstaerke'), regler('🗣️ Danke-Stimme', 'vorne', 'ttsLautstaerke'), regler('📣 Sounds der Ansagen', 'vorne', 'szeneSoundLaut'), regler('💗 Like-Sound', 'vorne', 'likeSoundLaut'), regler('🧾 Bondrucker', 'vorne', 'spLaut'), regler('🎵 Musik', 'hinten', 'musikLautstaerke'), regler('🌲 Geräusche zum Hintergrund', 'hinten', 'atmoLautstaerke')));
+  m.append(h('h2', {}, 'Mikrofon und Töne aus OBS'));
+  if (!T.obs) { m.append(h('div', { class: 'card info' }, h('span', { style: 'flex:1' }, T.grund || 'OBS ist nicht verbunden.'), h('button', { class: 'b p', onclick: () => go('obs') }, 'OBS verbinden'))); return; }
+  const haken = (feld, n) => { const i = h('input', { type: 'checkbox', 'aria-label': n }); i.checked = W[feld].includes(n) || (!W[feld].length && (feld === 'mikro' ? T.mikro.includes(n) : T.regler.some(x => x.name === n))); i.onchange = () => { const jetzt = W[feld].length ? W[feld] : feld === 'mikro' ? T.mikro : T.regler.map(x => x.name); sichern({ [feld]: i.checked ? [...new Set([...jetzt, n])] : jetzt.filter(x => x !== n) }); }; return i; };
+  m.append(h('div', { class: 'card', style: 'overflow-x:auto' }, echt.length ? h('table', { class: 'tab', id: 'ton-tab' }, h('tr', {}, ...['Quelle in OBS', 'Ist mein Mikrofon', 'Regler am Tablet', 'Jetzt'].map(t => h('th', {}, t))), ...echt.map(x => h('tr', {}, h('td', {}, h('b', {}, x.name)), h('td', {}, haken('mikro', x.name)), h('td', {}, haken('regler', x.name)),
+    h('td', {}, h('button', { class: 'b' + (x.stumm ? ' rot' : ''), onclick: () => tun('ton', x.name, { name: x.name, stumm: !x.stumm }) }, x.stumm ? '🔇 stumm' : '🔊 ' + String(x.db).replace('.', ',') + ' dB'))))) : 'In OBS gibt es keine Quelle mit Ton.'),
+    h('p', { class: 'hint' }, 'Der Mikrofon-Knopf am Tablet und am Stream Deck schaltet alle angehakten Mikrofone zusammen. Lauter als 0 dB stellt Saugut Live nie ein.'));
+  const p = h('input', { type: 'checkbox', id: 'ton-pause' }); p.checked = !!W.pause; p.onchange = () => sichern({ pause: p.checked });
+  m.append(h('div', { class: 'card' }, h('label', { class: 'row', style: 'gap:10px' }, p, h('span', {}, h('b', {}, 'Bei „BRB“ und „Pause“ das Mikrofon stumm schalten'), h('br'), 'Mit „Weiter“ geht es wieder an. Nach einem Neustart des Programms oder wenn du es selbst stumm hattest, bleibt es stumm.'))));
+}
+// Stream vom Tablet starten und beenden
+function ablaufKarte() {
+  const A = S.ablauf || {}, sichern = async e => { const r = await post('/api/ablauf', { einstellungen: e }).catch(() => null), j = r ? await r.json().catch(() => ({})) : {}; if (!r || !r.ok) return toast(j.fehler || 'Das hat nicht geklappt', 'err'); S.ablauf = j; toast('✓ Gespeichert'); render(); };
+  const an = h('input', { type: 'checkbox', id: 'ablauf-an' }); an.checked = !!A.an; an.onchange = () => sichern({ an: an.checked }); const zahl = (k, min, max) => { const i = h('input', { type: 'number', min, max, value: A[k], style: 'width:90px' }); i.onchange = () => sichern({ [k]: Number(i.value) }); return i; };
+  return h('div', { class: 'card', id: 'ablauf-karte' }, h('h2', { style: 'margin-top:0' }, 'Stream vom Tablet starten'), h('label', { class: 'row', style: 'gap:10px' }, an, 'Knöpfe „Stream beginnen“ und „Stream beenden“ am Tablet zeigen'),
+    A.an ? field('Sekunden „Startet gleich“ vor dem Start', zahl('vorlauf', 3, 60)) : null, A.an ? field('Sekunden „Danke & Tschüss“ vor dem Ende', zahl('ende', 5, 180)) : null, A.an && A.grund ? h('p', { class: 'hint warntext' }, A.grund) : null,
+    h('p', { class: 'hint' }, 'Geschaltet wird OBS, so wie es eingerichtet ist. Der Knopf muss zwei Sekunden gedrückt werden, dazu kommt die Mod-PIN und ein Countdown zum Abbrechen. Eine eigene Hochkant-Leinwand (Restream oder Aitum) startest du weiter in OBS, und TikTok LIVE Studio lässt sich von außen nicht starten.'));
+}
+function tabletKarte() {
+  const box = h('div', { class: 'row', style: 'gap:18px;align-items:center' }, h('span', { class: 'hint' }, 'Adresse wird geholt …'));
+  (async () => { let E = {}; try { E = await (await fetch('/api/einrichtung', { cache: 'no-store' })).json(); } catch {} const adr = (S.programm && S.programm.an ? E.adressen || [] : [location.origin]).map(a => a + '/aktion'); if (!box.isConnected && !box.parentNode) return;
+    if (!adr.length) return box.replaceChildren(h('span', { class: 'warntext' }, 'Dieser PC ist gerade mit keinem Heimnetz verbunden.')); const q = await fetch('/api/qr?text=' + encodeURIComponent(adr[0])).then(r => r.json()).catch(() => null);
+    box.replaceChildren(q && q.qr ? qrBild(q.qr) : '', h('div', {}, h('p', { style: 'margin:0 0 8px' }, 'Mit der Kamera vom Tablet oder Handy scannen. Es muss im selben WLAN sein.'), ...adr.map(a => h('div', { class: 'copy', style: 'margin:6px 0' }, h('code', { style: 'font-size:17px' }, a), h('button', { class: 'b', onclick: e => copy(a, e.target) }, 'Kopieren'))))); })();
+  return box;
+}
+function qrBild(z) { const n = z.length + 8, ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', `0 0 ${n} ${n}`); s.setAttribute('class', 'qr'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'QR-Code zur Tablet-Steuerung'); s.setAttribute('shape-rendering', 'crispEdges'); let d = ''; z.forEach((r, y) => [...r].forEach((c, x) => { if (c === '1') d += `M${x + 4} ${y + 4}h1v1h-1z`; })); p.setAttribute('d', d); s.append(p); return s; }
+// „Im Stream testen“ dort, wo man etwas ändert
+const T_ = (alert, l, x) => [l, () => post('/api/test', { alert, extraSettings: { username: 'Testnutzer', avatar: '/icon-klein.png', ...x } })], K_ = (id, l) => [l, () => post('/api/aktion', { id, label: l })];
+const PROBEN = { ereignis: [T_('tiktok-follower', 'Neuer Follower'), T_('tiktok-share', 'Geteilt'), T_('tiktok-superFan', 'Superfan'), T_('tiktok-treasureChest', 'Schatzkiste')], geschenk: [T_('tiktok-gift', 'Rose', { giftName: 'Rose', coins: 1, giftAmount: 1 })], stufe: [[1, 'klein'], [300, 'mittel'], [2000, 'groß'], [20000, 'riesig']].map(([c, l]) => T_('tiktok-gift', l, { giftName: 'Testgeschenk', coins: c, giftAmount: 1 })),
+  likestufen: [100, 1000, 10000].map(n => T_('mm-like-stufe', n.toLocaleString('de-DE') + ' Likes', { stufe: n })), likes: [T_('tiktok-like', '10 Likes', { amount: 10 })], twitch: [T_('twitch-follower', 'Follower'), T_('twitch-subscriber', 'Abo', { subPlan: '1000' }), T_('twitch-bits', '500 Bits', { amount: 500 }), T_('twitch-raid', 'Raid mit 42', { viewers: 42 })], youtube: [T_('youtube-subscriber', 'Abo'), T_('youtube-member', 'Mitglied'), T_('youtube-superchat', 'Super Chat 10 €', { amount: 10, currency: 'EUR', message: 'Weiter so!' })],
+  name: [T_('tiktok-follower', 'Neuer Follower')], sprache: [T_('tiktok-gift', 'Rose', { giftName: 'Rose', coins: 1, giftAmount: 5 }), T_('tiktok-follower', 'TikTok-Follower'), T_('twitch-subscriber', 'Twitch-Abo', { subPlan: '1000' })], zuschauer: [T_('mm-zuschauer', '25 Zuschauer', { username: '', kanal: 'gesamt', stufe: 25 })],
+  chat: [['Nachricht', () => post('/api/test-chat', { plattform: 'tiktok', name: 'Testnutzer', text: 'Hallo zusammen, wie geht’s? 😄' })]], szenen: [K_('szene:start', 'Startet gleich'), K_('szene:pause', 'Pause'), K_('szene:brb', 'BRB'), K_('szene:technik', 'Technik'), K_('szene:ende', 'Ende'), K_('szene:aus', '✕ Ansage weg')], abspann: [K_('abspann', 'Abspann')], top: [K_('top:zeigen', 'Einmal zeigen')], effekt: [K_('effekt:schnee', 'Schnee'), K_('effekt:konfetti', 'Konfetti'), K_('effekt:aus', '⏹ Stopp')], rad: [K_('rad', 'Glücksrad')], tafel: [K_('tafel', 'Infotafel')] };
+function probenZeile(tab) {
+  const l = PROBEN[String(tab || '').replace(/q$/, '')]; if (!l) return null; const live = (S.obsKurz || {}).stream;
+  return h('div', { class: 'card proben' + (live ? ' live' : '') }, h('b', {}, live ? '🔴 Testen (du bist live, Zuschauer sehen das!)' : '▶ Im Stream testen'), ...l.map(([n, los]) => h('button', { class: 'b', onclick: async () => { if (offenDa()) await speichernLos(); await los(); toast((S.quellenListe || []).some(q => q.rolle === 'vorne') ? '„' + n + '“ läuft in deinen Browserquellen' : 'Geschickt, aber in OBS ist keine Animationsquelle verbunden. Zu sehen ist nichts.', (S.quellenListe || []).some(q => q.rolle === 'vorne') ? '' : 'warn'); } }, n)),
+    /^(ereignis|twitch|youtube|geschenk|stufe)$/.test(tab) ? h('button', { class: 'b', style: 'margin-left:auto', onclick: () => go('vorne', 'sprache') }, '🗣️ Was die Stimme dazu sagt') : null);
+}
+// Namen der beiden Kameras (gelten in Studio, Tablet und Stream Deck)
+const kam = n => ((S && S.kameras) || {})[n] || { name: 'Kamera ' + n, ico: '📷' }, kamLang = n => (/kamera|cam/i.test(kam(n).name) ? kam(n).name : kam(n).name + '-Kamera');
 function control(bereich, key, f) {
   const v = S[bereich][key];
   const set = val => queueSave(bereich, key, val);
@@ -720,15 +803,15 @@ function mediaControl(bereich, key, f, v) {
   const file = h('input', { type: 'file', accept: f.accept || (isVideo ? 'video/*' : f.type === 'imageupload' ? 'image/*' : 'audio/*'), style: 'display:none' });
   const info = h('code', {}, v ? v : (fallback ? 'Standard: ' + fallback : 'keine Datei'));
   file.onchange = async () => { const fl = file.files[0]; if (!fl) return; info.textContent = 'lädt hoch …';
-    const r = await post(`/api/upload/${bereich}/${key}?name=${encodeURIComponent(fl.name)}`, fl, true);
-    if (r.ok) { await reload(); } else info.textContent = 'Fehler beim Hochladen'; };
+    const r = await post(`/api/upload/${bereich}/${key}?name=${encodeURIComponent(fl.name)}`, fl, true).catch(() => null);
+    if (r && r.ok) { await reload(); gespeichert((await r.json().catch(() => ({}))).rueck, '✓ Hochgeladen'); } else { const t = r ? (await r.json().catch(() => ({}))).fehler : 'Keine Verbindung zum Programm'; info.textContent = 'Nicht hochgeladen: ' + (t || 'Datei zu groß oder falsches Format'); toast(info.textContent, 'err'); } };
   const neuBei = bereich !== 'vorne' ? null : isVideo && /^vq?_/.test(key) ? kiKnopf('animation', { typ: 'animation', id: key.replace(/^vq?_/, '') }, [key.startsWith('vq_') ? 'quer' : 'hoch']) : f.type === 'soundupload' ? kiKnopf('sound', { typ: 'sound', id: key }) : null;
   return h('div', { class: 'media' }, prev, info, h('button', { class: 'b', onclick: () => file.click() }, 'Eigene Datei …'), neuBei,
     v ? h('button', { class: 'b', onclick: async () => { await post('/api/settings', { [bereich]: { [key]: '' } }); await reload(); } }, 'Standard') : null, file);
 }
 // Glücksrad & Mitmachen: Zeilen zusammenklicken (gespeichert als Text in den Einstellungen „vorne“)
 function mitmachenPage() {
-  const m = $('#main'), V = S.vorne, speichern = async (k, v) => { V[k] = v; const r = await post('/api/settings', { vorne: { [k]: v } }); toast(r.ok ? '✓ Gespeichert' : 'Nicht gespeichert', r.ok ? '' : 'err'); };
+  const m = $('#main'), V = S.vorne, speichern = async (k, v) => { V[k] = v; const r = await post('/api/settings', { vorne: { [k]: v } }); if (r.ok) gespeichert((await r.json().catch(() => ({}))).rueck); else toast('Nicht gespeichert', 'err'); };
   const FARB = ['rot', 'grün', 'blau', 'gelb', 'orange', 'lila', 'pink', 'türkis', 'weiß'], EFF = { schnee: '❄️ Schneefall', konfetti: '🎊 Konfetti', herzen: '💗 Herzen', sterne: '✨ Sterne', disco: '🪩 Disco', feuerwerk: '🎆 Feuerwerk' };
   const aktionen = (wert, mitRad, neu) => { const s = h('select', { onchange: () => neu(s.value) }), dazu = (z, v, l) => { const o = h('option', { value: v }, l); z.append(o); }, gr = (l, f) => { const g = h('optgroup', { label: l }); f(g); s.append(g); };
     if (mitRad) dazu(s, 'rad', '🎡 Glücksrad drehen'); else dazu(s, '', 'nur Text');
@@ -770,7 +853,8 @@ function settingsPage(bereich) {
   let fields = Object.entries(schema).filter(([k, f]) => k !== 'bereich' && !VERSTECKT(bereich, k) && (!cur || !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur))).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
   const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
   if (mitLage) kopf.append(h('button', { class: 'b', title: 'Mit der Maus schieben, drehen und vergrößern', onclick: () => ansichtZu(cur) }, '📐 Im Bild verschieben'));
-  if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte());
+  if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte()); if (bereich === 'vorne') { const pz = probenZeile(cur); if (pz) m.append(pz); }
+  if (bereich === 'aktion') m.append(h('div', { class: 'card', id: 'tablet-adresse' }, h('h2', { style: 'margin-top:0' }, 'So kommt die Steuerung aufs Tablet'), tabletKarte()), ablaufKarte());
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
     const t = page.tab[bereich], quer = t.endsWith('q'), ql = (S.quellenListe || []).filter(q => q.rolle === 'hinten');
@@ -799,7 +883,7 @@ function settingsPage(bereich) {
   if (bereich !== 'aktion') { const ql = (S.quellenListe || []).filter(q => q.rolle === bereich), hoch = ql.filter(q => q.format === 'hoch').length, quer = ql.filter(q => q.format === 'quer').length;
     m.append(h('p', { class: 'hint quellzeile' }, 'Verbunden: ', h('span', { class: 'pill ' + (hoch ? 'ok' : '') }, 'Hochkant ' + hoch), ' ', h('span', { class: 'pill ' + (quer ? 'ok' : '') }, 'Quer ' + quer), ' ', h('a', { href: '#quellen', onclick: e => { e.preventDefault(); go('quellen'); } }, 'Adressen für OBS'))); }
   // Nur diese Seite zurücksetzen – nicht alles auf einmal
-  m.append(h('div', { class: 'row' }, h('button', { class: 'b', id: 'seite-standard', onclick: async () => { if (!confirm('„' + K.name + '“ auf die Vorgaben zurücksetzen (auch eigene Texte und Videos dieser Seite)? Alle anderen Seiten bleiben, wie sie sind.')) return; const r = await post('/api/settings', { standard: { bereich, felder: fields.map(([k]) => k) } }); toast(r.ok ? '✓ Zurückgesetzt' : 'Hat nicht geklappt', r.ok ? '' : 'warn'); await reload(); } }, 'Diese Seite auf Standard')));
+  m.append(h('div', { class: 'row' }, h('button', { class: 'b', id: 'seite-standard', onclick: async () => { if (!confirm('„' + K.name + '“ auf die Vorgaben zurücksetzen (auch eigene Texte und Videos dieser Seite)? Alle anderen Seiten bleiben, wie sie sind.')) return; const r = await post('/api/settings', { standard: { bereich, felder: fields.map(([k]) => k) } }); const zr = r.ok ? (await r.json().catch(() => ({}))).rueck : null; await reload(); if (r.ok) gespeichert(zr, '✓ Zurückgesetzt'); else toast('Hat nicht geklappt', 'err'); } }, 'Diese Seite auf Standard')));
   if (/^topq?$/.test(cur || '')) $('#seite-standard').after(h('button', { class: 'b', id: 'top-leeren', onclick: async () => { if (confirm('Alle Top-Listen leeren, auch die Tage davor und „Insgesamt“? Das geht nicht rückgängig.')) await schalten('top:leeren', 'Top-Listen leeren'); } }, 'Top-Listen leeren'));
   if (page.feld) { const f = page.feld, a = animFeld(bereich, f); setTimeout(() => { const z = $('[data-feld="' + f + '"]') || (a && $('[data-ani="' + a[2] + '"]')); if (z) { z.scrollIntoView({ block: 'center' }); z.classList.add('blink'); } }, 30); page.feld = null; }
 }
@@ -817,8 +901,8 @@ function sceneSelect(value, onchange, leer) {
 }
 function obsPage(m) {
   const O = { ...S.obs };
-  m.append(h('h1', {}, 'OBS / Streamlabs & Fenster-Quellen'), h('p', { class: 'hint' }, 'Gilt für OBS Studio und Streamlabs Desktop (Auswahl unten). Szene wechseln = Modus wechselt automatisch. Modus/Spiel am Tablet = OBS springt in die passende Szene. Und: Fenster auf/zu = die zugehörige OBS-Quelle wird mit ein-/ausgeschaltet.'));
-  const host = h('input', { type: 'text', value: O.host || '', placeholder: 'IP des Stream-PCs, z. B. 192.168.175.20' });
+  m.append(h('h1', {}, 'OBS / Streamlabs & Fenster-Quellen'), h('p', { class: 'hint' }, 'Gilt für OBS Studio und Streamlabs Desktop (Auswahl unten). Wählst du einen Hintergrund, springt OBS in die passende Szene, und umgekehrt. Geht ein Fenster auf oder zu, wird die zugehörige OBS-Quelle mit ein- und ausgeschaltet.'));
+  const host = h('input', { type: 'text', value: O.host || '', placeholder: S.programm && S.programm.an ? '127.0.0.1' : 'IP des Stream-PCs, z. B. 192.168.1.20' });
   const SL = O.app === 'streamlabs';
   const port = h('input', { type: 'number', value: O.port || (SL ? 59650 : 4455) });
   const pw = h('input', { type: 'password', placeholder: O.passwort ? '•••••••• (gespeichert – nur zum Ändern ausfüllen)' : SL ? 'API-Token aus Streamlabs' : 'Passwort aus OBS' });
@@ -858,7 +942,7 @@ function obsPage(m) {
     zeichnen();
     return h('div', { class: 'qzeile' }, h('div', { class: 'qname' }, h('span', { class: 'ico' }, ico), h('b', {}, name), h('span', { class: 'pill ' + (sicht ? 'ok' : '') }, sicht ? 'gerade zu' + ' sehen' : 'zu')), box);
   };
-  const fr = S.fensterRegeln, frName = { 1: '🪟 Spielfenster', 2: '🖨️ Drucker', 3: '🖥️ Schreibtisch', monitor: '📺 Wand-Monitor' };
+  const fr = S.fensterRegeln, frName = { 1: '🪟 Spielfenster', 2: kam(2).ico + ' ' + kam(2).name, 3: kam(3).ico + ' ' + kam(3).name, monitor: '📺 Wand-Monitor' };
   const frSichern = async () => { const r = await post('/api/fensterregeln', fr).catch(() => ({})); if (r.ok) S.fensterRegeln = Object.assign(fr, r.regeln); toast(r.ok ? '✓ Gespeichert' : 'Das hat nicht geklappt', r.ok ? '' : 'err'); };
   const frHaken = (an, text, wechsel) => h('label', { class: 'row', style: 'gap:7px;align-items:center;margin:0' }, h('input', { type: 'checkbox', ...(an ? { checked: '' } : {}), onchange: e => { wechsel(e.target.checked); frSichern(); } }), h('span', {}, text));
   m.append(h('h2', {}, 'Welche Fenster schließen sich gegenseitig?'), h('div', { class: 'card', id: 'fenster-regeln' },
@@ -869,16 +953,16 @@ function obsPage(m) {
   m.append(h('h2', {}, 'Welche OBS-Quelle gehört zu welchem Fenster?'), h('div', { class: 'card' }, dl,
     h('p', { class: 'hint' }, 'Ist ein Fenster zu, werden alle eingetragenen Quellen in OBS ausgeblendet (in allen Szenen und Gruppen, in denen sie vorkommen) – und beim Öffnen wieder eingeblendet. Mehrere Quellen je Fenster möglich: Ist das Fenster offen, wählst du am Tablet aus, welche davon zu sehen ist. Liegt eine eigene Quelle fürs Hochkant-Bild in einer anderen Szene, bleibt sie dabei an. Spart Rechenleistung, z. B. bei Kameras. Leer lassen = nicht mitschalten. Wird sofort gespeichert.'),
     h('label', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:nowrap;margin:6px 0 10px' }, h('input', { type: 'checkbox', ...(S.obs.lage !== false ? { checked: '' } : {}), onchange: async e => { await post('/api/obs/quellen', { lage: e.target.checked }); S.obs.lage = e.target.checked; toast(e.target.checked ? 'Lage & Größe werden in OBS mitgeführt' : 'Lage & Größe nicht mehr mitführen'); } }),
-      h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel, Drucker und Schreibtisch werden in OBS genau in ihr Fenster gesetzt (Lage und Größe aus der Bildschirm-Ansicht). Aus = du stellst die Quellen in OBS selbst ein.')),
+      h('span', {}, h('b', {}, 'Lage & Größe in OBS mitführen'), ' – Spiel und Kameras werden in OBS genau in ihr Fenster gesetzt (Lage und Größe aus der Bildschirm-Ansicht). Aus = du stellst die Quellen in OBS selbst ein.')),
     h('label', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:nowrap;margin:6px 0 4px' }, h('input', { type: 'checkbox', id: 'obs-warten', ...(S.obs.warten !== false ? { checked: '' } : {}), onchange: async e => { const an = e.target.checked, r = await post('/api/obs/quellen', { warten: an }); if (r.ok) S.obs.warten = an; toast(r.ok ? (an ? 'Quelle kommt erst, wenn das Fenster offen ist' : 'Quelle und Fenster kommen gleichzeitig') : 'Das hat nicht geklappt', r.ok ? '' : 'warn'); } }),
       h('span', {}, h('b', {}, 'Quelle erst zeigen, wenn das Fenster offen ist'), ' – beim Wechsel gehen die alten Quellen sofort aus, die neue kommt, sobald ihr Fenster ganz da ist.')),
     h('label', { class: 'row', style: 'gap:8px;align-items:center;margin:0 0 10px 26px' }, 'Zusätzlich warten', (() => { const i = h('input', { type: 'number', id: 'obs-plus', min: 0, max: 5, step: .1, style: 'width:80px', value: (S.obs.wartenPlus || 0) / 1000 }); i.onchange = async () => { const ms = Math.round(Math.max(0, Math.min(5, Number(i.value) || 0)) * 1000), r = await post('/api/obs/quellen', { wartenPlus: ms }); if (r.ok) S.obs.wartenPlus = ms; i.value = ms / 1000; toast(r.ok ? '✓ Gespeichert' : 'Das hat nicht geklappt', r.ok ? '' : 'warn'); }; return i; })(), h('span', { class: 'hint', style: 'margin:0' }, 'Sekunden. Nur nötig, wenn die Quelle bei dir noch zu früh kommt, zum Beispiel beim Hintergrund vom Render-Server.')),
-    zeile('spiel', '🪟', 'Spielfenster', F[1]), zeile('drucker', '🖨️', 'Drucker-Kamera', F[2]), zeile('schreibtisch', '🖥️', 'Schreibtisch-Kamera', F[3]), zeile('monitor', '📺', 'Drucker im Wand-Monitor', F['monitor-drucker']),
+    zeile('spiel', '🪟', 'Spielfenster', F[1]), zeile('drucker', kam(2).ico, kamLang(2), F[2]), zeile('schreibtisch', kam(3).ico, kamLang(3), F[3]), zeile('monitor', '📺', kam(2).name + ' im Wand-Monitor', F['monitor-drucker']),
     !verbunden ? h('p', { class: 'hint warntext' }, 'OBS ist gerade nicht verbunden – deshalb gibt es keine Auswahlliste. Du kannst die Namen trotzdem eintippen, geschaltet wird sobald OBS verbunden ist.') : null));
   const fs = S.obs.fensterSzenen ||= {}, fsFeld = (nr, name) => field(name, sceneSelect(fs[nr] || '', async v => { fs[nr] = v; const r = await post('/api/obs/quellen', { fensterSzenen: { [nr]: v } }); toast(r.ok ? (v ? name + ' wechselt zu „' + v + '“' : name + ' wechselt keine Szene') : 'Das hat nicht geklappt', r.ok ? '' : 'err'); }, '– Szene nicht wechseln –'));
   m.append(h('h2', {}, 'Szenenwechsel beim Antippen eines Fensters'), h('div', { class: 'card', id: 'fenster-szenen' },
     h('p', { class: 'hint' }, 'Schaltest du das Fenster am Tablet, im Studio oder am Stream Deck ein, springt ' + (SL ? 'Streamlabs' : 'OBS') + ' in die gewählte Szene. Beim Ausschalten geht es zurück in die Szene von vorher. Hast du die Szene zwischendurch selbst gewechselt, bleibt sie. Wird sofort gespeichert.'),
-    fsFeld(1, 'Spielfenster'), fsFeld(2, 'Drucker-Kamera'), fsFeld(3, 'Schreibtisch-Kamera'), !verbunden ? h('p', { class: 'hint warntext' }, 'Die Szenenliste füllt sich, sobald die Verbindung steht.') : null));
+    fsFeld(1, 'Spielfenster'), fsFeld(2, kamLang(2)), fsFeld(3, kamLang(3)), !verbunden ? h('p', { class: 'hint warntext' }, 'Die Szenenliste füllt sich, sobald die Verbindung steht.') : null));
   if (SL) {
     const out = h('div', {});
     m.append(h('h2', {}, 'Streamlabs per Knopfdruck einrichten'), h('div', { class: 'card' },
@@ -892,25 +976,35 @@ function obsPage(m) {
       out,
       h('p', { class: 'hint' }, 'Danach in Streamlabs prüfen: Kameras und Spiel liegen unter den Live-Studio-Quellen. Die Szenen aus OBS holst du dir einmalig in Streamlabs über Einstellungen → Szenensammlungen → „Aus OBS importieren“.')));
   }
-  m.append(h('h2', {}, 'Verbindung & Szenen'), h('div', { class: 'card' },
+  const vT = h('h2', {}, 'Verbindung & Szenen'), vK = h('div', { class: 'card', id: 'obs-verbindung' }), vRein = (...x) => vK.append(...x.flat().filter(Boolean)); if (verbunden) m.append(vT, vK); else m.querySelector('.hint').after(vT, vK);
+  vRein(
     field('Programm', app), field('Verbindung an', an), field('IP-Adresse des Stream-PCs', host), field('Port', port), field(SL ? 'API-Token' : 'Passwort', pw),
     SL ? field('Leinwand quer (nur falls falsch erkannt)', lwQ) : null, SL ? field('Leinwand hochkant / Dual Output (nur falls falsch erkannt)', lwH) : null,
     field('Szene für Hintergründe mit Spielfenster (Spiele, Werkstatt)', sceneSelect(sz, v => (sz = v), '– automatisch (Name enthält „Gaming“, „Zock“ …) –')),
     field('Szene für Hintergründe ohne Spielfenster (Talk, Party, Specials)', sceneSelect(sp, v => (sp = v), '– automatisch (Name enthält „Party“, „Chat“ …) –')),
     field('OBS-Szene schaltet den Hintergrund', folgen), field('Hintergrund schaltet die OBS-Szene', steuern),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', onclick: async () => {
-      await post('/api/obs', { app: app.value, leinwandQuer: lwQ.value, leinwandHoch: lwH.value, host: host.value, port: port.value, an: an.checked, passwort: pw.value, szeneZocken: sz, szeneParty: sp, folgen: folgen.checked, steuern: steuern.checked, quellen: qu });
+      const r = await post('/api/obs', { app: app.value, leinwandQuer: lwQ.value, leinwandHoch: lwH.value, host: host.value, port: port.value, an: an.checked, passwort: pw.value, szeneZocken: sz, szeneParty: sp, folgen: folgen.checked, steuern: steuern.checked, quellen: qu }); if (!r.ok) return toast((await r.json().catch(() => ({}))).fehler || 'Das hat nicht geklappt', 'err');
       pw.value = ''; toast('Gespeichert – verbinde mit ' + (app.value === 'streamlabs' ? 'Streamlabs' : 'OBS') + ' …'); setTimeout(reload, 1500); } }, 'Speichern & verbinden'), obsStatusPill(S.obsStatus)),
     S.obsStatus.fehler ? h('p', { class: 'hint warntext' }, S.obsStatus.fehler) : null,
     SL ? h('p', { class: 'hint' }, 'In Streamlabs Desktop: Einstellungen (Zahnrad) → Remote Control → auf den QR-Code klicken → „Details anzeigen“ → Token kopieren und hier eintragen. Port 59650. Fragt Windows nach der Firewall, „Zulassen“ (privates Netzwerk). Was mit Streamlabs nicht geht: Empfang vom Render-Server (braucht OBS-Plugins).') :
-    h('p', { class: 'hint' }, 'In OBS: Werkzeuge → WebSocket-Server-Einstellungen → „WebSocket-Server aktivieren“, Port 4455, Passwort festlegen (dort auch „Verbindungsinfo anzeigen“). Die Szenen-Listen füllen sich nach dem Verbinden. Eigene Szene je Spiel stellst du unter „Spiele“ ein.')));
+    h('p', { class: 'hint' }, 'In OBS: Werkzeuge → WebSocket-Server-Einstellungen → „WebSocket-Server aktivieren“, Port 4455, Passwort festlegen (dort auch „Verbindungsinfo anzeigen“). Die Szenen-Listen füllen sich nach dem Verbinden. Eigene Szene je Spiel stellst du unter „Hintergründe & Spiele“ ein.'));
+}
+// Stream-Titel je Hintergrund: das Tablet fragt beim Wechsel nach, ob er übernommen werden soll
+function titelFeld(g, save) {
+  const ti = h('input', { type: 'text', maxlength: 140, value: g.titel || '', placeholder: 'z. B. Raid-Abend mit der Gilde, komm rein!', onchange: async e => { g.titel = e.target.value; await save(); } }), erg = h('div', { class: 'row', style: 'margin-top:6px' });
+  const su = h('input', { type: 'text', value: (g.twSpiel || {}).name || '', placeholder: 'Spiel oder Kategorie suchen, z. B. World of Warcraft' }); let t;
+  su.oninput = () => { clearTimeout(t); t = setTimeout(async () => { if (!su.value.trim()) { erg.replaceChildren(); if (g.twSpiel) { g.twSpiel = null; await save(); } return; } const r = await post('/api/mod/spiele', { text: su.value }), j = await r.json().catch(() => ({}));
+    if (!r.ok) return erg.replaceChildren(h('span', { class: 'hint warntext' }, r.status === 401 ? 'Zum Suchen erst unter „Moderation“ die PIN eingeben.' : j.fehler || 'Suche geht gerade nicht'), h('button', { class: 'b', onclick: () => go('moderation') }, 'Moderation →'));
+    erg.replaceChildren(...(j.liste.length ? j.liste.map(x => h('button', { class: 'b', onclick: async () => { g.twSpiel = x; su.value = x.name; erg.replaceChildren(); await save(); } }, x.name)) : [h('span', { class: 'hint' }, 'Nichts gefunden')])); }, 500); };
+  return h('div', {}, field('Stream-Titel für Twitch (optional)', ti, h('span', { class: 'hint' }, 'Wechselst du am Tablet auf diesen Hintergrund, fragt es, ob der Titel geändert werden soll.')), field('Kategorie auf Twitch (optional)', h('div', {}, su, erg)));
 }
 function spielePage(m) {
   m.append(h('h1', {}, 'Hintergründe & Spiele'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt für beide Kanäle. Tippe einen Eintrag an, um ihn zu bearbeiten.'));
   // Spiele
   const list = S.spiele.map(x => ({ ...x }));
   const kats = (S.kategorien || []).map(k => ({ ...k }));
-  const save = async () => { const r = await post('/api/spiele', { spiele: list, kategorien: kats }); const d = await r.json(); if (d.spiele) S.spiele = d.spiele; if (d.kategorien) { S.kategorien = d.kategorien; kats.splice(0, kats.length, ...d.kategorien.map(k => ({ ...k }))); } toast(r.ok ? '✓ Gespeichert' : 'Fehler beim Speichern', r.ok ? '' : 'warn'); };
+  const save = async eintrag => { const r = await post('/api/spiele', eintrag && eintrag.id ? { eintrag } : { spiele: list, kategorien: kats }); const d = await r.json(); if (d.spiele) S.spiele = d.spiele; if (d.kategorien) { S.kategorien = d.kategorien; kats.splice(0, kats.length, ...d.kategorien.map(k => ({ ...k }))); } if (r.ok) gespeichert(d.rueck); else toast(d.fehler || 'Nicht gespeichert', 'err'); };
   // Kategorien: Reihenfolge = Reihenfolge am Tablet
   const katBox = h('details', { class: 'card' }); m.append(katBox);
   const drawKats = () => {
@@ -928,7 +1022,7 @@ function spielePage(m) {
     });
     katBox.append(h('button', { class: 'b', onclick: async () => { const n = prompt('Name der neuen Kategorie (z. B. „Kreativ“ oder „Musik“):'); if (!n) return; kats.push({ id: n, name: n, ico: '✨' }); await save(); katBox.open = true; drawKats(); draw(); } }, '+ Kategorie'));
   };
-  const box = h('div', {}); m.append(box); let offen = -1;
+  const box = h('div', {}); m.append(box); let offen = page.spiel ? list.findIndex(x => x.id === page.spiel) : -1;
   const draw = () => {
     box.innerHTML = '';
     const reihen = [...kats.map(k => ({ k, eintraege: list.map((g, i) => [g, i]).filter(([g]) => g.kategorie === k.id) })),
@@ -936,7 +1030,15 @@ function spielePage(m) {
     reihen.forEach(({ k, eintraege }) => {
     if (!eintraege.length && !k.id) return;
     box.append(h('h2', {}, (k.ico ? k.ico + ' ' : '') + k.name));
-    eintraege.forEach(([g, i]) => {
+    eintraege.forEach(([g, i]) => { const alles = save, saveEin = () => alles(g); return karte(g, i, saveEin, alles); });
+    });
+    function karte(g, i, save, saveAlles) {
+      const zeigen = h('button', { class: 'b p', onclick: async () => { const r = await post('/api/modus', { modus: 'zocken', spiel: g.id }), d = await r.json().catch(() => ({})); S.spiel = g.id; toast('Läuft jetzt: ' + g.name + (d.obs && !String(d.obs).startsWith('OK:') ? ' · ' + d.obs : ''), d.obs && !String(d.obs).startsWith('OK:') ? 'warn' : ''); } }, '▶ Jetzt zeigen');
+      const entfernen = h('button', { class: 'b', style: 'margin-left:auto', onclick: async () => { if (confirm('„' + g.name + '“ entfernen?')) { list.splice(i, 1); offen = -1; await saveAlles(); draw(); } } }, 'Entfernen');
+      const kopfText = () => [g.video ? '🖼️ eigener Hintergrund' : '', g.musik ? '🎵 ' + ((S.musik.liste.find(x => x.id === g.musik) || {}).name || g.musik) : '', g.szene ? '🎥 ' + g.szene : '', g.ohneFenster ? 'ohne Spielfenster' : ''].filter(Boolean).join(' · '), kopfHint = h('span', { class: 'hint' }, kopfText());
+      const probe = h('audio', { controls: '', preload: 'none', style: 'height:34px;max-width:260px' }), hoeren = () => { const x = S.musik.liste.find(y => y.id === g.musik); probe.style.display = x && x.probe ? '' : 'none'; if (x && x.probe) probe.src = x.probe; }; hoeren();
+      const musikFeld = field('Musik', h('div', { class: 'row' }, h('select', { style: 'width:auto;flex:1', onchange: async e => { g.musik = e.target.value; await save(); hoeren(); kopfHint.textContent = kopfText(); } },
+        h('option', { value: '' }, '– Musik nicht wechseln –'), ...(S.musik ? S.musik.liste : []).map(x => h('option', { value: x.id, ...(g.musik === x.id ? { selected: '' } : {}) }, x.name))), probe));
       const name = h('input', { type: 'text', value: g.name, oninput: e => { g.name = e.target.value; } , onchange: save });
       const vid = key => {
         const file = h('input', { type: 'file', accept: 'video/mp4,video/webm', style: 'display:none' });
@@ -948,9 +1050,9 @@ function spielePage(m) {
           g[key] ? h('button', { class: 'b', onclick: async () => { g[key] = ''; await save(); draw(); } }, 'Standard') : null);
       };
       const auf = h('details', { class: 'card spiel', ...(offen === i ? { open: '' } : {}) },
-        h('summary', {}, h('b', {}, g.name || 'Ohne Namen'), h('span', { class: 'hint' }, [g.video ? '🖼️ eigener Hintergrund' : '', g.musik ? '🎵 ' + ((S.musik.liste.find(x => x.id === g.musik) || {}).name || g.musik) : '', g.szene ? '🎥 ' + g.szene : '', g.ohneFenster ? 'ohne Spielfenster' : ''].filter(Boolean).join(' · ')),
+        h('summary', {}, h('b', {}, g.name || 'Ohne Namen'), kopfHint,
           S.spiel === S.spiele[i].id ? h('span', { class: 'pill ok' }, 'läuft gerade') : null),
-        field('Name', name),
+        h('div', { class: 'row', style: 'margin-bottom:10px' }, zeigen, entfernen), field('Name', name), musikFeld,
         field('Kategorie', h('select', { onchange: async e => { g.kategorie = e.target.value; offen = i; await save(); drawKats(); draw(); } }, ...kats.map(x => h('option', { value: x.id, ...(g.kategorie === x.id ? { selected: '' } : {}) }, (x.ico || '') + ' ' + x.name)))), field('Hintergrund hochkant (TikTok)', vid('video')), field('Hintergrund quer (Twitch)', vid('videoQuer')),
         field('Licht (Hue)', (() => { const E = (S.hue && S.hue.effektListe) || [], v = { ...((S.hue && S.hue.spielLicht && S.hue.spielLicht[g.id]) || {}), ...(g.licht || {}) };
           if (!E.length) return h('span', { class: 'hint' }, 'Hue ist noch nicht eingerichtet (Verbindungen → Licht).');
@@ -977,14 +1079,10 @@ function spielePage(m) {
         field('Ende-Ansage für dieses Spiel (optional)', h('input', { type: 'text', value: g.ende || '', placeholder: 'z. B. GG & gute Nacht! | Morgen wieder', onchange: async e => { g.ende = e.target.value; await save(); } })),
         field('Wand-Monitor möglich (Hintergrund hat den Bildschirm wie die Zockerbude)', h('input', { type: 'checkbox', ...((g.wandMonitor === true || (g.wandMonitor !== false && /zockerbude/i.test((g.video || '') + ' ' + (g.videoQuer || '') + ' ' + g.id))) ? { checked: '' } : {}), onchange: async e => { g.wandMonitor = e.target.checked; await save(); } })),
         field('Kein Spielfenster (z. B. Talk-Runde)', h('input', { type: 'checkbox', ...(g.ohneFenster ? { checked: '' } : {}), onchange: async e => { g.ohneFenster = e.target.checked; await save(); } })),
-        field('Musik', h('select', { onchange: async e => { g.musik = e.target.value; await save(); } },
-          h('option', { value: '' }, '– Musik nicht wechseln –'), ...(S.musik ? S.musik.liste : []).map(x => h('option', { value: x.id, ...(g.musik === x.id ? { selected: '' } : {}) }, x.name)))),
-        h('div', { class: 'row' }, h('button', { class: 'b p', onclick: async () => { await save(); await post('/api/modus', { modus: 'zocken', spiel: S.spiele[i].id }); S.spiel = S.spiele[i].id; toast('Läuft jetzt: ' + g.name); } }, '▶ Jetzt zeigen'),
-          h('button', { class: 'b', onclick: async () => { if (confirm('„' + g.name + '“ entfernen?')) { list.splice(i, 1); await save(); draw(); } } }, 'Entfernen')));
+        titelFeld(g, save));
       auf.ontoggle = () => { if (auf.open) offen = i; };
-      box.append(auf);
-    });
-    });
+      box.append(auf); if (offen === i && page.spiel) { page.spiel = null; setTimeout(() => auf.scrollIntoView({ block: 'start' }), 30); }
+    }
     box.append(h('button', { class: 'b', onclick: async () => { list.push({ name: 'Neuer Hintergrund', kategorie: (kats[0] || {}).id || 'spiele', video: '', videoQuer: '', szene: '', musik: '' }); await save(); list.splice(0, list.length, ...S.spiele.map(x => ({ ...x }))); offen = list.length - 1; draw(); } }, '+ Hintergrund hinzufügen'));
   };
   drawKats(); draw();
@@ -1052,7 +1150,7 @@ function lichtPage(m) {
     spots.childNodes.length ? spots : h('p', { class: 'hint' }, 'Keine Lampen geladen.'),
     h('button', { class: 'b', onclick: async () => { const d = await fetch('/api/hue/lampen').then(r => r.json()); S.hue = d.hue; render(); toast('Lampenliste neu geladen'); } }, '↻ Lampen neu laden')));
   // Grundlicht kommt jetzt vom gewählten Hintergrund
-  m.append(h('h2', {}, '2. Grundlicht'), h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Das Grundlicht (solange kein Alert läuft) gehört jetzt zum jeweiligen Hintergrund: Hintergründe & Spiele → Eintrag aufklappen → „Licht (Hue)“.'),
+  m.append(h('h2', {}, '2. Grundlicht'), h('div', { class: 'card' }, h('p', { class: 'hint' }, 'Das Grundlicht (solange kein Alarm läuft) gehört jetzt zum jeweiligen Hintergrund: Hintergründe & Spiele → Eintrag aufklappen → „Licht (Hue)“.'),
     h('button', { class: 'b', onclick: () => go('spiele') }, '→ Hintergründe & Spiele')));
   // Effekte je Ereignis
   const gruppen = {};
@@ -1065,7 +1163,7 @@ function lichtPage(m) {
   }
   m.append(h('h2', {}, '3. Effekte je Ereignis'), ef);
   m.append(h('h2', {}, 'Allgemein'), h('div', { class: 'card' },
-    schalter('alerts', 'Licht bei Alerts und Aktionsknöpfen'), schalter('likes', 'Licht bei Likes', '(höchstens alle 3 s)'), schalter('szenen', 'Licht bei Ansagen'),
+    schalter('alerts', 'Licht bei Alarmen und Aktionsknöpfen'), schalter('likes', 'Licht bei Likes', '(höchstens alle 3 s)'), schalter('szenen', 'Licht bei Ansagen'),
     regler('helligkeit', 'Gesamt-Helligkeit', 5, 100, ' %'),
     h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'b', onclick: async () => { if (confirm('Alle Licht-Effekte und das Grundlicht dieses Kanals auf die Vorschläge zurücksetzen?')) { await speichern({ effekteZurueck: true }, 'Vorschläge wiederhergestellt'); render(); } } }, 'Effekte auf Vorschläge zurücksetzen'))));
   m.append(h('h2', {}, 'Ausprobieren mit Animation'), h('div', { class: 'card' }, h('div', { class: 'row' },
@@ -1188,12 +1286,12 @@ function quellen(m) {
     h('div', { class: 'copy' }, h('code', {}, url), h('button', { class: 'b', onclick: e => copy(url, e.target) }, 'Kopieren')));
   m.append(h('h1', {}, 'Browserquellen für OBS / TikTok LIVE Studio'), h('p', { class: 'hint' }, 'Einmal einrichten, danach steuerst du alles hier und am Tablet. Hochkant (TikTok): Quellen in 1080 × 1920. Quer (Twitch): die …-quer-Adressen in 1920 × 1080 – dort kommen die 16:9-Animationen und Hintergründe. Beide Formate laufen gleichzeitig, jeder Alert erscheint in allen Quellen.'),
     copyRow('0. Ganz unten: Spielaufnahme und/oder Drucker-Kamera', '–', 'Als normale OBS-Quellen (Spielaufnahme, Videoaufnahmegerät, Medienquelle/RTSP). Sie sind durch Fenster 1 und 2 sichtbar – Lage und Größe stellst du in der Bildschirm-Ansicht ein und schiebst die Quelle in OBS passend darunter.'),
-    copyRow('1. Hinten – hochkant (1080 × 1920)', o + '/quelle/hinten-hoch', 'Hintergrund (beide Modi), Musik und die Fenster für Spiel und Kamera.'),
+    copyRow('1. Hinten – hochkant (1080 × 1920)', o + '/quelle/hinten-hoch', 'Hintergrund, Musik und die Fenster für Spiel und Kamera.'),
     copyRow('1. Hinten – quer (1920 × 1080)', o + '/quelle/hinten-quer', 'Dasselbe im Querformat für Twitch.'),
     copyRow('2. Deine Kamera (freigestellt)', '–', 'Deine Kamera mit Hintergrund-Entfernung kommt zwischen die beiden Quellen.'),
     copyRow('3. Vorne – hochkant (1080 × 1920)', o + '/quelle/vorne-hoch', 'Animationen, Spendername, Banner, Like-Fontäne, Ansagen.'),
-    copyRow('3. Vorne – quer (1920 × 1080)', o + '/quelle/vorne-quer', 'Dieselben Alerts als 16:9-Animationen für Twitch.'),
-    copyRow('Tablet-Steuerung', o + '/aktion', 'Auf dem Tablet öffnen und „Zum Startbildschirm hinzufügen“.'),
+    copyRow('3. Vorne – quer (1920 × 1080)', o + '/quelle/vorne-quer', 'Dieselben Alarme als 16:9-Animationen für Twitch.'),
+    h('div', { class: 'card' }, h('b', {}, 'Tablet-Steuerung'), h('p', { class: 'hint' }, 'Auf dem Tablet öffnen und „Zum Startbildschirm hinzufügen“.'), tabletKarte()),
     h('div', { class: 'card' }, h('b', {}, 'Wichtig in OBS'), h('ul', {}, h('li', {}, '„Audio über OBS steuern“ anhaken, damit Sounds und Musik im Stream landen.'), h('li', {}, '„Quelle herunterfahren, wenn nicht sichtbar“ AUS lassen.'))));
 }
 function copy(text, btn) {
@@ -1201,10 +1299,17 @@ function copy(text, btn) {
   const old = () => { const ta = h('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, old); else old();
 }
-async function reload() { S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Micha’s Saugut Live'; render(); }
+async function reload() { SUCHE = null; S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Micha’s Saugut Live'; render(); }
 // Live: Status und Ereignisse
 const es = new EventSource('/api/events?rolle=studio');
-es.addEventListener('hallo', e => { const d = JSON.parse(e.data); if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) location.reload(); window.MM_STAND = d.stand; } });
+let wegSeit = 0, bandT = null, schonDa = false; const netzBand = (text, gut) => { let b = $('#netzband'); if (!text) return b && b.remove(); if (!b) document.body.prepend(b = h('div', { id: 'netzband', role: 'alert' })); b.className = gut ? 'gut' : ''; b.textContent = text; };
+const neuLaden = () => (offenDa() || sendet || tippt() || Date.now() - letzterSchritt < 10000 ? setTimeout(neuLaden, 1000) : location.reload());
+es.onerror = () => { if (wegSeit) return; wegSeit = Date.now(); bandT = setTimeout(() => netzBand('Keine Verbindung zu Saugut Live. Dein Stream läuft in OBS weiter, hier wirkt gerade nichts. Neuer Versuch läuft …'), 2000); };
+es.addEventListener('hallo', e => { const d = JSON.parse(e.data); clearTimeout(bandT); if ($('#netzband')) { netzBand('✓ Wieder verbunden', true); setTimeout(() => { if (!wegSeit) netzBand(); }, 3000); } wegSeit = 0;
+  if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) return neuLaden(); window.MM_STAND = d.stand; }
+  if (schonDa && S) speichernLos().then(async () => { if (offenDa()) return; if (tippt() || page.id === 'ansicht') S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); else { await reload(); renderNavRuhig(); } }).catch(() => {}); schonDa = true; });
+for (const [ev, k, seiten] of [['ansage', 'ansage', ['start']], ['musik', 'musik', ['start']], ['ton', 'ton', ['start', 'ton']], ['ablauf', 'ablauf', ['aktion']]]) es.addEventListener(ev, e => { if (!S) return; S[k] = JSON.parse(e.data); if (seiten.includes(page.id) && !tippt()) { const y = scrollY; render(); scrollTo(0, y); } });
+es.addEventListener('kameras', e => { if (!S) return; S.kameras = JSON.parse(e.data); SUCHE = null; if (!tippt() && page.id !== 'ansicht') render(); });
 // Geführte Einrichtung: Häkchen springen von selbst um, sobald sich etwas verbindet (nicht mitten im Tippen)
 for (const t of ['lumia', 'obs', 'quellen']) es.addEventListener(t, () => setTimeout(() => { if (S && page.id === 'anleitung' && !document.activeElement.matches('input:not([type=checkbox]),select')) render(); }, 50));
 es.addEventListener('lumia', e => { if (!S) return; S.status = JSON.parse(e.data); renderNavRuhig(); if (['start', 'lumia'].includes(page.id)) render(); });
@@ -1220,7 +1325,7 @@ es.addEventListener('hue', e => { if (!S) return; S.hue = JSON.parse(e.data); re
 es.addEventListener('dienste', e => { DIENSTE = JSON.parse(e.data); if (!S) return; renderNavRuhig(); if (page.id === 'dienste' && !document.activeElement.matches('input,select,textarea')) render(); });
 es.addEventListener('geschenke', e => { if (!S) return; GESCHENKE = JSON.parse(e.data); if (page.id === 'geschenke' && !document.activeElement.matches('input,select')) render(); });
 es.addEventListener('profil', async () => { if (!S) return; await reload(); renderNav(); });
-es.addEventListener('modus', e => { if (!S) return; S.modus = JSON.parse(e.data).modus; if (page.id === 'start') render(); });
+es.addEventListener('modus', e => { if (!S) return; const d = JSON.parse(e.data); S.modus = d.modus; S.spiel = (d.spiel && d.spiel.id) || ''; if (page.id === 'start') render(); });
 load();
 
 // ---------- Bildschirm-Ansicht: alle Einblendungen mit der Maus (oder dem Finger) schieben, drehen, vergrößern ----------
@@ -1252,7 +1357,7 @@ function anSchraeg(w, h, q) {
   return 'matrix3d(' + [t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, 1].join(',') + ')';
 }
 const anEckenGut = v => { const p = [[v[0], v[1]], [100 + v[2], v[3]], [100 + v[6], 100 + v[7]], [v[4], 100 + v[5]]]; return v.every(x => Math.abs(x) <= 200) && p.every((a, i) => { const b = p[(i + 1) % 4], c = p[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 320; }); };
-const AN_FENSTER = [['f1', 'Spielfenster', '🪟'], ['f2', 'Drucker-Kamera', '🖨️'], ['f3', 'Schreibtisch-Kamera', '🖥️'], ['mon', 'Wand-Monitor', '📺']];
+const AN_FENSTER = () => [['f1', 'Spielfenster', '🪟'], ['f2', kamLang(2), kam(2).ico], ['f3', kamLang(3), kam(3).ico], ['mon', 'Wand-Monitor', '📺']];
 const AN_OBS = { f1: 'spiel', f2: 'drucker', f3: 'schreibtisch', mon: 'monitor' };
 function ansichtPage(m) {
   const quer = AN.format === 'quer', W = quer ? 1920 : 1080, H = quer ? 1080 : 1920; let HI = null, api = null, liste = [], f = 1, zug = null; const boxen = {};
@@ -1265,7 +1370,7 @@ function ansichtPage(m) {
   const laufend = (S.obsStatus || {}).aktuell || '', szNamen = [...new Set([...((S.obsStatus || {}).szenen || []), ...S.szenenLagen.map(x => x.szene), AN.szene].filter(Boolean))], hatEigene = n => { const e = S.szenenLagen.find(x => x.szene === n); return !!e && Object.keys(e[AN.format] || {}).length > 0; };
   const szWahl = h('select', { id: 'anSzene', onchange: e => { AN.szene = e.target.value; AN.wahl = ''; AN.zurueck = []; render(); } }, h('option', { value: '' }, 'alle Szenen (allgemein)'), ...szNamen.map(n => h('option', { value: n, ...(n === AN.szene ? { selected: '' } : {}) }, n + (hatEigene(n) ? ' ●' : '') + (n === laufend ? ' – läuft gerade' : ''))));
   m.append(h('div', { class: 'row an-szene', style: 'gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px' }, h('b', {}, 'Fensterlage gilt für'), szWahl,
-    h('span', { class: 'hint', style: 'margin:0' }, !szNamen.length ? 'Sobald OBS verbunden ist, stehen hier deine Szenen.' : AN.szene ? 'Spielfenster, Drucker und Schreibtisch gelten jetzt nur, wenn OBS diese Szene zeigt. Was du nicht verschiebst, bleibt wie allgemein.' : '● = Szene mit eigener Fensterlage')));
+    h('span', { class: 'hint', style: 'margin:0' }, !szNamen.length ? 'Sobald OBS verbunden ist, stehen hier deine Szenen.' : AN.szene ? 'Die Lage der Fenster gilt jetzt nur, wenn OBS diese Szene zeigt. Was du nicht verschiebst, bleibt wie allgemein.' : '● = Szene mit eigener Fensterlage')));
   const sp = (S.spiele || []).find(x => x.id === S.spiel) || {};
   const buehne = h('div', { class: 'an-buehne ' + AN.format, tabindex: '0' }), flaeche = h('div', { class: 'an-flaeche' }), griffe = h('div', { class: 'an-griffe' }), linieX = h('i', { class: 'an-linie x' }), linieY = h('i', { class: 'an-linie y' });
   const rahmen = h('iframe', { src: '/quelle/vorne-' + AN.format + '?ansicht=1', title: 'Einblendungen', tabindex: '-1' }); rahmen.style.cssText = `width:${W}px;height:${H}px`;
@@ -1422,12 +1527,13 @@ function ansichtPage(m) {
   }
   function fensterFeld(x) {
     const id = x.id, mon = id === 'mon', H2 = S.hinten, quellen = String((S.obs.quellen || {})[AN_OBS[id]] || '').split('\n').filter(Boolean).join(' + ');
-    const kopf = [h('div', { class: 'an-live' }, h('b', {}, 'Jetzt im Stream'), liveKnopf(x, 'anLive')), ...obsZeile(id, quellen)];
-    if (mon) return h('div', { class: 'an-auftritt' }, ...kopf, h('button', { class: 'b', onclick: () => go('hinten', 'mon') }, 'Titel, Anzahl, Schrift …'));
+    const nr = id[1], name = /^f[23]$/.test(id) ? (() => { const i = h('input', { type: 'text', id: 'anKamera', maxlength: 24, value: kam(nr).name }); i.onchange = async () => { i.blur(); const r = await post('/api/kameras', { nr: Number(nr), name: i.value }), j = await r.json().catch(() => ({})); if (!r.ok) return toast(j.fehler || 'Das hat nicht geklappt', 'err'); S.kameras = j.kameras; for (const y of liste) if (y.id === id) y.name = kamLang(nr); toast('✓ Heißt jetzt überall „' + kam(nr).name + '“'); listeZeigen(); detailZeigen(); }; return h('label', {}, 'Name der Kamera', i); })() : null;
+    const kopf = [name, h('div', { class: 'an-live' }, h('b', {}, 'Jetzt im Stream'), liveKnopf(x, 'anLive')), ...obsZeile(id, quellen)];
+    if (mon) return h('div', { class: 'an-auftritt' }, ...kopf.filter(Boolean), h('button', { class: 'b', onclick: () => go('hinten', 'mon') }, 'Titel, Anzahl, Schrift …'));
     const F = SCHEMA.hinten, q = quer && H2[id + 'QuerEigen'] !== false ? 'Q' : '', farbe = n => { const i = h('input', { type: 'color', value: H2[id + 'Farbe' + n] || '#ffffff', 'aria-label': 'Rahmenfarbe ' + n }); i.oninput = () => HI.werte({ [id + 'Farbe' + n]: i.value }); i.onchange = () => { i.blur(); fensterSpeichern(id, { ['Farbe' + n]: i.value }); }; return i; };
     const rahmenAn = h('input', { type: 'checkbox', id: 'anRahmen' }); rahmenAn.checked = H2[id + 'Rahmen'] !== false; rahmenAn.onchange = () => { rahmenAn.blur(); fensterSpeichern(id, { Rahmen: rahmenAn.checked }); };
     const rund = h('input', { type: 'range', id: 'anRund', min: 0, max: 200, step: 1, value: num(H2[id + 'Rund'], 24) }); rund.oninput = () => HI.werte({ [id + 'Rund']: Number(rund.value) }); rund.onchange = () => { rund.blur(); fensterSpeichern(id, { Rund: Number(rund.value) }); };
-    return h('div', { class: 'an-auftritt' }, ...kopf,
+    return h('div', { class: 'an-auftritt' }, ...kopf.filter(Boolean),
       h('label', {}, 'Von selbst', waehler('anFWann', Object.entries(F[id + 'Wann'].options), H2[id + q + 'Wann'] || 'aus', v => fensterSpeichern(id, { Wann: v }))),
       h('label', {}, 'Form', waehler('anFormat', Object.entries(F[id + 'Format'].options).map(([v, t]) => [v, v === 'frei' ? 'frei' : t]), lageJetzt(id).format || 'frei', v => { wertSetzen(id, { ...lageJetzt(id), format: v }); tastFertig(); })),
       h('label', {}, 'Rahmen', h('span', { class: 'an-farben' }, rahmenAn, farbe(1), farbe(2), farbe(3))), h('label', {}, 'Ecken', rund), h('label', {}, 'Schild', h('button', { class: 'b', id: 'anZumSchild', onclick: () => waehlen('s' + id[1]) }, schildHat('s' + id[1]) ? 'Schild bearbeiten' : 'Schild anlegen')),
@@ -1461,7 +1567,7 @@ function ansichtPage(m) {
 
   AN.melden = () => { if (buehne.isConnected && api && !zug) { listeZeigen(); detailZeigen(); } };
   rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; HI = (hinter.contentWindow && hinter.contentWindow.MM_HINTEN) || null; if (!a || !HI) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
-    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER.flatMap(([id, name, ico]) => [{ id, name, ico }, ...(id === 'mon' ? [] : [{ id: 's' + id[1], name: 'Schild: ' + name, ico: '🪧' }])])]; HI.spiel(sp.id ? sp : null); AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])])); if (AN.zeigen) { AN.zeigen = false; const id = AN.wahl; if (!liste.some(x => x.id === id)) AN.wahl = ''; else AN.zu[AN.format][id] = false; }
+    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER().flatMap(([id, name, ico]) => [{ id, name, ico }, ...(id === 'mon' ? [] : [{ id: 's' + id[1], name: 'Schild: ' + name, ico: '🪧' }])])]; HI.spiel(sp.id ? sp : null); AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])])); if (AN.zeigen) { AN.zeigen = false; const id = AN.wahl; if (!liste.some(x => x.id === id)) AN.wahl = ''; else AN.zu[AN.format][id] = false; }
     for (const x of a.liste()) a.zeige(x.id, x.da && offen(x.id)); griffe.replaceChildren();
     for (const x of liste) {
       const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; if (x.id === 'mon') { const n = 'http://www.w3.org/2000/svg', v = document.createElementNS(n, 'svg'); v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('class', 'an-vier'); v.append(document.createElementNS(n, 'polygon')); b.classList.add('vier'); b.prepend(v, h('div', { class: 'an-probe' }, '🏆 Danke an euch!', h('br'), 'Anna · 5× Rose', h('br'), 'Ben · 100 Bits')); } b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));

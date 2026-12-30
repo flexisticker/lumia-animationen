@@ -91,6 +91,10 @@ body { font-family: 'Baloo 2', system-ui, sans-serif; --c1: #ff3d7f; --c2: #ffb3
 @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @keyframes dot { 0%,100% { opacity: .2; } 30% { opacity: 1; } }
 
+/* Alarme bleiben auch über einer Ansage zu sehen (BRB, Startet gleich …) */
+body.ansage-voll #fx, body.ansage-voll #clip.direkt { z-index: 6; }
+body.ansage-voll .lage[data-lage=name] { z-index: 7 !important; }
+
 /* StreamPrint (virtueller Bondrucker) */
 .sp { position: fixed; z-index: 2; opacity: 0; transform: translateY(3vh) scale(.96); transition: opacity .6s, transform .7s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
 .sp.show { opacity: 1; transform: none; }
@@ -270,7 +274,8 @@ body.quer .tafel { width: calc(min(33vw, 62vh) * var(--taS, 1)); } .tafel.show {
   background: linear-gradient(180deg, rgba(30,18,60,.86), rgba(12,8,30,.86)); border: .16em solid #ffc94d; }
 .silv-uhr b { font-variant-numeric: tabular-nums; color: #ffd76a; font-size: 1.25em; font-weight: 900; margin: 0 .1em; }
 .silv:is([data-art=gross], [data-art=zahl], [data-art=froh]) .silv-mitte { display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; inset: 0; }
-.silv[data-art=gross] .silv-mitte { inset: 19% 0 auto; } body.quer .silv[data-art=gross] .silv-mitte { inset: 21% 0 auto; }
+.silv[data-art=gross] .silv-mitte { inset: var(--siM, 20%) 0 auto; }
+body.silvgross :is(#ziel, #banner) { visibility: hidden; }
 .silv-mitte > div { color: #ffe9a8; background: linear-gradient(180deg, #fffbe6 12%, #ffd34d 48%, #e08a00 88%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 .03em 0 #4a2300) drop-shadow(0 .05em .1em rgba(0,0,0,.85)); line-height: 1.05; }
 .silv-zeile { font-size: min(4.6vh, 8vw); }
 .silv-sek { font-size: min(17vh, 34vw); font-variant-numeric: tabular-nums; animation: silvPuls .9s ease-out; }
@@ -358,45 +363,68 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
   const BEREICH = { vorne: 'vorne', hinten: 'hinten', aktion: 'aktion' }[ROLE];
   const handlers = {};
   const state = { modus: 'party' };
-  const post = (url, data) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(data) });
+  // Ein Tipp ohne Verbindung wird sofort abgelehnt und nie nachgeholt: sonst schaltet er Minuten später etwas um
+  let verbunden = true;
+  const KEIN_NETZ = 'Keine Verbindung zu Saugut Live, nichts passiert. Bitte noch einmal tippen, wenn sie wieder da ist.';
+  async function post(url, data) {
+    if (ROLE === 'aktion' && !verbunden) throw Object.assign(new Error(KEIN_NETZ), { netz: true });
+    const lang = /^(clip|dienste|startklar|mikro|fenster|monitor|szene|quelle)/.test((data || {}).id || '') || url === '/api/modus';
+    try { return await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(data), signal: AbortSignal.timeout(lang ? 30000 : 8000) }); }
+    catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'Saugut Live hat nicht geantwortet. Bitte nachsehen, ob es geklappt hat.' : KEIN_NETZ), { netz: true }); }
+  }
+  async function antwort(r) { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.fehler || (r.status === 401 ? 'Bitte die Seite neu öffnen und die PIN eingeben.' : 'Das hat nicht geklappt.')); return d; }
   window.Overlay = {
     data: {},
     on(ev, cb) { (handlers[ev] ||= []).push(cb); },
-    async callCommand(cmd, vars) { const r = await post('/api/aktion', JSON.parse(vars.aktion)); if (!r.ok) throw new Error('Fehler'); return r.json().catch(() => ({})); },
+    async callCommand(cmd, vars) { return antwort(await post('/api/aktion', JSON.parse(vars.aktion))); },
     async getVariable(name) { return name === 'mm_modus' ? state.modus : null; },
     async setVariable(name, value) {
       if (name === 'mm_modus' || name === 'mm_spiel') {
         const r = await post('/api/modus', name === 'mm_modus' ? { modus: value } : { modus: 'zocken', spiel: value });
-        if (!r.ok) throw new Error('Fehler'); return (await r.json()).obs || '';
+        return (await antwort(r)).obs || '';
       }
-      if (name === 'mm_musik') { const r = await post('/api/musik', value); if (!r.ok) throw new Error('Fehler'); }
-      if (name === 'mm_profil') { const r = await post('/api/profil', { profil: value }); if (!r.ok) throw new Error('Fehler'); }
+      if (name === 'mm_musik') await antwort(await post('/api/musik', value));
+      if (name === 'mm_profil') await antwort(await post('/api/profil', { profil: value }));
     },
     async saveStorage() {}, async getStorage() { return null; }, async deleteStorage() {},
   };
   const emit = (ev, d) => (handlers[ev] || []).forEach(cb => { try { cb(d); } catch (e) { console.error(e); } });
+  // Neu laden nur, wenn das Programm antwortet, sonst stünde in OBS oder am Tablet eine Fehlerseite
+  const neuLaden = async () => { try { const r = await fetch('/api/deck', { cache: 'no-store', signal: AbortSignal.timeout(3000) }); if (r.ok || r.status === 401) return location.reload(); } catch (e) {} setTimeout(neuLaden, 2000); };
   window.MM_START = async function (start) {
-    const s = await (await fetch('/api/settings', { cache: 'no-store' })).json();
-    Overlay.data = s[BEREICH] || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
+    // Beim Anschalten von PC und Tablet ist das Programm oft noch nicht da: weiter versuchen statt leerer Seite
+    let s = null; while (!s) { try { const r = await fetch('/api/settings', { cache: 'no-store' }); if (r.status === 401) return location.reload(); s = await r.json(); } catch (e) { if (ROLE === 'aktion' && !document.getElementById('warteAuf')) { const w = document.createElement('p'); w.id = 'warteAuf'; w.textContent = 'Warte auf Saugut Live …'; w.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#120c1f;color:#fff;font:700 24px system-ui;z-index:99'; document.body.append(w); } await new Promise(f => setTimeout(f, 2000)); } }
+    { const w = document.getElementById('warteAuf'); if (w) w.remove(); } window.MM_ANSAGE = s.ansage || null; window.MM_TON = s.ton || null; window.MM_LAUT = { lautstaerke: (s.vorne || {}).lautstaerke ?? 80, ttsLautstaerke: (s.vorne || {}).ttsLautstaerke ?? 100 }; window.MM_ABLAUF = s.ablauf || null; window.MM_KANAL = s.kanal || '';
+    Overlay.data = s[BEREICH] || {}; window.MM_KAMERAS = s.kameras || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
     start(); if (ANSICHT) return;
     let busy = () => window.MM && window.MM.busy && window.MM.busy();
-    function connect() {
+    let quelle = null, zuletzt = Date.now(), warteT = null;
+    const melde = an => { if (verbunden === an) return; verbunden = an; emit('verbindung', an); };
+    // Tote Leitung erkennen (WLAN weg, Tablet hat geschlafen): der Server schickt alle 15 s ein Lebenszeichen
+    const pruefen = () => { if (Date.now() - zuletzt > 45000) { zuletzt = Date.now(); melde(false); connect(); } };
+    setInterval(pruefen, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - zuletzt > 20000) { zuletzt = Date.now(); connect(); } });
+    function connect() { clearTimeout(warteT); if (quelle) quelle.close();
       const fmt = /-quer\b/.test(location.pathname) ? 'quer' : /-hoch\b/.test(location.pathname) ? 'hoch' : (innerWidth > innerHeight ? 'quer' : 'hoch');
-      const es = new EventSource('/api/events?rolle=' + ROLE + '&format=' + fmt + '&pfad=' + encodeURIComponent(location.pathname) + '&w=' + innerWidth + '&h=' + innerHeight);
+      const es = quelle = new EventSource('/api/events?rolle=' + ROLE + '&format=' + fmt + '&pfad=' + encodeURIComponent(location.pathname) + '&w=' + innerWidth + '&h=' + innerHeight);
+      es.addEventListener('puls', () => { zuletzt = Date.now(); });
       const modusMsg = d => { state.modus = d.modus; emit('overlaycontent', { content: 'spiel:' + JSON.stringify(d.spiel || null) }); emit('overlaycontent', { content: 'modus:' + state.modus }); };
       const musikMsg = m => { if (!m) return; window.MM_MUSIK = m; emit('overlaycontent', { content: 'musik:' + JSON.stringify(m) }); };
-      es.addEventListener('hallo', e => { const d = JSON.parse(e.data);
+      es.addEventListener('hallo', e => { zuletzt = Date.now(); const d = JSON.parse(e.data); melde(true);
         // Neuer Programmstand (Update) → Seite neu laden, sobald nichts läuft (sonst lief alter Code weiter, bis man in OBS neu lädt)
-        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : location.reload()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'flage:' + JSON.stringify(d.fensterlage || {}) }); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+        if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) { const neu = () => (busy() ? setTimeout(neu, 500) : neuLaden()); return neu(); } window.MM_STAND = d.stand; } modusMsg(d); musikMsg(d.musik); emit('overlaycontent', { content: 'flage:' + JSON.stringify(d.fensterlage || {}) }); emit('overlaycontent', { content: 'fenster:' + JSON.stringify(d.fenster || {}) }); emit('letzte', { liste: d.letzte || [], monitor: d.monitor }); emit('overlaycontent', { content: JSON.stringify({ id: 'logo', an: !d.logoAus }) }); emit('overlaycontent', { content: JSON.stringify({ id: 'ruhe', an: !d.ruheAus }) }); for (const id of ['chat', 'streamprint']) emit('overlaycontent', { content: JSON.stringify({ id, an: d.zwang ? d.zwang[id] ?? null : null }) }); if (d.silvester) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'silvester', ...d.silvester }) }); if (d.ziel) { window.MM_ZIEL = d.ziel; emit('overlaycontent', { content: 'ziel:' + JSON.stringify(d.ziel) }); } });
+      // Nach jedem (Neu-)Verbinden der komplette Stand, nichts bleibt auf dem Bild von vorhin stehen
+      es.addEventListener('hallo', e => { const d = JSON.parse(e.data); emit('overlaycontent', { content: 'ansage:' + JSON.stringify(d.ansage || { id: '' }) }); emit('ansage', d.ansage || { id: '' }); if (ROLE !== 'aktion') return;
+        if (d.sicht) { window.MM_FENSTER = d.sicht; emit('fenster', d.sicht); } if (d.obskurz) { window.MM_OBS = d.obskurz; emit('obs', d.obskurz); } for (const k of ['lumia', 'quellen', 'clip', 'ton', 'laut', 'ablauf', 'reihe']) if (d[k]) emit(k, d[k]); emit('neuverbunden'); });
+      for (const k of ['ansage', 'ton', 'laut', 'ablauf', 'reihe']) es.addEventListener(k, e => emit(k, JSON.parse(e.data)));
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).discord; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'discord', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
-      if (ROLE === 'aktion') es.addEventListener('eigene', () => location.reload());   // neuer eigener Sound oder eigene Musik
+      if (ROLE === 'aktion') for (const k of ['eigene', 'kameras']) es.addEventListener(k, () => ruhigNeu());   // neuer eigener Sound oder eigene Musik
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
@@ -415,16 +443,19 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
       es.addEventListener('quellen', e => emit('quellen', JSON.parse(e.data)));
       es.addEventListener('aktion', e => emit('overlaycontent', { content: JSON.stringify(JSON.parse(e.data)) }));
       es.addEventListener('modus', e => modusMsg(JSON.parse(e.data)));
-      es.addEventListener('spiele', () => { if (ROLE === 'aktion') setTimeout(() => location.reload(), 300); });
+      es.addEventListener('spiele', () => { if (ROLE === 'aktion') ruhigNeu(); });
       es.addEventListener('settings', e => {
         const d = JSON.parse(e.data); if (d.bereich !== BEREICH) return;
         // Neue Einstellungen: Seite neu laden, sobald gerade nichts läuft
-        const reload = () => (busy() ? setTimeout(reload, 500) : location.reload());
+        if (ROLE === 'aktion') return ruhigNeu(); const reload = () => (busy() ? setTimeout(reload, 500) : neuLaden());
         setTimeout(reload, 150);
       });
-      es.onerror = () => { es.close(); setTimeout(connect, 3000); };
+      es.onerror = () => { if (quelle !== es) return; es.close(); melde(false); clearTimeout(warteT); warteT = setTimeout(connect, 3000); };
     }
     connect();
+    // Tablet: neu laden erst, wenn 2,5 s niemand etwas angetippt hat und kein Eingabefeld offen ist
+    let finger = 0, neuT = null; addEventListener('pointerdown', () => { finger = Date.now(); }, true); addEventListener('keydown', () => { finger = Date.now(); }, true);
+    function ruhigNeu() { clearTimeout(neuT); const a = document.activeElement; neuT = setTimeout(() => ((a && a === document.activeElement && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range' && a.value) || Date.now() - finger < 2500 || busy() ? ruhigNeu() : neuLaden()), 400); }
   };
 })();
 </script>
@@ -646,7 +677,7 @@ function enqueue(item) {
     if ((queue[k].prio || 0) > (item.prio || 0)) { ausgang = 'Warteschlange war voll'; return; } const [raus] = queue.splice(k, 1); alarmMelden(raus.pid, 'Warteschlange war voll');
   }
   let platz = queue.length; while (platz > 0 && (queue[platz - 1].prio || 0) < (item.prio || 0)) platz--;   // große Alarme zuerst
-  queue.splice(platz, 0, item); stimmeVorbereiten(item);
+  queue.splice(platz, 0, item); stimmeVorbereiten(item); reiheMelden();
   if (!playing) next();
 }
 
@@ -668,10 +699,22 @@ function filmEnde(still) {
   if (u) setTimeout(() => { if (v.src === u) { v.removeAttribute('src'); v.load(); } URL.revokeObjectURL(u); }, 600);
   if (lief && !still && !playing) next();
 }
+// Tablet: was läuft gerade, wie viele warten (hoch und quer melden sich beide)
+const itemNr = x => (x ? x.pid || (x.anim.id + '|' + (x.user || '')) : ''); let reiheT = null, reiheAlt = '';
+function reiheMelden() {
+  if (!window.MM_START || IN_ANSICHT) return; clearTimeout(reiheT);
+  reiheT = setTimeout(() => { const d = { format: FORMAT, laeuft: playing ? { nr: itemNr(playing), name: playing.user || playing.anim.label || '', text: playing.text || '' } : null, warten: queue.length }, t = JSON.stringify(d); if (t === reiheAlt) return; reiheAlt = t;
+    try { fetch('/api/reihe', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: t }).catch(() => {}); } catch (e) {} }, 150);
+}
+// „Überspringen“ am Tablet: nur diesen einen Alarm beenden, der Rest der Reihe bleibt
+function alarmWeiter(nr) {
+  if (playing && itemNr(playing) === nr) { const p = playing; p.folge = null; stopNow(p); speechQueue.length = 0; speech.pause(); speaking = false; if (p.effekt) effektStart('aus'); reiheMelden(); setTimeout(next, 200); return; }
+  const i = queue.findIndex(q => itemNr(q) === nr); if (i >= 0) { queue.splice(i, 1); reiheMelden(); }   // dieses Format hängt etwas hinterher
+}
 function next() {
   if (film.an) return;        // Werbefilm läuft: Alarme warten, danach geht es weiter
   if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
-  playing = queue.shift() || null;
+  playing = queue.shift() || null; reiheMelden();
   if (!playing) return;
   const item = playing; if (item.pid) { if (item.pid === alarmPid) ausgang = 'gezeigt'; else alarmMelden(item.pid, 'gezeigt'); }
   if (PROBE) PROBE.gespielt.push({ a: item.anim.id, u: item.user, t: item.text, tts: item.alert || item.ttsEigen ? ttsText(item) : '', st: item.stimme || 'gut', ef: item.effekt && item.effekt[0] });
@@ -915,13 +958,13 @@ function zuschauerAlarm(data, s) {
 
 // ---------- Ereignisse aus Lumia ----------
 const TEXT = {
-  'tiktok-follower': ['folgen', 'folgt jetzt!'],
-  'tiktok-share': ['teilen', 'hat das Live geteilt!'],
-  'tiktok-superFan': ['superfan', 'ist jetzt Superfan!'],
+  'tiktok-follower': ['folgen', 'folgt jetzt!', 'ttTextFolgen'],
+  'tiktok-share': ['teilen', 'hat das Live geteilt!', 'ttTextTeilen'],
+  'tiktok-superFan': ['superfan', 'ist jetzt Superfan!', 'ttTextSuperfan'],
   'tiktok-superFanBox': ['superfan', 'öffnet eine Superfan-Box!'],
-  'tiktok-treasureChest': ['schatzkiste', 'wirft eine Schatzkiste!'],
-  'tiktok-totalLikes': ['likeziel', 'Like-Ziel erreicht!'],
-  'tiktok-battleEnd': ['battle-sieg', 'Battle vorbei!'],
+  'tiktok-treasureChest': ['schatzkiste', 'wirft eine Schatzkiste!', 'ttTextKiste'],
+  'tiktok-totalLikes': ['likeziel', 'Like-Ziel erreicht!', 'ttTextZiel'],
+  'tiktok-battleEnd': ['battle-sieg', 'Battle vorbei!', 'ttTextBattle'],
 };
 function twitchAlert(data, s) {
   const dyn = data.dynamic || {};
@@ -1023,7 +1066,7 @@ function alarmAuswerten(data) {
     return;
   }
   const t = TEXT[data.alert];
-  if (t) alarm({ anim: entryById(t[0]), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: t[1], plattform: 'tiktok', alert: data.alert }, data);
+  if (t) alarm({ anim: entryById(t[0]), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: String(D[t[2]] || '').trim() || t[1], plattform: 'tiktok', alert: data.alert }, data);
 }
 
 // Aktionsknöpfe (Aktionszentrale, Lumia-Befehl „Overlay: Inhalt senden“ oder MCP): Inhalt = Animations-ID,
@@ -1042,7 +1085,8 @@ function handleContent(raw) {
   // Chat/Bondrucker: an = true/false erzwingt, null = wie eingestellt; ohne Angabe (alte Lumia-Steuerung) = umschalten
   if (c.id === 'chat') { chatZwang = c.an === undefined ? !chatBox.classList.contains('show') : c.an; chatUpdate(); return; }
   if (c.id === 'streamprint') { spZwang = c.an === undefined ? !spManual : c.an; if (c.an === undefined) spManual = !spManual; spUpdate(); return; }
-  if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
+  if (String(raw).startsWith('ansage:')) { try { ansageStand(JSON.parse(String(raw).slice(7))); } catch (e) {} return; }
+  if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6), c.rest); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
   if (c.id === 'abspann') { abspannZeigen(true, c.titel); return; }
   // Ankündigung fürs Teilen – Schatzkiste und Geschenketüte selbst startet Michael in TikTok, dafür gibt es keine Schnittstelle
@@ -1141,10 +1185,21 @@ function sceneGame(id) {
   const eigen = sp && (id === 'start' ? sp.start : id === 'ende' ? sp.ende : '');
   return eigen || '';
 }
-function showScene(id) {
-  clearTimeout(sceneTimer);
+let ansageJetzt = '';   // welche Ansage steht gerade
+// Nach dem Verbinden: der Server weiß, ob gerade eine Ansage läuft (OBS lädt die Quelle auch mal mitten in der Pause neu)
+function ansageStand(a) {
+  if (a && a.id) { if (a.id !== ansageJetzt) _showScene(a.id, a.rest); else if (a.rest !== null && a.rest !== undefined) uhrStart(a.rest); }
+  else if (ansageJetzt) showScene('aus');
+}
+function uhrStart(ms) {
+  clearInterval(countdown); const ende = Date.now() + ms, uhr = document.getElementById('sceneUhr');
+  const tick = () => { const r = Math.max(0, Math.round((ende - Date.now()) / 1000)); uhr.textContent = r ? Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : 'gleich!'; if (!r) clearInterval(countdown); };
+  tick(); countdown = setInterval(tick, 1000);
+}
+function showScene(id, rest) {
+  clearTimeout(sceneTimer); ansageJetzt = SCENES[id] && id !== 'weiter' ? id : '';
   if (id === 'ende' && D.abspannAn !== false) abspannZeigen(false); else abspannWeg();
-  if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
+  if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); document.body.classList.remove('ansage-voll'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
   const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Micha’s Saugut Live').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
@@ -1153,12 +1208,9 @@ function showScene(id) {
   if (!secs) { const d = document.createElement('span'); d.className = 'dots'; d.innerHTML = '<span>.</span><span>.</span><span>.</span>'; subEl.append(d); }
   // Countdown bei BRB (Minuten aus den Einstellungen, 0 = aus)
   clearInterval(countdown); document.getElementById('sceneUhr').textContent = '';
-  const min = id === 'brb' ? num(D.szeneBrbMinuten, 0) : 0;
-  if (min > 0) { const ende = Date.now() + min * 60000, uhr = document.getElementById('sceneUhr');
-    const tick = () => { const r = Math.max(0, Math.round((ende - Date.now()) / 1000)); uhr.textContent = r ? Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : 'gleich!'; if (!r) clearInterval(countdown); };
-    tick(); countdown = setInterval(tick, 1000); }
+  const min = id === 'brb' ? num(D.szeneBrbMinuten, 0) : 0; if (rest > 0 || min > 0) uhrStart(rest > 0 ? rest : rest === 0 ? 0 : min * 60000);
   scene.classList.toggle('dim', on('szeneAbdunkeln') && !secs);
-  scene.classList.add('show'); bannerHype();
+  scene.classList.add('show'); document.body.classList.toggle('ansage-voll', scene.classList.contains('voll') || scene.classList.contains('dim')); bannerHype();
   if (id === 'weiter') likeBurst(40);
   if (secs) sceneTimer = setTimeout(() => scene.classList.remove('show'), secs * 1000);
 }
@@ -1257,9 +1309,9 @@ likeBurst = function (count, echt) {
   _likeBurst(count, echt);
 };
 const _showScene = showScene;
-showScene = function (id) {
+showScene = function (id, rest) {
   if (id !== 'aus') sfx(D['sound_' + id], D.szeneSoundLaut);
-  _showScene(id);
+  _showScene(id, rest);
 };
 window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
 
@@ -1268,6 +1320,12 @@ window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
 function zielHoehe() {
   const std = FORMAT === 'quer' ? 16 : 14, y = num(FORMAT === 'quer' ? D.zielQY : D.zielY, std);
   return mitLogo && y === std && !lageVon('logo') ? Math.max(y, num(D.logoY, 2) + num(D.logoGroesse, 18) + num(D.bannerGroesse, 7) / 2 + 6) : y;
+}
+// Die kleine Silvester-Uhr sitzt unter Logo, Slogans und Tagesziel, solange ihre Höhe nicht verstellt wurde
+function silvHoehe() {
+  const quer = FORMAT === 'quer', std = quer ? 24 : 21.5, y = num(quer ? D.silvQY : D.silvY, std); if (y !== std) return y;
+  const g = num(quer ? D.zielQGroesse : D.zielGroesse, 100) / 100;
+  return Math.max(y, lageVon('ziel') ? 0 : zielHoehe() + (quer ? 10.5 : 7.5) * g);
 }
 const zielBox = document.getElementById('ziel'), zD = (k, d) => D[(FORMAT === 'quer' ? 'zielQ' : 'ziel') + k] ?? d;   // je Format eigenes Ziel
 {
@@ -1396,7 +1454,8 @@ function extraZeigen(x) {
   if (x.typ === 'rakete') { for (let i = 0; i < Math.min(5, x.n || 1); i++) setTimeout(() => fwRakete(i ? '' : x.name, true), i * 380); return; }
   if (x.typ === 'orakel') return orakelZeigen(x);
   if (x.typ === 'film') return x.an ? filmStart(x) : filmEnde();
-  if (x.typ === 'stopp') { filmEnde(); radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'stopp') { filmEnde(); radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); reiheMelden(); return; }
+  if (x.typ === 'weiter') return alarmWeiter(x.nr);
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 
@@ -1509,7 +1568,7 @@ function fwMalen(dt) {
 // Der Server schickt die Restzeit (nicht die Uhrzeit) – so ist egal, ob die Uhr des Stream-PCs falsch geht.
 var silv = { phase: 'aus' }, silvAlt = '';
 const silvBox = document.getElementById('silv'), silvUhrEl = silvBox.querySelector('.silv-uhr'), silvMitte = silvBox.querySelector('.silv-mitte'), silvBlitz = silvBox.querySelector('.silv-blitz');
-{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', num(D['silv' + q + 'Y'], q ? 24 : 21.5) + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
+{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', silvHoehe() + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
 function silvRest() { return silv.phase === 'zeit' ? silv.ende - performance.now() : Infinity; }
 function silvPhaseJetzt() { return silv.phase; }
 function silvSperre() { return silvRest() < 11500 || (silv.phase === 'froh' && performance.now() < silv.start + 9000); }
@@ -1525,7 +1584,7 @@ function silvTick() {
   if (silv.phase === 'froh') { if (jetzt > silv.start + silv.ms) silv = { phase: 'aus' }; else stand = 'froh'; }
   else if (silv.phase === 'zeit') { const s = Math.max(0, Math.ceil(r / 1000)); stand = r <= 0 ? 'null' : s <= 10 ? 'zahl' + s : s <= 60 ? 'gross' + s : 'uhr' + s; }
   if (stand === silvAlt) return; const vorher = silvAlt; silvAlt = stand; if (stand === 'null') return;   // die Null meldet der Server – Licht, Musik und Bild gehen zusammen los
-  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art;
+  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art; document.body.classList.toggle('silvgross', art === 'gross' || art === 'zahl' || art === 'froh'); silvBox.style.setProperty('--siM', (mitLogo && !lageVon('logo') ? Math.max(21, num(D.logoY, 2) + num(D.logoGroesse, 18) + 2) : 20) + '%');
   if (art === 'uhr') { const h = Math.floor(n / 3600), z = x => String(x).padStart(2, '0'), zeit = (h ? h + ':' : '') + z(Math.floor(n / 60) % 60) + ':' + z(n % 60), [vor, nach] = String(D.silvText || 'Noch {ZEIT} bis {JAHR}').replace('{JAHR}', silv.jahr).split('{ZEIT}');
     silvUhrEl.replaceChildren(document.createTextNode('🎆 ' + (vor || '')), el('b', '', zeit), document.createTextNode(nach || '')); }
   else if (art === 'gross') { silvMitte.replaceChildren(el('div', 'silv-zeile', silv.jahr + ' beginnt in'), el('div', 'silv-sek', String(n))); }
@@ -1695,7 +1754,7 @@ var LAGEN = {
   rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
   wunsch: { name: 'Musikwunsch', ico: '🎵', el: '#wunsch', mess: '#wunsch', selten: 1, anker: () => [lgn('wunschX', 'wunschQX', qq ? 82 : 50), lgn('wunschY', 'wunschQY', 30)] },
   abspann: { name: 'Abspann (Unterstützer)', ico: '🏆', el: '#abspann', mess: '#abspann', selten: 1, anker: () => [50, lgn('abspannY', 'abspannQY', qq ? 74 : 72)] },
-  silv: { name: 'Silvester-Uhr', ico: '🎆', el: '.silv-uhr', mess: '.silv-uhr', selten: 1, anker: () => [lgn('silvX', 'silvQX', 50), lgn('silvY', 'silvQY', qq ? 24 : 21.5)] },
+  silv: { name: 'Silvester-Uhr', ico: '🎆', el: '.silv-uhr', mess: '.silv-uhr', selten: 1, anker: () => [lgn('silvX', 'silvQX', 50), silvHoehe()] },
   orakel: { name: 'Orakel', ico: '🔮', el: '#orakel', mess: '#orakel', selten: 1, anker: () => [50, 42] },
 };
 { const p = el('div', 'lage'); p.id = 'likeplatz'; p.style.zIndex = 30; document.body.append(p); }

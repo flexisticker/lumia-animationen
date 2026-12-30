@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const R = new URL('..', import.meta.url).pathname;
 const read = p => fs.readFileSync(R + p, 'utf8');
 const list = JSON.parse(read('animationen.json')).liste;
-const GROUP = { twitch: 'Twitch', youtube: 'YouTube', geschenk: 'Geschenke', stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', knopf: 'Aktionsknöpfe', weihnachten: 'Weihnachts-Alerts', likestufen: 'Like-Stufen' };
+const GROUP = { twitch: 'Twitch', youtube: 'YouTube', geschenk: 'Geschenke', stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', knopf: 'Aktionsknöpfe', weihnachten: 'Weihnachts-Alarme', likestufen: 'Like-Stufen' };
 const LABEL = {
   rose: 'Rose', gg: 'GG', tiktok: 'TikTok', fingerherz: 'Fingerherz', teamherz: 'Teamherz', donut: 'Donut', parfuem: 'Parfüm',
   handherzen: 'Hand-Herzen', sonnenbrille: 'Sonnenbrille', kanone: 'Konfetti-Kanone', corgi: 'Corgi', kueken: 'Küken',
@@ -37,12 +37,12 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', zuschauer: 'Zuschauer-Marken (mehr als 10, 25, 50, 100)', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alerts', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', discord: 'Discord', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alarme', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', discord: 'Discord', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
 add('leistungSparen', { type: 'checkbox', label: 'Leistungsmodus (keine dauernd bewegten Farbverläufe/Leuchtrahmen – flüssiger im Live)', value: true, ...vis('allgemein') });
-add('zockRuhe', { type: 'checkbox', label: 'Beim Zocken ruhig: Logo/Banner bewegen sich nicht, solange kein Alert läuft (entlastet OBS, wenn das Spiel die Grafikkarte auslastet)', value: true, ...vis('allgemein') });
+add('zockRuhe', { type: 'checkbox', label: 'Beim Zocken ruhig: Logo/Banner bewegen sich nicht, solange kein Alarm läuft (entlastet OBS, wenn das Spiel die Grafikkarte auslastet)', value: true, ...vis('allgemein') });
 add('alphaVideos', { type: 'checkbox', label: 'Fertig freigestellte Videos verwenden (flüssiger im Live; „Schwarz entfernen“ gilt dann nur für eigene Videos)', value: true, ...vis('allgemein') });
 add('schwarzStaerke', { type: 'slider', label: 'Schwarz entfernen – Stärke', value: 12, options: { min: 0, max: 60, step: 1 }, ...vis('allgemein') });
 add('minMuenzen', { type: 'number', label: 'Geschenke erst ab … Münzen zeigen', value: 1, ...vis('allgemein') });
@@ -60,7 +60,7 @@ add('logoGroesse', { type: 'slider', label: 'Logo-Größe (Höhe)', value: 18, o
 add('logoX', { type: 'slider', label: 'Logo waagrecht', value: 50, options: { min: 5, max: 95, step: 0.5, suffix: ' %' }, ...vis('banner') });
 add('logoY', { type: 'slider', label: 'Logo Abstand von oben', value: 2, options: { min: 0, max: 70, step: 0.5, suffix: ' vh' }, ...vis('banner') });
 add('logoSlogans', { type: 'checkbox', label: 'Slogans unter dem Logo zeigen', value: true, ...vis('banner') });
-add('logoHype', { type: 'checkbox', label: 'Logo hüpft bei Alerts', value: true, ...vis('banner') });
+add('logoHype', { type: 'checkbox', label: 'Logo hüpft bei Alarmen', value: true, ...vis('banner') });
 add('bannerGroesse', { type: 'slider', label: 'Banner-Größe', value: 7, options: { min: 3, max: 14, step: 0.5, suffix: ' vh' }, ...vis('banner') });
 add('bannerAbstand', { type: 'slider', label: 'Abstand von oben', value: 3, options: { min: 0, max: 30, step: 0.5, suffix: ' vh' }, ...vis('banner') });
 add('bannerFarbe1', { type: 'colorpicker', label: 'Farbe 1', value: '#ff3d7f', ...vis('banner') });
@@ -105,7 +105,7 @@ add('anzeigeSekunden', { type: 'number', label: 'Dauer ohne Video (Sekunden)', v
   const P = (min, max) => ({ type: 'slider', options: { min, max, step: 0.5, suffix: ' %' }, ...vis('lage') });
   const G = { type: 'slider', options: { min: 40, max: 200, step: 5, suffix: ' %' }, ...vis('lage') };
   for (const [fmt, q, tx] of [['hoch', '', 'Hochkant'], ['quer', 'Q', 'Quer']]) {
-    add('name' + q + 'X', { ...P(5, 95), label: `${tx} · Namenskarte (Alerts): von links`, value: 50 });
+    add('name' + q + 'X', { ...P(5, 95), label: `${tx} · Namenskarte (Alarme): von links`, value: 50 });
     add(q ? 'nameQY' : 'namePosition', { ...P(5, 95), label: `${tx} · Namenskarte: von oben`, value: 62 });
     add('name' + q + 'Groesse', { ...G, label: `${tx} · Namenskarte: Größe`, value: 100 });
     add('likeTag' + q + 'X', { ...P(5, 95), label: `${tx} · Like-Schild („Name +5 ❤“): von links`, value: q ? 88 : 82 });
@@ -376,8 +376,10 @@ add('ytScEpisch', { type: 'number', label: 'Super Chat: Stufe episch ab … €'
 add('ytNachricht', { type: 'checkbox', label: 'Super-Chat-Nachricht unter dem Namen zeigen', value: true, ...vis('youtube') });
 add('knopfModus', { type: 'dropdown', label: 'Knopf drücken, während etwas läuft', value: 'knopf', options: {
   knopf: 'Knopf-Animation abbrechen und neu starten (Geschenke laufen zu Ende)', alles: 'Alles sofort abbrechen und neu starten', anstellen: 'Hinten anstellen (wie früher)' }, ...vis('knopf') });
-add('weihnachtAlerts', { type: 'dropdown', label: 'Weihnachts-Alerts verwenden (ersetzt Neuer Follower – auch Twitch –, Live geteilt, Superfan, Like-Ziel und kleine Geschenke; Geschenke mit eigener Animation bleiben)', value: 'thema', options: {
+add('weihnachtAlerts', { type: 'dropdown', label: 'Weihnachts-Alarme verwenden (ersetzt Neuer Follower – auch Twitch –, Live geteilt, Superfan, Like-Ziel und kleine Geschenke; Geschenke mit eigener Animation bleiben)', value: 'thema', options: {
   thema: 'Automatisch, wenn „Weihnachts-Stream“ läuft', immer: 'Immer (ganze Adventszeit)', aus: 'Nie' }, ...vis('weihnachten') });
+for (const [k, l, v] of [['Folgen', 'Neuer Follower', 'folgt jetzt!'], ['Teilen', 'Live geteilt', 'hat das Live geteilt!'], ['Superfan', 'Superfan', 'ist jetzt Superfan!'], ['Kiste', 'Schatzkiste', 'wirft eine Schatzkiste!'], ['Ziel', 'Like-Ziel von TikTok', 'Like-Ziel erreicht!'], ['Battle', 'Battle vorbei', 'Battle vorbei!']])
+  add('ttText' + k, { type: 'input', label: `Text im Bild: ${l}`, value: v, ...vis('ereignis') });
 for (const a of items) {
   add('an_' + a.id, { type: 'checkbox', label: `${a.label}: an`, value: true, ...vis(a.gruppe) });
   add('v_' + a.id, { type: 'videoupload', label: `${a.label}: eigenes Video${a.quer ? ' (hochkant)' : ''}`, value: '', accept: 'video/mp4,video/webm', ...vis(a.gruppe) });

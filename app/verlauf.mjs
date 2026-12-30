@@ -2,6 +2,21 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.15.0', datum: '2026-12-30', titel: 'Alles vom Tablet aus steuern', punkte: [
+    ['neu', 'Stream beginnen und beenden am Tablet (Reiter „Ansagen“). Zwei Sekunden halten, dann hast du noch drei Sekunden zum Abbrechen. Das gilt für den Stream in OBS, TikTok startest du weiter dort.'],
+    ['neu', 'Mikrofon stumm schalten mit einem Tipp, am Tablet und auf dem Stream Deck. Lautstärken von Musik, Alarmen und OBS-Tonquellen stellst du ebenfalls hier ein.'],
+    ['neu', 'Stream-Titel und Kategorie bei Twitch ändern, dazu Umfragen, Raids und Marker. Der Titel bei YouTube folgt. Dafür Twitch einmal neu verbinden: Studio → Moderation → „Trennen“, dann „Verbinden“.'],
+    ['neu', 'Jeder Hintergrund kann seinen eigenen Stream-Titel haben. Beim Wechsel fragt das Tablet, ob es ihn setzen soll.'],
+    ['neu', 'Das Tablet zeigt, welche Ansage läuft, welcher Alarm gerade dran ist und wie viele warten. „Überspringen“ holt den nächsten.'],
+    ['neu', 'Warnung, wenn der Stream stockt, mit der wahrscheinlichen Ursache. Nach dem Stream gibt es eine kurze Zusammenfassung.'],
+    ['neu', 'Studio: „Rückgängig“ nach jeder Änderung (auch mit Strg+Z), QR-Code zum Verbinden von Tablet und Handy, Kameras frei benennen.'],
+    ['besser', 'Die Suche im Studio versteht mehr Wörter und findet auch Spiele und Geschenke. Klappt das Speichern nicht, siehst du es sofort.'],
+    ['besser', 'Die Startklar-Prüfung hat Knöpfe zum Beheben und warnt bei stummem Mikrofon und vergessener Ansage.'],
+    ['besser', 'Heikle Knöpfe wie der Silvester-Countdown brauchen am Tablet zwei Tipps.'],
+    ['neu', 'Stream Deck 1.7 mit Tasten für Mikrofon, Lautstärke, Quellen und Kanal. „Startklar?“ liegt jetzt unter „Mehr“. Bitte im Studio neu herunterladen und installieren.'],
+    ['behoben', 'Tablet und OBS-Quellen blieben manchmal auf einer Fehlerseite stehen, wenn das Programm neu startete.'],
+    ['behoben', 'Die Silvester-Uhr lag über Logo und Slogan.'],
+  ] },
   { version: '2.14.0', datum: '2026-12-30', titel: 'Quelle im Fenster auswählen', punkte: [
     ['neu', 'Sind einem Fenster mehrere OBS-Quellen zugeordnet, stehen sie am Tablet unter „Kameras & Fenster“, sobald das Fenster offen ist. Antippen zeigt nur diese Quelle, nochmal antippen schaltet sie aus. Geht für Spielfenster, Drucker- und Schreibtisch-Kamera.'],
     ['behoben', 'Zuschau-Serie auf Twitch: Es wurden die Kanalpunkte statt der Anzahl der Streams angezeigt.'],

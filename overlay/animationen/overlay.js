@@ -214,7 +214,7 @@ function enqueue(item) {
     if ((queue[k].prio || 0) > (item.prio || 0)) { ausgang = 'Warteschlange war voll'; return; } const [raus] = queue.splice(k, 1); alarmMelden(raus.pid, 'Warteschlange war voll');
   }
   let platz = queue.length; while (platz > 0 && (queue[platz - 1].prio || 0) < (item.prio || 0)) platz--;   // große Alarme zuerst
-  queue.splice(platz, 0, item); stimmeVorbereiten(item);
+  queue.splice(platz, 0, item); stimmeVorbereiten(item); reiheMelden();
   if (!playing) next();
 }
 
@@ -236,10 +236,22 @@ function filmEnde(still) {
   if (u) setTimeout(() => { if (v.src === u) { v.removeAttribute('src'); v.load(); } URL.revokeObjectURL(u); }, 600);
   if (lief && !still && !playing) next();
 }
+// Tablet: was läuft gerade, wie viele warten (hoch und quer melden sich beide)
+const itemNr = x => (x ? x.pid || (x.anim.id + '|' + (x.user || '')) : ''); let reiheT = null, reiheAlt = '';
+function reiheMelden() {
+  if (!window.MM_START || IN_ANSICHT) return; clearTimeout(reiheT);
+  reiheT = setTimeout(() => { const d = { format: FORMAT, laeuft: playing ? { nr: itemNr(playing), name: playing.user || playing.anim.label || '', text: playing.text || '' } : null, warten: queue.length }, t = JSON.stringify(d); if (t === reiheAlt) return; reiheAlt = t;
+    try { fetch('/api/reihe', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: t }).catch(() => {}); } catch (e) {} }, 150);
+}
+// „Überspringen“ am Tablet: nur diesen einen Alarm beenden, der Rest der Reihe bleibt
+function alarmWeiter(nr) {
+  if (playing && itemNr(playing) === nr) { const p = playing; p.folge = null; stopNow(p); speechQueue.length = 0; speech.pause(); speaking = false; if (p.effekt) effektStart('aus'); reiheMelden(); setTimeout(next, 200); return; }
+  const i = queue.findIndex(q => itemNr(q) === nr); if (i >= 0) { queue.splice(i, 1); reiheMelden(); }   // dieses Format hängt etwas hinterher
+}
 function next() {
   if (film.an) return;        // Werbefilm läuft: Alarme warten, danach geht es weiter
   if (silvSperre()) return;   // letzte Sekunden bis Mitternacht: Alarme warten, danach geht es von selbst weiter
-  playing = queue.shift() || null;
+  playing = queue.shift() || null; reiheMelden();
   if (!playing) return;
   const item = playing; if (item.pid) { if (item.pid === alarmPid) ausgang = 'gezeigt'; else alarmMelden(item.pid, 'gezeigt'); }
   if (PROBE) PROBE.gespielt.push({ a: item.anim.id, u: item.user, t: item.text, tts: item.alert || item.ttsEigen ? ttsText(item) : '', st: item.stimme || 'gut', ef: item.effekt && item.effekt[0] });
@@ -483,13 +495,13 @@ function zuschauerAlarm(data, s) {
 
 // ---------- Ereignisse aus Lumia ----------
 const TEXT = {
-  'tiktok-follower': ['folgen', 'folgt jetzt!'],
-  'tiktok-share': ['teilen', 'hat das Live geteilt!'],
-  'tiktok-superFan': ['superfan', 'ist jetzt Superfan!'],
+  'tiktok-follower': ['folgen', 'folgt jetzt!', 'ttTextFolgen'],
+  'tiktok-share': ['teilen', 'hat das Live geteilt!', 'ttTextTeilen'],
+  'tiktok-superFan': ['superfan', 'ist jetzt Superfan!', 'ttTextSuperfan'],
   'tiktok-superFanBox': ['superfan', 'öffnet eine Superfan-Box!'],
-  'tiktok-treasureChest': ['schatzkiste', 'wirft eine Schatzkiste!'],
-  'tiktok-totalLikes': ['likeziel', 'Like-Ziel erreicht!'],
-  'tiktok-battleEnd': ['battle-sieg', 'Battle vorbei!'],
+  'tiktok-treasureChest': ['schatzkiste', 'wirft eine Schatzkiste!', 'ttTextKiste'],
+  'tiktok-totalLikes': ['likeziel', 'Like-Ziel erreicht!', 'ttTextZiel'],
+  'tiktok-battleEnd': ['battle-sieg', 'Battle vorbei!', 'ttTextBattle'],
 };
 function twitchAlert(data, s) {
   const dyn = data.dynamic || {};
@@ -591,7 +603,7 @@ function alarmAuswerten(data) {
     return;
   }
   const t = TEXT[data.alert];
-  if (t) alarm({ anim: entryById(t[0]), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: t[1], plattform: 'tiktok', alert: data.alert }, data);
+  if (t) alarm({ anim: entryById(t[0]), user: s.username || (data.alert === 'tiktok-totalLikes' ? 'Ihr alle' : ''), avatar: s.avatar, amount: 1, text: String(D[t[2]] || '').trim() || t[1], plattform: 'tiktok', alert: data.alert }, data);
 }
 
 // Aktionsknöpfe (Aktionszentrale, Lumia-Befehl „Overlay: Inhalt senden“ oder MCP): Inhalt = Animations-ID,
@@ -610,7 +622,8 @@ function handleContent(raw) {
   // Chat/Bondrucker: an = true/false erzwingt, null = wie eingestellt; ohne Angabe (alte Lumia-Steuerung) = umschalten
   if (c.id === 'chat') { chatZwang = c.an === undefined ? !chatBox.classList.contains('show') : c.an; chatUpdate(); return; }
   if (c.id === 'streamprint') { spZwang = c.an === undefined ? !spManual : c.an; if (c.an === undefined) spManual = !spManual; spUpdate(); return; }
-  if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6)); return; }
+  if (String(raw).startsWith('ansage:')) { try { ansageStand(JSON.parse(String(raw).slice(7))); } catch (e) {} return; }
+  if (String(c.id).startsWith('szene:')) { showScene(c.id.slice(6), c.rest); return; }
   if (c.id === 'likes') { likeBurst(Number(c.anzahl) || 30); return; }
   if (c.id === 'abspann') { abspannZeigen(true, c.titel); return; }
   // Ankündigung fürs Teilen – Schatzkiste und Geschenketüte selbst startet Michael in TikTok, dafür gibt es keine Schnittstelle
@@ -709,10 +722,21 @@ function sceneGame(id) {
   const eigen = sp && (id === 'start' ? sp.start : id === 'ende' ? sp.ende : '');
   return eigen || '';
 }
-function showScene(id) {
-  clearTimeout(sceneTimer);
+let ansageJetzt = '';   // welche Ansage steht gerade
+// Nach dem Verbinden: der Server weiß, ob gerade eine Ansage läuft (OBS lädt die Quelle auch mal mitten in der Pause neu)
+function ansageStand(a) {
+  if (a && a.id) { if (a.id !== ansageJetzt) _showScene(a.id, a.rest); else if (a.rest !== null && a.rest !== undefined) uhrStart(a.rest); }
+  else if (ansageJetzt) showScene('aus');
+}
+function uhrStart(ms) {
+  clearInterval(countdown); const ende = Date.now() + ms, uhr = document.getElementById('sceneUhr');
+  const tick = () => { const r = Math.max(0, Math.round((ende - Date.now()) / 1000)); uhr.textContent = r ? Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : 'gleich!'; if (!r) clearInterval(countdown); };
+  tick(); countdown = setInterval(tick, 1000);
+}
+function showScene(id, rest) {
+  clearTimeout(sceneTimer); ansageJetzt = SCENES[id] && id !== 'weiter' ? id : '';
   if (id === 'ende' && D.abspannAn !== false) abspannZeigen(false); else abspannWeg();
-  if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); return; }
+  if (id === 'aus' || !SCENES[id]) { scene.classList.remove('show'); document.body.classList.remove('ansage-voll'); return; }
   const [key, t, s, secs] = SCENES[id];
   const eigen = sceneGame(id);
   const [title, sub] = String(eigen || D[key] || (t + ' | ' + s)).replace(/\{KANAL\}/g, D.bannerText || 'Micha’s Saugut Live').split('|').map(x => x.trim());   // {KANAL} = Name des gewählten Kanals
@@ -721,12 +745,9 @@ function showScene(id) {
   if (!secs) { const d = document.createElement('span'); d.className = 'dots'; d.innerHTML = '<span>.</span><span>.</span><span>.</span>'; subEl.append(d); }
   // Countdown bei BRB (Minuten aus den Einstellungen, 0 = aus)
   clearInterval(countdown); document.getElementById('sceneUhr').textContent = '';
-  const min = id === 'brb' ? num(D.szeneBrbMinuten, 0) : 0;
-  if (min > 0) { const ende = Date.now() + min * 60000, uhr = document.getElementById('sceneUhr');
-    const tick = () => { const r = Math.max(0, Math.round((ende - Date.now()) / 1000)); uhr.textContent = r ? Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : 'gleich!'; if (!r) clearInterval(countdown); };
-    tick(); countdown = setInterval(tick, 1000); }
+  const min = id === 'brb' ? num(D.szeneBrbMinuten, 0) : 0; if (rest > 0 || min > 0) uhrStart(rest > 0 ? rest : rest === 0 ? 0 : min * 60000);
   scene.classList.toggle('dim', on('szeneAbdunkeln') && !secs);
-  scene.classList.add('show'); bannerHype();
+  scene.classList.add('show'); document.body.classList.toggle('ansage-voll', scene.classList.contains('voll') || scene.classList.contains('dim')); bannerHype();
   if (id === 'weiter') likeBurst(40);
   if (secs) sceneTimer = setTimeout(() => scene.classList.remove('show'), secs * 1000);
 }
@@ -825,9 +846,9 @@ likeBurst = function (count, echt) {
   _likeBurst(count, echt);
 };
 const _showScene = showScene;
-showScene = function (id) {
+showScene = function (id, rest) {
   if (id !== 'aus') sfx(D['sound_' + id], D.szeneSoundLaut);
-  _showScene(id);
+  _showScene(id, rest);
 };
 window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
 
@@ -836,6 +857,12 @@ window.MM.likeBurst = likeBurst; window.MM.showScene = showScene;
 function zielHoehe() {
   const std = FORMAT === 'quer' ? 16 : 14, y = num(FORMAT === 'quer' ? D.zielQY : D.zielY, std);
   return mitLogo && y === std && !lageVon('logo') ? Math.max(y, num(D.logoY, 2) + num(D.logoGroesse, 18) + num(D.bannerGroesse, 7) / 2 + 6) : y;
+}
+// Die kleine Silvester-Uhr sitzt unter Logo, Slogans und Tagesziel, solange ihre Höhe nicht verstellt wurde
+function silvHoehe() {
+  const quer = FORMAT === 'quer', std = quer ? 24 : 21.5, y = num(quer ? D.silvQY : D.silvY, std); if (y !== std) return y;
+  const g = num(quer ? D.zielQGroesse : D.zielGroesse, 100) / 100;
+  return Math.max(y, lageVon('ziel') ? 0 : zielHoehe() + (quer ? 10.5 : 7.5) * g);
 }
 const zielBox = document.getElementById('ziel'), zD = (k, d) => D[(FORMAT === 'quer' ? 'zielQ' : 'ziel') + k] ?? d;   // je Format eigenes Ziel
 {
@@ -964,7 +991,8 @@ function extraZeigen(x) {
   if (x.typ === 'rakete') { for (let i = 0; i < Math.min(5, x.n || 1); i++) setTimeout(() => fwRakete(i ? '' : x.name, true), i * 380); return; }
   if (x.typ === 'orakel') return orakelZeigen(x);
   if (x.typ === 'film') return x.an ? filmStart(x) : filmEnde();
-  if (x.typ === 'stopp') { filmEnde(); radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); return; }
+  if (x.typ === 'stopp') { filmEnde(); radWeg(); orakelBox.classList.remove('show'); if (!document.body.classList.contains('mit-abspann')) abspannWeg(); tafelBox.classList.remove('show'); queue.length = 0; speechQueue.length = 0; speech.pause(); speaking = false; parts.length = 0; if (playing) { playing.folge = null; stopNow(playing); } effektStart('aus'); reiheMelden(); return; }
+  if (x.typ === 'weiter') return alarmWeiter(x.nr);
   if (x.typ === 'effekt') { effektStart(x.effekt, x.ms || 30000); return; }
 }
 
@@ -1077,7 +1105,7 @@ function fwMalen(dt) {
 // Der Server schickt die Restzeit (nicht die Uhrzeit) – so ist egal, ob die Uhr des Stream-PCs falsch geht.
 var silv = { phase: 'aus' }, silvAlt = '';
 const silvBox = document.getElementById('silv'), silvUhrEl = silvBox.querySelector('.silv-uhr'), silvMitte = silvBox.querySelector('.silv-mitte'), silvBlitz = silvBox.querySelector('.silv-blitz');
-{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', num(D['silv' + q + 'Y'], q ? 24 : 21.5) + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
+{ const q = FORMAT === 'quer' ? 'Q' : ''; silvBox.style.setProperty('--siX', num(D['silv' + q + 'X'], 50) + '%'); silvBox.style.setProperty('--siY', silvHoehe() + '%'); silvBox.style.setProperty('--siG', num(D['silv' + q + 'Groesse'], 100) / 100); }
 function silvRest() { return silv.phase === 'zeit' ? silv.ende - performance.now() : Infinity; }
 function silvPhaseJetzt() { return silv.phase; }
 function silvSperre() { return silvRest() < 11500 || (silv.phase === 'froh' && performance.now() < silv.start + 9000); }
@@ -1093,7 +1121,7 @@ function silvTick() {
   if (silv.phase === 'froh') { if (jetzt > silv.start + silv.ms) silv = { phase: 'aus' }; else stand = 'froh'; }
   else if (silv.phase === 'zeit') { const s = Math.max(0, Math.ceil(r / 1000)); stand = r <= 0 ? 'null' : s <= 10 ? 'zahl' + s : s <= 60 ? 'gross' + s : 'uhr' + s; }
   if (stand === silvAlt) return; const vorher = silvAlt; silvAlt = stand; if (stand === 'null') return;   // die Null meldet der Server – Licht, Musik und Bild gehen zusammen los
-  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art;
+  const art = stand.replace(/\d+$/, ''), n = Number((/\d+$/.exec(stand) || [0])[0]); silvBox.dataset.art = art; document.body.classList.toggle('silvgross', art === 'gross' || art === 'zahl' || art === 'froh'); silvBox.style.setProperty('--siM', (mitLogo && !lageVon('logo') ? Math.max(21, num(D.logoY, 2) + num(D.logoGroesse, 18) + 2) : 20) + '%');
   if (art === 'uhr') { const h = Math.floor(n / 3600), z = x => String(x).padStart(2, '0'), zeit = (h ? h + ':' : '') + z(Math.floor(n / 60) % 60) + ':' + z(n % 60), [vor, nach] = String(D.silvText || 'Noch {ZEIT} bis {JAHR}').replace('{JAHR}', silv.jahr).split('{ZEIT}');
     silvUhrEl.replaceChildren(document.createTextNode('🎆 ' + (vor || '')), el('b', '', zeit), document.createTextNode(nach || '')); }
   else if (art === 'gross') { silvMitte.replaceChildren(el('div', 'silv-zeile', silv.jahr + ' beginnt in'), el('div', 'silv-sek', String(n))); }
@@ -1263,7 +1291,7 @@ var LAGEN = {
   rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
   wunsch: { name: 'Musikwunsch', ico: '🎵', el: '#wunsch', mess: '#wunsch', selten: 1, anker: () => [lgn('wunschX', 'wunschQX', qq ? 82 : 50), lgn('wunschY', 'wunschQY', 30)] },
   abspann: { name: 'Abspann (Unterstützer)', ico: '🏆', el: '#abspann', mess: '#abspann', selten: 1, anker: () => [50, lgn('abspannY', 'abspannQY', qq ? 74 : 72)] },
-  silv: { name: 'Silvester-Uhr', ico: '🎆', el: '.silv-uhr', mess: '.silv-uhr', selten: 1, anker: () => [lgn('silvX', 'silvQX', 50), lgn('silvY', 'silvQY', qq ? 24 : 21.5)] },
+  silv: { name: 'Silvester-Uhr', ico: '🎆', el: '.silv-uhr', mess: '.silv-uhr', selten: 1, anker: () => [lgn('silvX', 'silvQX', 50), silvHoehe()] },
   orakel: { name: 'Orakel', ico: '🔮', el: '#orakel', mess: '#orakel', selten: 1, anker: () => [50, 42] },
 };
 { const p = el('div', 'lage'); p.id = 'likeplatz'; p.style.zIndex = 30; document.body.append(p); }

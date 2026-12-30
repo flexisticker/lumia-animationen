@@ -28,7 +28,7 @@ ws.onmessage = m => {
 function feldMelden() {   // Einstellfeld: Verbindung und Auswahlliste
   if (!offenesFeld) return;
   const gruppen = [...FUNKTIONEN.values()].filter(f => !f.ordner && !f.zurueck && !f.blaettern).map(f => [f.id, (f.beschreibung || f.name).replace(/-\n/g, '').replace(/\n/g, ' ') + (f.id.startsWith('sound:') ? ' (Ton)' : '')]);
-  if (stand) gruppen.push(...stand.looks.map(l => ['look:' + l.id, 'Look: ' + l.name]), ...stand.musikListe.map(l => ['titel:' + l.id, 'Musik: ' + l.name]));
+  if (stand) gruppen.push(...stand.looks.map(l => ['look:' + l.id, 'Look: ' + l.name]), ...stand.musikListe.map(l => ['titel:' + l.id, 'Musik: ' + l.name]), ...[1, 2, 3].flatMap(n => ((stand.fenster.quellen || {})[n] || []).map(q => ['quelle:' + n + ':' + q.name, 'Quelle: ' + q.name])), ...(stand.sounds || []).map(x => [x.id, 'Eigener Sound: ' + x.name]), ...((stand.profile || []).length > 1 ? [['kanal', 'Kanal wechseln']] : []));
   sende({ event: 'sendToPropertyInspector', action: offenesFeld.action, context: offenesFeld.context, payload: { online, grund, liste: gruppen, freigabe: !!(stand && stand.mod.an) } });
 }
 

@@ -59,8 +59,8 @@ const THEMEN = {
   bild: { titel: 'Kameras & Fenster', text: 'Die Fenster im Hintergrund, durch die man Spiel und Kameras sieht. Lage und Größe am einfachsten in der Bildschirm-Ansicht.', gruppen: [
     ['Fenster', [
       { ziel: ['hinten', 'f1', 'f1q'], ansicht: 'f1', ico: '🪟', name: 'Spielfenster', text: 'Lage, Größe, Rahmen und Schild direkt im Bild einstellen.', knopf: ['fenster', 1], wort: 'fenster 1 gameplay' },
-      { ziel: ['hinten', 'f2', 'f2q'], ansicht: 'f2', ico: '🖨️', name: 'Drucker-Kamera', text: 'Zweites Fenster: Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster2', 2], wort: 'fenster 2' },
-      { ziel: ['hinten', 'f3', 'f3q'], ansicht: 'f3', ico: '🖥️', name: 'Schreibtisch-Kamera', text: 'Drittes Fenster: Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster3', 3], wort: 'fenster 3' },
+      { ziel: ['hinten', 'f2', 'f2q'], ansicht: 'f2', ico: '🖨️', name: 'Drucker-Kamera', text: 'Erste Kamera: Name, Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster2', 2], wort: 'fenster 2' },
+      { ziel: ['hinten', 'f3', 'f3q'], ansicht: 'f3', ico: '🖥️', name: 'Schreibtisch-Kamera', text: 'Zweite Kamera: Name, Lage, Rahmen und Schild direkt im Bild.', knopf: ['fenster3', 3], wort: 'fenster 3' },
       { ziel: ['hinten', 'mon'], ansicht: 'mon', ico: '📺', name: 'Wand-Monitor', text: 'Letzte Unterstützer im Bildschirm an der Wand.', knopf: ['monitor', 'monitor'], wort: 'unterstützermonitor' },
     ]],
     ['Hintergrund & Wechsel', [
@@ -76,7 +76,8 @@ const THEMEN = {
       { ziel: ['moderation'], ico: '🛡️', name: 'Moderation', text: 'Twitch und YouTube verbinden, PIN festlegen.', wort: 'google bann timeout anmelden' },
     ]],
     ['Geräte', [
-      { ziel: ['aktion'], ico: '📱', name: 'Tablet-Steuerung', text: 'Was auf dem Tablet zu sehen ist.', wort: 'ipad zuschauerliste knöpfe' },
+      { ziel: ['ton'], ico: '🎚️', name: 'Ton & Mikrofon', text: 'Alle Lautstärken an einem Ort, Mikrofon wählen und stummschalten.', wort: 'laut leise lautstärke mikro mischpult obs' },
+      { ziel: ['aktion'], ico: '📱', name: 'Tablet-Steuerung', text: 'Adresse und QR-Code, was zu sehen ist, Stream vom Tablet starten.', wort: 'ipad handy qr adresse zuschauerliste knöpfe stream starten beenden' },
       { ziel: ['deck'], ico: '🎛️', name: 'Stream Deck & Clips', text: 'Plugin laden, Clip-Knopf einrichten.', wort: 'elgato replay wiederholung' },
       { ziel: ['licht'], ico: '💡', name: 'Licht (Hue)', text: 'Lampen koppeln, Farben je Ereignis.', wort: 'philips lampen spots' },
       { ziel: ['sprache'], ico: '🗣️', name: 'Sprachausgabe: Stimme', text: 'ElevenLabs-Schlüssel und Stimme wählen.', wort: 'tts elevenlabs' },

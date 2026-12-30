@@ -36,3 +36,5 @@ Im Studio: Programm „Streamlabs Desktop“, IP 127.0.0.1, Port 59651. `/stream
 `menuetest.cjs`: Studio-Menü (jede Einstellung über eine Kachel erreichbar, Suche, Schalter, Zurück, Seite zurücksetzen, Handy). Startet alles selbst.
 
 `erzeugentest.cjs`: Selbst erzeugen mit nachgebautem fal.ai (Schlüssel, Preis, Limit, Neustart mittendrin, Bibliothek, Tablet). Startet alles selbst, kostet nichts.
+
+`regietest.cjs`: Stream beginnen/beenden, Ansagen, Mikrofon und Ton, Warteschlange, Startklar (OBS-Nachbau mit `OBS_TON=1`). `studiotest.cjs`: Speichern, Rückgängig, Suche, Ton-Seite, Kameranamen, Handy-Ansicht. Beide starten alles selbst.
