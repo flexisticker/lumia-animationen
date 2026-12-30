@@ -31,7 +31,7 @@ let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') 
     const f = []; for (let i = 0; i < 4; i++) f.push(await einzel('tiktok-follower', { username: 'Joe' }));
     ok('Follows: nie zweimal dasselbe hintereinander', f.every((x, i) => !i || (x.a !== f[i - 1].a && x.tts !== f[i - 1].tts)), f.map(x => x.a).join(' '));
     const rd = await einzel('twitch-raid', { username: 'Gamer_Joe', viewers: 42 }); ok('Raid mit Name, Zahl, Effekt', rd.a === 'tw-raid' && rd.ef === 'disco' && /Gamer Joe/.test(rd.tts) && /zweiundvierzig/.test(rd.tts), rd.tts);
-    ok('Kanalpunkte + Serie + Jewels', (await einzel('twitch-points', { username: 'A', rewardTitle: 'Trinken' })).t.includes('Trinken') && /fünf|5/.test((await einzel('twitch-watchStreak', { username: 'A', streak: 5 })).tts) && /Rakete/.test((await einzel('youtube-gifts', { username: 'A', giftName: 'Rakete', jewelsAmount: 500 })).tts));
+    ok('Kanalpunkte + Serie + Jewels', (await einzel('twitch-points', { username: 'A', rewardTitle: 'Trinken' })).t.includes('Trinken') && /fünf|5/.test((await einzel('twitch-watchStreak', { username: 'A', streak_count: 5, channel_points_awarded: 450, amount: 450 })).tts) && /Rakete/.test((await einzel('youtube-gifts', { username: 'A', giftName: 'Rakete', jewelsAmount: 500 })).tts));
     ok('Lumia-Summenalarm youtube-sessionMembers löst nichts aus', !(await einzel('youtube-sessionMembers', { username: 'A' })).a);
     // Vorrang: Raid überholt wartende kleine Alarme
     for (const i of [1, 2, 3]) await post('/api/test', { alert: 'tiktok-share', extraSettings: { username: 'T' + i } }); await post('/api/test', { alert: 'twitch-raid', extraSettings: { username: 'R', viewers: 5 } }); await warte(300);

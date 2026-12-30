@@ -2,6 +2,11 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.14.0', datum: '2026-12-30', titel: 'Quelle im Fenster auswählen', punkte: [
+    ['neu', 'Sind einem Fenster mehrere OBS-Quellen zugeordnet, stehen sie am Tablet unter „Kameras & Fenster“, sobald das Fenster offen ist. Antippen zeigt nur diese Quelle, nochmal antippen schaltet sie aus. Geht für Spielfenster, Drucker- und Schreibtisch-Kamera.'],
+    ['behoben', 'Zuschau-Serie auf Twitch: Es wurden die Kanalpunkte statt der Anzahl der Streams angezeigt.'],
+    ['besser', 'Hinweis bei der Lumia-Einrichtung: Alarme in Lumia müssen eingeschaltet bleiben, sonst kommen sie hier nicht an.'],
+  ] },
   { version: '2.13.0', datum: '2026-12-27', titel: 'Saubere Wechsel', punkte: [
     ['besser', 'Beim Wechsel von Hintergrund, Szene oder Fenster gehen die zugeordneten OBS-Quellen zuerst aus. Die neue Quelle erscheint erst, wenn ihr Fenster ganz offen ist.'],
     ['neu', 'Einstellbar unter Studio → „OBS & Fenster-Quellen“, auch mit zusätzlicher Wartezeit.'],

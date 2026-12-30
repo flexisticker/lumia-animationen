@@ -524,7 +524,7 @@ function twitchAlert(data, s) {
         ...(D.raidEffekt !== false ? { effekt: z >= 20 ? ['disco', 20000] : ['konfetti', 12000] } : {}) };
     }
     case 'twitch-points': { const t = String(s.rewardTitle || s.title || s.reward || dyn.name || '').slice(0, 60); return { ...base, basis: 'tw-follow', anim: entryById('tw-follow'), text: t ? 'löst „' + t + '“ ein' : 'löst Kanalpunkte ein', roh: { titel: t } }; }
-    case 'twitch-watchStreak': { const n = Number(s.streak || s.watchStreak || amount) || 0; return n < 2 ? null : { ...base, anim: entryById('tw-resub'), text: n + ' Streams in Folge dabei! 🔥', roh: { anzahl: n } }; }
+    case 'twitch-watchStreak': { const n = Number(s.streak || s.streak_count || s.watchStreak || dyn.value) || 0;   /* amount wären bei Lumia die Kanalpunkte */ return n < 2 ? null : { ...base, anim: entryById('tw-resub'), text: n + ' Streams in Folge dabei! 🔥', roh: { anzahl: n } }; }
   }
   return null;
 }

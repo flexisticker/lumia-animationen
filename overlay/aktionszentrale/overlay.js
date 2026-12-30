@@ -18,7 +18,7 @@ async function send(payload, btn) {
     let r = null;
     if (window.Overlay) r = await Overlay.callCommand(D.befehl || 'mm-aktion', { aktion });
     else if (window.TEST_SEND) window.TEST_SEND(aktion);
-    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
+    setStatus(r && r.label && /^(fenster|monitor|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle)/.test(payload.id) ? r.label : 'gesendet: ' + (payload.label || payload.id), 'ok');
   } catch (e) { setStatus('Fehler – Befehl „' + (D.befehl || 'mm-aktion') + '“ vorhanden?', 'err'); }
 }
 function button(box, { id, label, ico }, extra = {}) {
@@ -231,7 +231,20 @@ const FENSTER = [[1, 'Spielfenster', '🪟'], [2, 'Drucker', '🖨️'], [3, 'Sc
   (['licht', 'ruhe', 'dienste', 'ziel', 'logo'].includes(nr) ? document.getElementById('schalter') : fensterBox).append(b); return { nr, b };
 });
 { const r = document.createElement('div'); r.className = 'leeren'; r.append('Leeren:'); for (const [id, l] of [['monitor:leeren', '📺 Unterstützer-Monitor'], ['bon:leeren', '🧾 Bondrucker'], ['glas:leeren', '🫙 Danke-Glas']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { if (b.dataset.sicher) { clearTimeout(b.t); delete b.dataset.sicher; b.textContent = l; send({ id, label: l + ' leeren' }, b); } else { b.dataset.sicher = 1; b.textContent = 'Wirklich leeren?'; b.t = setTimeout(() => { delete b.dataset.sicher; b.textContent = l; }, 3500); } }; r.append(b); } fensterBox.after(r); }
+// Je offenem Fenster die zugeordneten OBS-Quellen: antippen = nur diese im Fenster zeigen, nochmal = aus
+const quellBox = document.getElementById('quellwahl'); let quellAlt = '';
+function quellenZeigen(q) {
+  const t = JSON.stringify(q || {}); if (t === quellAlt) return; quellAlt = t; quellBox.replaceChildren();
+  for (const [nr, titel] of [[1, '🪟 Im Spielfenster'], [2, '🖨️ Im Drucker-Fenster'], [3, '🖥️ Im Schreibtisch-Fenster']]) {
+    const l = (q || {})[nr] || []; if (!l.length) continue; const r = document.createElement('div'), b = document.createElement('b'); r.className = 'qreihe'; b.textContent = titel; r.append(b);
+    const knopf = (text, an, name, label) => { const k = document.createElement('button'); k.type = 'button'; k.className = 'quick qk' + (an ? ' an' : ''); k.setAttribute('aria-pressed', an); k.textContent = text; k.onclick = () => send({ id: 'quelle', fenster: nr, name, label }, k); r.append(k); };
+    for (const x of l) knopf((x.fehlt ? '⚠️ ' : x.an ? '● ' : '') + x.name + (x.fehlt ? ' (nicht in OBS)' : ''), x.an, x.name, x.name);
+    if (l.length > 1 && l.some(x => !x.an && !x.fehlt)) knopf('Alle zeigen', false, '', 'Alle Quellen');
+    quellBox.append(r);
+  }
+}
 function fensterZeigen(sicht) {
+  quellenZeigen(sicht && sicht.quellen);
   if (silvUhrKnopf) silvUhrKnopf.classList.toggle('active', !!(sicht && sicht.silvUhr));
   for (const f of FENSTER) {
     if (f.nr === 'licht') f.b.style.display = sicht && sicht.lichtMoeglich ? '' : 'none';

@@ -127,3 +127,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .leeren { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; opacity: .92; }
 .leeren button { min-height: 44px; padding: 0 14px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .leeren button[data-sicher] { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+/* Quellen im offenen Fenster */
+.quellwahl:empty { display: none; }
+.quellwahl { display: grid; gap: 10px; margin-top: 12px; }
+.qreihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qreihe b { min-width: 190px; font-size: 15px; }
+.quick.qk { min-height: 48px; opacity: 1; background: #221a3a; color: #cfc6ee; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.quick.qk.an { background: linear-gradient(160deg, #0e5a52, #133047); color: #7dffd9; }

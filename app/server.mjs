@@ -477,7 +477,7 @@ function monitorEintrag(a, source) {
   else if (al === 'mm-community') { icon = '🏆'; text = 'zusammen ' + n(s.stufe).toLocaleString('de-DE') + ' Likes'; }
   else if (al === 'mm-zuschauer') { icon = '👀'; text = 'über ' + n(s.stufe).toLocaleString('de-DE') + ' Zuschauer ' + (s.kanal === 'gesamt' ? 'zusammen' : 'auf ' + ({ tiktok: 'TikTok', twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' }[s.kanal] || 'TikTok')); }
   else if (al === 'twitch-points') { icon = '🔮'; text = 'Kanalpunkte: ' + (s.rewardTitle || s.title || d.name || 'eingelöst'); }
-  else if (al === 'twitch-watchStreak') { icon = '🔥'; text = 'Zuschau-Serie ' + (n(s.streak || s.amount || d.value) || ''); }
+  else if (al === 'twitch-watchStreak') { icon = '🔥'; text = 'Zuschau-Serie ' + (n(s.streak || s.streak_count || d.value) || ''); }
   else if (yt === 'jewels') { icon = '💎'; text = s.giftName || 'YouTube-Geschenk'; }
   else if (yt === 'abo') { icon = '🔔'; text = 'hat abonniert'; }
   else if (yt === 'mitglied') { icon = '💎'; text = 'ist jetzt Mitglied'; }
@@ -1162,10 +1162,27 @@ function einblendungSichtbar(id) {
 }
 const hatBildschirm = sp => !!sp && (sp.wandMonitor === true || (sp.wandMonitor !== false && /zockerbude/i.test((sp.video || '') + ' ' + (sp.videoQuer || '') + ' ' + sp.id)));
 const monitorMoeglich = () => !fensterSichtbar(1) && ((settingsFor('hinten').monWann || 'zocken') === 'immer' || hatBildschirm(saved.spiele.find(x => x.id === saved.spiel)));
-const fensterSicht = () => ({ 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
+const quellNamen = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+// Welche der zugeordneten OBS-Quellen ist im offenen Fenster zu sehen? saved.obs.wahl[<fenster>] = {folge: zuletzt gewählte zuerst, aus: von Hand ausgeschaltet}.
+// Entschieden wird je „Ort“ (Szene oder Gruppe, in jeder Leinwand): dort gilt die zuletzt gewählte, die es dort gibt – so bleibt die Hochkant-Quelle an, wenn man nur die Quer-Quelle tauscht. Nichts gewählt = alle.
+const QUELL_FENSTER = { 1: 'spiel', 2: 'drucker', 3: 'schreibtisch' }; let quellenOrte = null;   // Quelle → Orte in OBS (nach dem ersten Durchgang)
+const quellOrte = name => (quellenOrte ? (quellenOrte[name] || []).map(x => x.ort) : ['?']);
+// Nur was im Bild sein kann: die laufende Szene (samt Gruppen) und die Hochkant-Leinwand; andere Szenen zählen für „zu sehen“ nicht
+const quellImBild = name => (quellenOrte ? (quellenOrte[name] || []).filter(x => !x.haupt || !obs.aktuell || x.szene === obs.aktuell).map(x => x.ort) : ['?']);
+const quellWahl = k => { const w = (saved.obs.wahl || {})[k] || {}, da = quellNamen((saved.obs.quellen || {})[k]), nur = l => (Array.isArray(l) ? l : []).filter(n => da.includes(n)); return { da, folge: nur(w.folge), aus: nur(w.aus) }; };
+function quelleAktiv(k, name, ort) { const w = quellWahl(k), hier = w.folge.find(n => quellOrte(n).includes(ort)); return !w.aus.includes(name) && (!hier || hier === name); }
+const quellenListe1 = nr => { const k = QUELL_FENSTER[nr]; return !saved.obs || !saved.obs.an || !fensterSichtbar(nr) ? [] : quellWahl(k).da.map(name => ({ name, an: quellImBild(name).some(o => quelleAktiv(k, name, o)), fehlt: !!quellenOrte && !quellOrte(name).length })); };
+function quelleTippen(nr, name) {   // ausgeschaltete oder eine von mehreren → nur diese; ist sie schon allein zu sehen → aus. name '' = wieder alle
+  const k = QUELL_FENSTER[nr], w = quellWahl(k); saved.obs.wahl ||= {};
+  if (!name) { delete saved.obs.wahl[k]; return 'alle'; }
+  const orte = quellImBild(name).filter(o => quelleAktiv(k, name, o)), allein = orte.length > 0 && orte.every(o => !w.da.some(n => n !== name && quellOrte(n).includes(o) && quelleAktiv(k, n, o)));
+  saved.obs.wahl[k] = allein ? { folge: w.folge, aus: [...w.aus, name] } : { folge: [name, ...w.folge.filter(n => n !== name)], aus: w.aus.filter(n => n !== name) };
+  return allein ? 'aus' : 'an';
+}
+const fensterSicht = () => ({ quellen: { 1: quellenListe1(1), 2: quellenListe1(2), 3: quellenListe1(3) }, 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
-let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLauf = null, quellenDanach = null;
+let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLauf = null, quellenDanach = null, offenWar = '';
 // Erst Quelle aus, dann wechselt das Bild; die neue Quelle geht erst an, wenn ihr Fenster ganz offen ist (abschaltbar: saved.obs.warten).
 const fensterSeit = {}; let fensterWar = null, quellenWeckt = null;   // seit wann ist das Fenster offen (1–3, m = Drucker im Wand-Monitor)
 const fensterAuf = () => { const s = fensterSicht(); return { 1: s[1], 2: s[2], 3: s[3], m: !!(s['monitor-drucker'] && s.monitorMoeglich) }; };
@@ -1177,30 +1194,33 @@ function obsQuellenSync() {   // läuft schon ein Durchgang → danach genau noc
   return (quellenLauf = quellenRunde().catch(e => console.error('OBS-Quellen:', e.message)).finally(() => { quellenLauf = null; }));
 }
 async function quellenRunde() {
-  const auf = fensterAuf(), jetzt = Date.now(); for (const k in auf) if (auf[k] && fensterWar && !fensterWar[k]) fensterSeit[k] = jetzt; fensterWar = auf;
+  const auf = fensterAuf(), jetzt = Date.now(); for (const k in auf) if (auf[k] && fensterWar && !fensterWar[k]) { fensterSeit[k] = jetzt; const w = (saved.obs.wahl || {})[QUELL_FENSTER[k]]; if (w && w.aus && w.aus.length) { w.aus = []; saveSettings(); broadcast('fenster', fensterSicht(), ['aktion', 'studio']); } } fensterWar = auf;   // neu geöffnet: von Hand Ausgeschaltetes ist wieder an, sonst bliebe das Fenster leer
   const q = saved.obs.quellen || {};
   if (!saved.obs.an || obs.status !== 'verbunden' || !Object.values(q).some(Boolean)) return;
-  {
-    let rest = 0; const soll = {}, da = k => { if (!auf[k]) return false; const r = saved.obs.warten === false ? 0 : (fensterSeit[k] || 0) + oeffnenMs(k) - jetzt; if (r > 0) rest = rest ? Math.min(rest, r) : r; return r <= 0; };
-    const setz = (namen, an) => { for (const name of quellNamen(namen)) soll[name] = !!(soll[name] || an); };
-    setz(q.spiel, da(1)); setz(q.drucker, da(2)); setz(q.schreibtisch, da(3)); setz(q.monitor, da('m')); clearTimeout(quellenWeckt); if (rest) quellenWeckt = setTimeout(obsQuellenSync, rest + 20);
-    let szenen = null;
-    for (const [name, an] of Object.entries(soll).sort((a, b) => a[1] - b[1])) {   // erst aus, dann an
-      if (quellenStand[name] === an) continue;
-      szenen ||= await obsSzenenAlle();
-      const vorkommen = await quellVorkommen(name, szenen); let fehler = 0;
-      for (const v of vorkommen) { let r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) r = await obsRequest('SetSceneItemEnabled', { ...v.ref, sceneItemEnabled: an }); if (!r.ok) fehler++; if (!r.ok) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ nicht geschaltet – ' + r.fehler }); }
-      if (!vorkommen.length) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ in keiner Szene gefunden (auch nicht in der Hochkant-Leinwand)' });
-      // Nur wirklich Geschaltetes als erledigt merken – sonst bliebe ein Fehler bis zum nächsten Verbinden stehen
-      if (!fehler) { quellenStand[name] = an; delete quellenVersuche[name]; }
-      else if (obs.status === 'verbunden' && (quellenVersuche[name] = (quellenVersuche[name] || 0) + 1) <= 3) { clearTimeout(quellenTimer); quellenTimer = setTimeout(obsQuellenSync, 3000); }
-    }
+  let rest = 0; const da = k => { if (!auf[k]) return false; const r = saved.obs.warten === false ? 0 : (fensterSeit[k] || 0) + oeffnenMs(k) - jetzt; if (r > 0) rest = rest ? Math.min(rest, r) : r; return r <= 0; };
+  const offen = { spiel: da(1), drucker: da(2), schreibtisch: da(3), monitor: da('m') }; clearTimeout(quellenWeckt); if (rest) quellenWeckt = setTimeout(obsQuellenSync, rest + 20);
+  const gehoert = {}; for (const k in offen) for (const name of quellNamen(q[k])) (gehoert[name] ||= []).push(k);
+  const sig = name => JSON.stringify(gehoert[name].map(k => { const w = quellWahl(k); return offen[k] ? [k, w.folge, w.aus] : 0; })), neu = Object.keys(gehoert).filter(name => quellenStand[name] !== sig(name));
+  if (!neu.length) return;
+  const vork = await quellVorkommenAlle(Object.keys(gehoert), await obsSzenenAlle()), alt = JSON.stringify(quellenOrte);
+  quellenOrte = Object.fromEntries(Object.entries(vork).map(([n, l]) => [n, l.map(v => ({ ort: ortVon(v), szene: v.szene, haupt: v.leinwand.haupt }))])); if (JSON.stringify(quellenOrte) !== alt) broadcast('fenster', fensterSicht(), ['aktion', 'studio']);
+  // Fenster geht auf oder zu: erst aus, dann an. Nur die Quelle im offenen Fenster getauscht: erst an, dann aus – sonst blitzt es dazwischen leer
+  const jetztOffen = JSON.stringify(offen), tausch = jetztOffen === offenWar, fehler = new Set(); offenWar = jetztOffen;
+  const plan = neu.flatMap(name => vork[name].map(v => ({ name, ref: v.ref, an: gehoert[name].some(k => offen[k] && quelleAktiv(k, name, ortVon(v))) }))).sort((a, b) => (tausch ? b.an - a.an : a.an - b.an)), stand = Object.fromEntries(neu.map(n => [n, sig(n)]));
+  for (const x of plan) {
+    const an = { ...x.ref, sceneItemEnabled: x.an }; let r = await obsRequest('SetSceneItemEnabled', an); if (!r.ok) r = await obsRequest('SetSceneItemEnabled', an);
+    if (!r.ok) { fehler.add(x.name); remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + x.name + '“ nicht geschaltet – ' + r.fehler }); }
+  }
+  for (const name of neu) {
+    if (!vork[name].length) remember({ art: 'fehler', quelle: 'obs', text: appName() + '-Quelle „' + name + '“ in keiner Szene gefunden (auch nicht in der Hochkant-Leinwand)' });
+    // Nur wirklich Geschaltetes als erledigt merken – sonst bliebe ein Fehler bis zum nächsten Verbinden stehen
+    if (!fehler.has(name)) { quellenStand[name] = stand[name]; delete quellenVersuche[name]; }
+    else if (obs.status === 'verbunden' && (quellenVersuche[name] = (quellenVersuche[name] || 0) + 1) <= 3) { clearTimeout(quellenTimer); quellenTimer = setTimeout(obsQuellenSync, 3000); }
   }
 }
 // Lage & Größe der OBS-Quellen (Spiel, Drucker, Schreibtisch) an die Fenster im Hintergrund anpassen – sonst ändert der Breite-Regler nur das Loch,
 // das Spielbild darunter bleibt gleich groß. Gleiche Rechnung wie im Hintergrund-Overlay (rect), in Pixeln der OBS-Arbeitsfläche.
 let lageStand = '', lageLaeuft = false, lageNochmal = false, lageTimer = null;
-const quellNamen = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
 // Alle Szenen in allen OBS-Leinwänden (OBS 32+: z. B. die Hochkant-Leinwand von Aitum Vertical ist eine eigene „Canvas“ mit eigenen Szenen;
 // ältere OBS ohne Leinwände: nur die normalen Szenen). Szenen werden über ihre UUID angesprochen, dann ist die Leinwand egal.
 async function obsSzenenAlle() {
@@ -1217,17 +1237,17 @@ async function obsSzenenAlle() {
   return out;
 }
 // Alle Vorkommen einer Quelle: Szenen und Gruppen darin, in allen Leinwänden
-async function quellVorkommen(name, szenen) {
-  szenen ||= await obsSzenenAlle();
-  const treffer = [];
+const ortVon = v => { const { sceneItemId, ...ort } = v.ref; return JSON.stringify(ort); };
+async function quellVorkommenAlle(namen, szenen) {
+  const treffer = Object.fromEntries(namen.map(n => [n, []]));
   for (const sz of szenen) {
     const r = await obsRequest('GetSceneItemList', sz.ref); if (!r.ok) continue;
     for (const it of r.data.sceneItems || []) {
-      if (it.sourceName === name) treffer.push({ szene: sz.name, ref: { ...sz.ref, sceneItemId: it.sceneItemId }, leinwand: sz.leinwand });
+      if (Object.hasOwn(treffer, it.sourceName)) treffer[it.sourceName].push({ szene: sz.name, ref: { ...sz.ref, sceneItemId: it.sceneItemId }, leinwand: sz.leinwand });
       if (it.isGroup) {
         const gref = it.sourceUuid ? { sceneUuid: it.sourceUuid } : { sceneName: it.sourceName, ...(sz.ref.canvasUuid ? { canvasUuid: sz.ref.canvasUuid } : {}) };
         const g = await obsRequest('GetGroupSceneItemList', gref);
-        if (g.ok) for (const gi of g.data.sceneItems || []) if (gi.sourceName === name) treffer.push({ szene: sz.name, ref: { ...gref, sceneItemId: gi.sceneItemId }, leinwand: sz.leinwand });
+        if (g.ok) for (const gi of g.data.sceneItems || []) if (Object.hasOwn(treffer, gi.sourceName)) treffer[gi.sourceName].push({ szene: sz.name, gruppe: true, ref: { ...gref, sceneItemId: gi.sceneItemId }, leinwand: sz.leinwand });
       }
     }
   }
@@ -1246,13 +1266,12 @@ async function obsLageSync() {
     const QK = ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format'];
     const szenen = await obsSzenenAlle();
     const fenster = [[1, quellNamen(q.spiel)], [2, quellNamen(q.drucker)], [3, quellNamen(q.schreibtisch)]].filter(([, n]) => n.length);
-    const vork = {};
-    for (const [, namen] of fenster) for (const name of namen) vork[name] ||= await quellVorkommen(name, szenen);
+    const vork = await quellVorkommenAlle([...new Set(fenster.flatMap(([, namen]) => namen))], szenen);
     const plan = [];
     for (const [n, namen] of fenster) {
-      const gewaehlt = {};   // je Leinwand nur die erste passende Quelle (dort aber in allen Szenen)
+      const gewaehlt = {}, folge = quellWahl(QUELL_FENSTER[n]).folge;   // je Leinwand die erste passende Quelle (dort aber in allen Szenen) und alle, die am Tablet schon ausgewählt wurden
       for (const name of namen) for (const v of vork[name]) {
-        if ((gewaehlt[v.leinwand.id] ||= name) !== name) continue;
+        if ((gewaehlt[v.leinwand.id] ||= name) !== name && (v.gruppe || !folge.includes(name))) continue;
         const BW = v.leinwand.haupt ? hauptW : (v.leinwand.w || 1080), BH = v.leinwand.haupt ? hauptH : (v.leinwand.h || 1920), quer = BW > BH;
         const eigen = szenenLage(v.leinwand.haupt ? v.szene : obs.aktuell, quer ? 'quer' : 'hoch')['f' + n];
         const g = k => eigen ? eigen[{ X: 'x', Y: 'y', Breite: 'b', Hoehe: 'h', Format: 'format' }[k]] : (quer && h['f' + n + 'QuerEigen'] !== false && QK.includes(k) && h['f' + n + 'Q' + k] !== undefined && h['f' + n + 'Q' + k] !== '') ? h['f' + n + 'Q' + k] : h['f' + n + k];
@@ -1407,7 +1426,8 @@ function flageMelden(vonHand) {   // vonHand = in der Bildschirm-Ansicht verscho
   const s = JSON.stringify(flageInfo()); if (s === flageStand) return; if (flageStand && !vonHand && saved.obs.warten !== false) { quellenWechsel(); obsQuellenSync(); } flageStand = s;
   broadcast('fensterlage', flageInfo(), ['hinten']); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 100);
 }
-const obsStatus = () => { flageMelden(); broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
+let quellBildAlt = '';
+const obsStatus = () => { flageMelden(); { const t = JSON.stringify(fensterSicht().quellen); if (t !== quellBildAlt) { quellBildAlt = t; broadcast('fenster', fensterSicht(), ['aktion', 'studio']); } } broadcast('obs', obs, ['studio']); broadcast('obskurz', obsKurz(), ['aktion']); };
 function obsSend(op, d) { if (ows && ows.readyState === 1) ows.send(JSON.stringify({ op, d })); }
 const obsWartet = new Map();
 // Anfrage an OBS; Promise mit der Antwort (oder Fehlertext nach 2 s)
@@ -2762,6 +2782,14 @@ const server = http.createServer(async (req, res) => {
         const label = an ? await diensteAnhalten('knopf') : await diensteFortsetzen('knopf');
         return json(res, 200, { ok: true, label: 'Server-Dienste · ' + label, an: dienste.pause });
       }
+      if (a.id === 'quelle') {   // eine der zugeordneten OBS-Quellen im offenen Fenster zeigen
+        const nr = Number(a.fenster), name = typeof a.name === 'string' ? a.name : '', FN = { 1: 'Spielfenster', 2: 'Drucker-Fenster', 3: 'Schreibtisch-Fenster' }[nr];
+        if (!FN || (name && !quellWahl(QUELL_FENSTER[nr]).da.includes(name))) return json(res, 400, { fehler: 'Diese Quelle ist dem Fenster nicht zugeordnet' });
+        if (!fensterSichtbar(nr)) return json(res, 200, { ok: true, label: FN + ' ist zu – erst das Fenster öffnen' });
+        const was = quelleTippen(nr, name); saveSettings(); broadcast('fenster', fensterSicht(), ['aktion', 'studio']);
+        obsLageSync().catch(() => {}).then(() => obsQuellenSync());   // erst ins Fenster setzen, dann zeigen
+        return json(res, 200, { ok: true, label: FN + ': ' + (was === 'alle' ? 'alle Quellen' : '„' + name + '“' + (was === 'aus' ? ' aus' : !quellImBild(name).length ? ' gewählt, liegt aber nicht in der laufenden Szene' : '')) + (obs.status === 'verbunden' ? '' : ' (gilt, sobald ' + appName() + ' verbunden ist)') });
+      }
       if (a.id === 'clip') { const r = await clipSpeichern(); return json(res, 200, { ok: r.ok, label: r.label }); }
       if (a.id === 'startklar') { const r = await startklarPruefen(); return json(res, 200, { ok: true, label: 'Startklar: ' + r.text }); }
       if (a.id === 'rad') { const f = radDrehen({ name: a.name, grund: 'von Hand' }); return json(res, 200, { ok: !f, label: f || 'Glücksrad dreht' + (a.name ? ' für ' + String(a.name).slice(0, 40) : '') }); }
@@ -2927,7 +2955,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         leinwandQuer: wxh(b.leinwandQuer ?? saved.obs.leinwandQuer), leinwandHoch: wxh(b.leinwandHoch ?? saved.obs.leinwandHoch),
         szeneZocken: String(b.szeneZocken || ''), szeneParty: String(b.szeneParty || ''), folgen: b.folgen !== false, steuern: b.steuern !== false,
         quellen: Object.fromEntries(['spiel', 'drucker', 'schreibtisch', 'monitor'].map(k => [k, quellNamen((b.quellen || saved.obs.quellen || {})[k]).map(x => x.slice(0, 200)).slice(0, 8).join('\n')])),
-        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, warten: saved.obs.warten !== false, wartenPlus: saved.obs.wartenPlus || 0, clipAuto: saved.obs.clipAuto !== false, fensterSzenen: saved.obs.fensterSzenen || {} };
+        lage: typeof b.lage === 'boolean' ? b.lage : saved.obs.lage !== false, warten: saved.obs.warten !== false, wartenPlus: saved.obs.wartenPlus || 0, clipAuto: saved.obs.clipAuto !== false, fensterSzenen: saved.obs.fensterSzenen || {}, wahl: saved.obs.wahl || {} };
       quellenStand = {};
       // Geheimnis je Programm: OBS-Passwort bzw. Streamlabs-API-Token. Neue Adresse ohne neues Geheimnis → altes verwerfen (kein Abfluss an fremde Adresse)
       const gk = app === 'streamlabs' ? 'slToken' : 'obsPasswort';
