@@ -997,7 +997,7 @@ function titelFeld(g, save) {
   su.oninput = () => { clearTimeout(t); t = setTimeout(async () => { if (!su.value.trim()) { erg.replaceChildren(); if (g.twSpiel) { g.twSpiel = null; await save(); } return; } const r = await post('/api/mod/spiele', { text: su.value }), j = await r.json().catch(() => ({}));
     if (!r.ok) return erg.replaceChildren(h('span', { class: 'hint warntext' }, r.status === 401 ? 'Zum Suchen erst unter „Moderation“ die PIN eingeben.' : j.fehler || 'Suche geht gerade nicht'), h('button', { class: 'b', onclick: () => go('moderation') }, 'Moderation →'));
     erg.replaceChildren(...(j.liste.length ? j.liste.map(x => h('button', { class: 'b', onclick: async () => { g.twSpiel = x; su.value = x.name; erg.replaceChildren(); await save(); } }, x.name)) : [h('span', { class: 'hint' }, 'Nichts gefunden')])); }, 500); };
-  return h('div', {}, field('Stream-Titel für Twitch (optional)', ti, h('span', { class: 'hint' }, 'Wechselst du am Tablet auf diesen Hintergrund, fragt es, ob der Titel geändert werden soll.')), field('Kategorie auf Twitch (optional)', h('div', {}, su, erg)));
+  return h('div', {}, field('Stream-Titel für Twitch und YouTube (optional)', ti, h('span', { class: 'hint' }, 'Wechselst du am Tablet auf diesen Hintergrund, fragt es, ob der Titel geändert werden soll.')), field('Kategorie auf Twitch (optional)', h('div', {}, su, erg)));
 }
 function spielePage(m) {
   m.append(h('h1', {}, 'Hintergründe & Spiele'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt für beide Kanäle. Tippe einen Eintrag an, um ihn zu bearbeiten.'));

@@ -2,6 +2,9 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.15.1', datum: '2026-12-31', titel: 'Stream-Titel auch bei YouTube', punkte: [
+    ['neu', 'Der Stream-Titel lässt sich jetzt auch bei YouTube vom Tablet aus ändern, während du dort live bist. YouTube muss dafür unter Studio → Moderation verbunden sein.'],
+  ] },
   { version: '2.15.0', datum: '2026-12-30', titel: 'Alles vom Tablet aus steuern', punkte: [
     ['neu', 'Stream beginnen und beenden am Tablet (Reiter „Ansagen“). Zwei Sekunden halten, dann hast du noch drei Sekunden zum Abbrechen. Das gilt für den Stream in OBS, TikTok startest du weiter dort.'],
     ['neu', 'Mikrofon stumm schalten mit einem Tipp, am Tablet und auf dem Stream Deck. Lautstärken von Musik, Alarmen und OBS-Tonquellen stellst du ebenfalls hier ein.'],
