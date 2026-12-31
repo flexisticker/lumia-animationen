@@ -2,7 +2,7 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
-  { version: '2.16.0', datum: '2027-01-01', titel: 'Eigene Profile und Anlässe', punkte: [
+  { version: '2.16.0', datum: '2026-12-31', titel: 'Eigene Profile und Anlässe', punkte: [
     ['neu', 'Profile sind jetzt komplett getrennt: Hintergründe, Plätze der Fenster und Einblendungen, Kameranamen, Alarme, Texte, Musik und Zählerstände. Beim Umschalten zieht alles mit um, auch die Lage deiner OBS-Quellen. Verbindungen gelten weiter für alle.'],
     ['neu', 'Neue Seite „Profile“: anlegen, kopieren, umbenennen und entfernen. Ein neues Profil startet mit allen Vorgaben, entfernte lassen sich 30 Tage lang zurückholen. Bestehende Profile fangen mit dem heutigen Stand an.'],
     ['neu', 'Bist du live, fragt das Umschalten vorher nach.'],
