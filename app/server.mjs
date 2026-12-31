@@ -29,7 +29,9 @@ import { programm, NEUSTART } from './programm.mjs';
 import { sicherung, einsetzen, heilen, bewaehren } from './sicherung.mjs';
 import { streamerbot, tikfinity } from './quellen.mjs';
 import { FORMAT as EINR_FORMAT, szenenJeFormat, quellenAnlegen, plugins as obsPlugins } from './obs-einrichten.mjs';
-import { OHNE_NAME, schluessel, sauber as nameSauber, namenPruefen, kennungen, neutral, texteUmziehen } from './kanaele.mjs';
+import { OHNE_NAME, schluessel, sauber as nameSauber, namenPruefen, kennungen, neutral } from './kanaele.mjs';
+import { HOECHSTENS, KORB_TAGE, packen, auspacken, ohneZaehler, nameErsetzen } from './profile.mjs';
+import { ANLAESSE, WAHLEN, wahlVon, offene, geschlossen, passt } from './anlaesse.mjs';
 import os from 'node:os';
 import { streamlabsVerbinden, slUebersetzer, slEinrichten, istLive } from './streamlabs.mjs';
 
@@ -77,16 +79,15 @@ const BEKANNT = {
     aktion: { titel: '3dbymicha · Steuerung', modus1Name: 'Werkstatt', modus2Name: 'Printmodus', modus2Ico: '🖨️' } },
 };
 const PRESETS = {};   // Kennung → { name, Texte }, gefüllt aus saved.kanaele (kanaeleAnwenden)
-// 26.11.2026 (Wunsch Michael): Kanäle unterscheiden sich NUR in Texten. Alles andere (Bild, Musik, Fenster, Lage, Farben …) ist gemeinsam
-// und liegt im Profil „michamodus“; Hintergrund/Musik/Licht wechselt man über „Was läuft gerade“ (Spiele/Themen).
+// Seit 31.12.2026 (Wunsch Michael): jedes Profil hat alles für sich (app/profile.mjs). KANAL_TEXTE = Felder, in denen der Name vorkommt (Umbenennen, Duplizieren).
 const KANAL_TEXTE = { vorne: /^(bannerText|slogans|szene(Start|Pause|Gleich|Weiter|Ende|Brb|Technik)(Spiel)?|logoBild|geschenkText|discord(Adresse|Titel|Text))$/, hinten: /^f[123]Schild$/, aktion: /^(titel|modus[12]Name|modus2Ico)$/ };
 const istText = (k, key) => KANAL_TEXTE[k].test(key);
 const nurTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => istText(k, key)));
 const ohneTexte = (k, o) => Object.fromEntries(Object.entries(o || {}).filter(([key]) => !istText(k, key)));
 const BEREICHE = ['vorne', 'hinten', 'aktion'];
-const defaultsFor = (profil, k) => ({ ...DEFAULTS[k], ...nurTexte(k, (PRESETS[profil] || {})[k]) });
-// wohin eine Einstellung gespeichert wird: Texte im gewählten Kanal, alles andere gemeinsam (Profil michamodus)
-const zielProfil = (k, key) => (istText(k, key) ? saved.profile[saved.profil] : saved.profile.michamodus);
+const NEUTRAL_SCHILD = { f2Schild: '📷 KAMERA 1', f3Schild: '🎥 KAMERA 2' }, kamNeutral = id => !!(id === saved.profil ? saved : (saved.pakete || {})[id] || {}).kamerasNeutral;
+const defaultsFor = (profil, k) => ({ ...DEFAULTS[k], ...(k === 'hinten' && kamNeutral(profil) ? NEUTRAL_SCHILD : {}), ...nurTexte(k, (PRESETS[profil] || {})[k]) });
+const zielProfil = () => saved.profile[saved.profil];   // Einstellungen speichert man immer im laufenden Profil
 const SETTINGS_FILE = path.join(DATA, 'einstellungen.json');
 const SECRET_FILE = path.join(DATA, 'geheim.json');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -118,11 +119,14 @@ if (!Array.isArray(saved.kanaele)) {
 // Namen der zwei Kameras: Michaels Einrichtung behält Drucker und Schreibtisch, eine neue Installation fängt neutral an (umbenennen in der Bildschirm-Ansicht)
 saved.kameras ||= saved.kanaele.length ? { 2: { name: 'Drucker', ico: '🖨️' }, 3: { name: 'Schreibtisch', ico: '🖥️' } } : { 2: { name: 'Kamera 1', ico: '📷' }, 3: { name: 'Kamera 2', ico: '🎥' } };
 const kamName = n => saved.kameras[n].name, kamLang = n => (/kamera|cam/i.test(kamName(n)) ? kamName(n) : kamName(n) + '-Kamera');
-if (kamName(2) === 'Kamera 1' || saved.kamerasNeutral) { saved.kamerasNeutral = true; Object.assign(DEFAULTS.hinten, { f2Schild: '📷 KAMERA 1', f3Schild: '🎥 KAMERA 2' }); }
+if (kamName(2) === 'Kamera 1') saved.kamerasNeutral = true;
 const GAESTE_NIE = DEFAULTS.aktion.gaesteNie;
+const neueKennung = () => 'p' + crypto.randomBytes(5).toString('hex');
 function kanaeleAnwenden() {
-  const namen = saved.kanaele.length ? saved.kanaele : [OHNE_NAME]; for (const id of Object.keys(PRESETS)) delete PRESETS[id];
-  kennungen(namen).forEach((id, i) => { const n = namen[i], k = schluessel(n);
+  const namen = saved.kanaele.length ? saved.kanaele : [OHNE_NAME], alt = Array.isArray(saved.profilIds) ? saved.profilIds : []; for (const id of Object.keys(PRESETS)) delete PRESETS[id];
+  // Kennungen bleiben fest, egal wie ein Profil heißt; fehlt eine (alter Stand), kommt sie dazu
+  saved.profilIds = namen.map((_, i) => (/^[a-z0-9]{2,20}$/.test(alt[i] || '') && alt.indexOf(alt[i]) === i ? alt[i] : (!alt.length && kennungen(namen.slice(0, 2))[i]) || neueKennung()));
+  saved.profilIds.forEach((id, i) => { const n = namen[i], k = schluessel(n);
     PRESETS[id] = Object.hasOwn(BEKANNT, k) ? { ...BEKANNT[k], name: n } : { name: n, vorne: neutral(DEFAULTS.vorne, n), hinten: neutral(DEFAULTS.hinten, n), aktion: neutral(DEFAULTS.aktion, n) }; });
   DEFAULTS.aktion.gaesteNie = namen.some(n => Object.hasOwn(BEKANNT, schluessel(n))) ? GAESTE_NIE : '';
   saved.profile ||= {}; for (const p of Object.keys(PRESETS)) { saved.profile[p] ||= {}; for (const k of BEREICHE) saved.profile[p][k] ||= {}; }
@@ -136,16 +140,13 @@ if (saved.vorne || saved.hinten || saved.aktion) {
   delete saved.vorne; delete saved.hinten; delete saved.aktion;
 }
 for (const p of Object.keys(PRESETS)) for (const k of BEREICHE) saved.profile[p][k] ||= {};
-saved.profil = PRESETS[saved.profil] ? saved.profil : (PRESETS[String(process.env.KANAL || '').toLowerCase()] ? String(process.env.KANAL).toLowerCase() : 'michamodus');
+saved.profil = [saved.profil, String(process.env.KANAL || '').toLowerCase()].find(x => typeof x === 'string' && Object.hasOwn(PRESETS, x)) || saved.profilIds[0];
 saved.lumia ||= { host: '', port: 39231, an: false };
 // Woher kommen Alarme und Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.
 const WAHL = { tiktok: ['lumia', 'tikfinity'], twitch: ['lumia', 'streamerbot'], youtube: ['lumia', 'streamerbot'] };
 saved.alarmquellen = { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia', ...(saved.alarmquellen || {}) };
 saved.streamerbot = { host: '127.0.0.1', port: 8080, ...(saved.streamerbot || {}) };
 saved.tikfinity = { host: '127.0.0.1', port: 21213, ...(saved.tikfinity || {}) };
-saved.modus ||= 'party';
-saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) }; saved.auftritt = { hoch: {}, quer: {}, ...(saved.auftritt || {}) };   // Bildschirm-Ansicht
-saved.spiele ||= [{ id: 'standard', name: 'Allgemein', video: '', videoQuer: '', szene: '' }];
 // Musik-Bibliothek (medien/musik, erzeugt mit fal.ai / ElevenLabs Music) – „standard“ = Musik aus den Hintergrund-Einstellungen
 const MUSIK = [
   { id: 'standard', name: 'Party (Standard)', datei: '' }, { id: 'hype', name: 'EDM Hype', datei: '/musik/hype.mp3' }, { id: 'funk', name: 'Funky Groove', datei: '/musik/funk.mp3' },
@@ -162,7 +163,6 @@ for (const x of MUSIK) {
   const base = x.datei.replace(/\.mp3$/, '');
   for (let i = 2; i <= 30; i++) { const f = `${base}-${i}.mp3`; if (fs.existsSync(path.join(MEDIA, f))) x.dateien.push(f); }
 }
-saved.musik ||= { titel: 'standard', lautstaerke: null, vonSpiel: false };
 // Selbst erzeugte Titel als eigene Playlist, nur solange es welche gibt
 function eigeneMusik() {
   const l = ((saved.ki || {}).liste || []).filter(x => x.art === 'musik' && x.an && x.datei).map(x => x.datei), i = MUSIK.findIndex(x => x.id === 'eigene');
@@ -170,7 +170,6 @@ function eigeneMusik() {
 }
 eigeneMusik();
 // Hintergrund-Geräusche (Atmo) per Tablet: an/aus + Lautstärke (null = Wert aus den Hintergrund-Einstellungen)
-saved.atmo ||= { an: null, lautstaerke: null };
 // Vorgabe-Spiele (22.11.2026): werden einmalig ergänzt, gelöschte kommen nicht wieder
 const SPIEL_VORGABEN = [
   ['wow-forever', 'WoW Forever', 'wow-forever', 'fantasy'], ['star-citizen', 'Star Citizen', 'star-citizen', 'space'], ['skerrion', 'Skerrion', 'skerrion', 'mystisch'],
@@ -181,31 +180,53 @@ const SPIEL_VORGABEN = [
 // Kategorien für „Was läuft gerade“ (Reihenfolge = Reihenfolge am Tablet; eigene können im Studio dazukommen)
 const KAT_STANDARD = [{ id: 'spiele', name: 'Spiele', ico: '🎮' }, { id: 'talk', name: 'Talk', ico: '💬' }, { id: 'werkstatt', name: 'Werkstatt', ico: '🛠️' }, { id: 'party', name: 'Party', ico: '🎉' }, { id: 'specials', name: 'Specials & Feiertage', ico: '🎄' }];
 const KAT_VORGABE = { talk: 'talk', werkstatt: 'werkstatt', 'party-buehne': 'party', weihnachten: 'specials', silvester: 'specials' };
-if (!Array.isArray(saved.kategorien) || !saved.kategorien.length) saved.kategorien = KAT_STANDARD.map(k => ({ ...k }));
-saved.spieleVorgaben ||= [];
-for (const [id, name, bild, musik, ohneFenster] of SPIEL_VORGABEN) {
-  if (saved.spieleVorgaben.includes(id)) continue;
-  saved.spieleVorgaben.push(id);
-  if (saved.spiele.some(x => x.id === id)) continue;
-  const basis = bild.startsWith('/') ? bild : `/hintergrund/spiele/${bild}`, v = `${basis}.mp4`, q = `${basis}-quer.mp4`;
-  saved.spiele.push({ id, name, kategorie: KAT_VORGABE[id] || (ohneFenster ? 'talk' : 'spiele'), video: fs.existsSync(path.join(MEDIA, v)) ? v : '', videoQuer: fs.existsSync(path.join(MEDIA, q)) ? q : '', szene: '', musik, ohneFenster: !!ohneFenster,
-    ...(id === 'talk' ? { start: 'Talk-Runde startet gleich! | Hol dir einen Kaffee und quatsch mit', ende: 'Danke für die Talk-Runde! | Bis zum nächsten Mal' } : {}),
-    ...(id === 'weihnachten' ? { start: 'Weihnachts-Stream startet gleich! | Kakao holen & reinkuscheln 🎄', ende: 'Frohe Weihnachten! | Danke, dass ihr da wart ❤️', jingle: '/sounds/weihnachten.mp3' } : {}),
-    ...(id === 'silvester' ? { start: 'Silvester-Party startet gleich! | Gläser raus, Raketen bereit 🎆', ende: 'Frohes neues Jahr! | Danke, dass ihr mit mir gefeiert habt 🥂', jingle: '/sounds/silv-troete.mp3' } : {}) });
+// Alles, was ein Profil mindestens braucht. Läuft beim Start und nach jedem Profilwechsel: ein neues Profil bekommt hier alle Vorgaben, ein ruhendes neue Hintergründe aus Updates.
+function grundstock() {
+  saved.kameras ||= { 2: { name: 'Kamera 1', ico: '📷' }, 3: { name: 'Kamera 2', ico: '🎥' } }; if (saved.kameras[2].name === 'Kamera 1') saved.kamerasNeutral = true;
+  saved.modus ||= 'party'; saved.lagen = { hoch: {}, quer: {}, ...(saved.lagen || {}) }; saved.auftritt = { hoch: {}, quer: {}, ...(saved.auftritt || {}) };   // Bildschirm-Ansicht
+  if (!Array.isArray(saved.szenenLagen)) saved.szenenLagen = [];
+  saved.spiele ||= [{ id: 'standard', name: 'Allgemein', video: '', videoQuer: '', szene: '' }];
+  saved.musik ||= { titel: 'standard', lautstaerke: null, vonSpiel: false }; saved.atmo ||= { an: null, lautstaerke: null };
+  saved.tts ||= { stimme: '', stimmeName: '', modell: 'eleven_multilingual_v2', stabil: 50, aehnlich: 75 };
+  saved.ziel ||= { werte: {}, stufen: {}, letzt: 0, aus: null }; saved.ziel.werte ||= {}; saved.ziel.stufen ||= {};
+  for (const k of Object.keys(saved.ziel.stufen)) if (!k.includes(':')) { saved.ziel.stufen['hoch:' + k] ??= saved.ziel.stufen[k]; delete saved.ziel.stufen[k]; }   // früher ein Ziel für beide Formate
+  saved.top ||= { letzt: 0, nutzer: {} }; saved.rang ||= { an: false }; saved.discord ||= { an: true }; saved.chatTag ||= { letzt: 0, erster: '', gesehen: [] };
+  saved.likes ||= leererLikeStand(); saved.zuMarken ||= leererMarkenStand(); saved.glas = { ...leeresGlas(), ...(saved.glas || {}) };
+  saved.rad ||= { liste: [] };                 // gezogene Aufgaben (Tablet/Mod-Ansicht: abhaken)
+  saved.silvester = { uhr: null, gefeiert: 0, danke: 0, ...(saved.silvester || {}) };   // uhr: null = zusammen mit dem Silvester-Look, true/false = von Hand
+  // Fenster (1 = Spiel, 2 und 3 = Kameras) per Knopf erzwingen: true/false, null = wie im Studio eingestellt („Fenster zeigen“)
+  saved.fenster ||= { 1: saved.fensterAus ? false : null, 2: null }; delete saved.fensterAus; saved.fenster[3] ??= null; saved.zwang ||= { chat: null, streamprint: null };
+  saved.hue = { an: false, live: true, ip: '', lampen: [], helligkeit: 100, uebergang: 4, alerts: true, likes: true, szenen: true, grund: {}, effekte: {}, spots: {}, ...(saved.hue || {}) };
+  for (const g of Object.values(saved.hue.grund)) for (const m of ['party', 'zocken']) if (typeof (g || {})[m] === 'string') g[m] = { effekt: 'farbe', farbe1: g[m], farbe2: g[m] };   // alte Einzelfarbe
+  saved.hue.grund.alle ||= saved.hue.grund.michamodus || {};
+  saved.anlaesse ||= {};
+  if (!Array.isArray(saved.kategorien) || !saved.kategorien.length) saved.kategorien = KAT_STANDARD.map(k => ({ ...k }));
+  saved.spieleVorgaben ||= [];
+  for (const [id, name, bild, musik, ohneFenster] of SPIEL_VORGABEN) {
+    if (saved.spieleVorgaben.includes(id)) continue;
+    saved.spieleVorgaben.push(id);
+    if (saved.spiele.some(x => x.id === id)) continue;
+    const basis = bild.startsWith('/') ? bild : `/hintergrund/spiele/${bild}`, v = `${basis}.mp4`, q = `${basis}-quer.mp4`;
+    saved.spiele.push({ id, name, kategorie: KAT_VORGABE[id] || (ohneFenster ? 'talk' : 'spiele'), video: fs.existsSync(path.join(MEDIA, v)) ? v : '', videoQuer: fs.existsSync(path.join(MEDIA, q)) ? q : '', szene: '', musik, ohneFenster: !!ohneFenster,
+      ...(id === 'talk' ? { start: 'Talk-Runde startet gleich! | Hol dir einen Kaffee und quatsch mit', ende: 'Danke für die Talk-Runde! | Bis zum nächsten Mal' } : {}),
+      ...(id === 'weihnachten' ? { start: 'Weihnachts-Stream startet gleich! | Kakao holen & reinkuscheln 🎄', ende: 'Frohe Weihnachten! | Danke, dass ihr da wart ❤️', jingle: '/sounds/weihnachten.mp3' } : {}),
+      ...(id === 'silvester' ? { start: 'Silvester-Party startet gleich! | Gläser raus, Raketen bereit 🎆', ende: 'Frohes neues Jahr! | Danke, dass ihr mit mir gefeiert habt 🥂', jingle: '/sounds/silv-troete.mp3' } : {}) });
+  }
+  // Vorgabe-Videos, die erst später ins Image kamen (z. B. Talk-Runde), nachtragen, solange das Spiel noch keins hat
+  for (const [id, , bild] of SPIEL_VORGABEN) {
+    const sp = saved.spiele.find(x => x.id === id); if (!sp) continue;
+    const basis = bild.startsWith('/') ? bild : `/hintergrund/spiele/${bild}`, v = `${basis}.mp4`, q = `${basis}-quer.mp4`;
+    if (!sp.video && fs.existsSync(path.join(MEDIA, v))) sp.video = v;
+    if (!sp.videoQuer && fs.existsSync(path.join(MEDIA, q))) sp.videoQuer = q;
+  }
+  // Bestehende Einträge ohne Kategorie einsortieren
+  for (const sp of saved.spiele) if (!sp.kategorie || !saved.kategorien.some(k => k.id === sp.kategorie)) sp.kategorie = KAT_VORGABE[sp.id] || (sp.ohneFenster ? 'talk' : 'spiele');
+  saved.spiel ||= '';
+  // 27.11.2026: Modus entfällt in der Bedienung – es läuft immer ein Hintergrund aus „Was läuft gerade“ (intern Modus „zocken“)
+  if (saved.modus !== 'zocken' || !saved.spiele.some(x => x.id === saved.spiel)) { saved.modus = 'zocken'; if (!saved.spiele.some(x => x.id === saved.spiel)) saved.spiel = (saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele[0] || {}).id || ''; }
+  saved.favoriten ||= ['wow-forever', 'talk', 'werkstatt', 'party-buehne', 'zockerbude', 'weihnachten'].filter(id => saved.spiele.some(x => x.id === id));
 }
-// Vorgabe-Videos, die erst später ins Image kamen (z. B. Talk-Runde), nachtragen, solange das Spiel noch keins hat
-for (const [id, , bild] of SPIEL_VORGABEN) {
-  const sp = saved.spiele.find(x => x.id === id); if (!sp) continue;
-  const basis = bild.startsWith('/') ? bild : `/hintergrund/spiele/${bild}`, v = `${basis}.mp4`, q = `${basis}-quer.mp4`;
-  if (!sp.video && fs.existsSync(path.join(MEDIA, v))) sp.video = v;
-  if (!sp.videoQuer && fs.existsSync(path.join(MEDIA, q))) sp.videoQuer = q;
-}
-// Bestehende Einträge ohne Kategorie einsortieren
-for (const sp of saved.spiele) if (!sp.kategorie || !saved.kategorien.some(k => k.id === sp.kategorie)) sp.kategorie = KAT_VORGABE[sp.id] || (sp.ohneFenster ? 'talk' : 'spiele');
-saved.spiel ||= '';
-// 27.11.2026: Modus entfällt in der Bedienung – es läuft immer ein Hintergrund aus „Was läuft gerade“ (intern Modus „zocken“)
-if (saved.modus !== 'zocken' || !saved.spiele.some(x => x.id === saved.spiel)) { saved.modus = 'zocken'; if (!saved.spiele.some(x => x.id === saved.spiel)) saved.spiel = (saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele[0] || {}).id || ''; }
-saved.favoriten ||= ['wow-forever', 'talk', 'werkstatt', 'party-buehne', 'zockerbude', 'weihnachten'].filter(id => saved.spiele.some(x => x.id === id));
+grundstock();
 saved.obs ||= { host: '', port: 4455, an: false, szeneZocken: '', szeneParty: '', folgen: true, steuern: true };
 // 23.11.2026: Modus 2 heißt bei 3dbymicha „Printmodus“ (alte gespeicherte Standardwerte umstellen)
 { const p3 = saved.profile && saved.profile['3dbymicha'];
@@ -214,9 +235,9 @@ saved.obs ||= { host: '', port: 4455, an: false, szeneZocken: '', szeneParty: ''
 for (const sp of saved.spiele || []) if (sp.id === 'talk' && sp.musik === 'chill') sp.musik = 'lofi';
 // 26.11.2026: 3dbymicha macht auch Textilveredelung + Werbetassen → Slogans ergänzen (einmalig, nur wenn noch nicht drin)
 { const v = saved.profile && saved.profile['3dbymicha'] && saved.profile['3dbymicha'].vorne;
-  if (v && typeof v.slogans === 'string' && !/werbetass/i.test(v.slogans)) v.slogans = ['3D-Druck · Textilveredelung · Werbetassen', 'Dein Motiv auf Shirt, Tasse oder als 3D-Druck 👕☕', v.slogans].join('\n'); }
+  if (!saved.profilStand && v && typeof v.slogans === 'string' && !/werbetass/i.test(v.slogans)) v.slogans = ['3D-Druck · Textilveredelung · Werbetassen', 'Dein Motiv auf Shirt, Tasse oder als 3D-Druck 👕☕', v.slogans].join('\n'); }
 // 26.11.2026: Ende-Ansage nannte bei 3dbymicha „MichaModus“ → gespeicherte Texte anderer Kanäle auf den Kanalnamen umstellen
-for (const [p, pr] of Object.entries(saved.profile || {})) { const v = pr && pr.vorne; if (p !== 'michamodus' && v) for (const k of Object.keys(v)) if (/^szene/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/MichaModus/g, '{KANAL}'); }
+if (!saved.profilStand) for (const [p, pr] of Object.entries(saved.profile || {})) { const v = pr && pr.vorne; if (p !== 'michamodus' && v) for (const k of Object.keys(v)) if (/^szene/.test(k) && typeof v[k] === 'string') v[k] = v[k].replace(/MichaModus/g, '{KANAL}'); }
 // 25.12.2026: Ansagen haben jetzt mehrere Varianten (je Zeile eine) → gespeicherte alte Standardsätze durch die neuen ersetzen, eigene Texte bleiben
 { const ALT = {"ttsGeschenk": "Danke {NAME} für {ANZAHL} {GESCHENK}!",
     "ttsFolgen": "Danke fürs Folgen, {NAME}!",
@@ -234,10 +255,9 @@ for (const [p, pr] of Object.entries(saved.profile || {})) { const v = pr && pr.
     "ttsYtSuperchat": "Danke {NAME} für den Super Chat!"};
   for (const pr of Object.values(saved.profile || {})) if (pr && pr.vorne) for (const [k, t] of Object.entries(ALT)) if (pr.vorne[k] === t) delete pr.vorne[k]; }
 // Slogan-Korrektur 22.11.2026: MichaModus = Gaming & Spaß, Drucken gehört zu 3dbymicha
-for (const p of Object.keys(saved.profile)) { const v = saved.profile[p].vorne; if (v && typeof v.slogans === 'string') v.slogans = v.slogans.replace('Hier wird gedruckt, gelacht & gefeiert', p === '3dbymicha' ? 'Hier wird gedruckt, getüftelt & gelacht 😄' : 'Hier wird gezockt, gelacht & gefeiert 🎮'); }
+if (!saved.profilStand) for (const p of Object.keys(saved.profile)) { const v = saved.profile[p].vorne; if (v && typeof v.slogans === 'string') v.slogans = v.slogans.replace('Hier wird gedruckt, gelacht & gefeiert', p === '3dbymicha' ? 'Hier wird gedruckt, getüftelt & gelacht 😄' : 'Hier wird gezockt, gelacht & gefeiert 🎮'); }
 let secret = readJson(SECRET_FILE, {});
 // Sprachausgabe (ElevenLabs): Schlüssel nur in geheim.json, Stimme/Modell in den Einstellungen, fertige Sätze im Zwischenspeicher /data/tts
-saved.tts ||= { stimme: '', stimmeName: '', modell: 'eleven_multilingual_v2', stabil: 50, aehnlich: 75 };
 const TTS_BASE = process.env.NODE_ENV !== 'production' && process.env.TTS_BASE ? process.env.TTS_BASE : 'https://api.elevenlabs.io';
 const ttsLaufend = new Map(); let ttsMinute = 0, ttsZaehler = 0;
 // ElevenLabs-Fehler verständlich machen (z. B. fehlende Berechtigung beim API-Schlüssel statt pauschal „ungültig“)
@@ -304,7 +324,7 @@ const cur = () => saved.profile[saved.profil];
 // 27.11.2026: Seit „Kanäle unterscheiden sich nur in Texten“ gelten Nicht-Text-Einstellungen nur noch aus MichaModus.
 // Was früher in einem anderen Kanal eingestellt wurde (z. B. Drucker-/Schreibtischfenster bei 3dbymicha), lag noch dort, wurde aber ignoriert → einmalig übernehmen.
 // Fehlt der Wert bei MichaModus: übernehmen. Beide gesetzt: Kameras (f2*/f3*) vom anderen Kanal, alles andere bleibt MichaModus. Ersetzte Werte → saved.kanalUebernahmeSicherung.
-if (!saved.kanalUebernahme1) {
+if (!saved.kanalUebernahme1 && !saved.profilStand) {
   const ziel = saved.profile.michamodus, sicherung = {}, uebernommen = [];
   for (const p of Object.keys(saved.profile)) {
     if (p === 'michamodus') continue;
@@ -325,9 +345,29 @@ if (!saved.kanalUebernahme1) {
   saved.kanalUebernahmeListe = uebernommen.slice(0, 200);
 }
 // 25.12.2026: neue Like-Animationen mit Musik – wer die alte Vorgabe unverändert gespeichert hatte, bekommt die neue
-{ const v = saved.profile.michamodus.vorne; if (v && typeof v.likeStufen === 'string' && v.likeStufen.replace(/\s/g, '') === '100=herz,fingerherz,daumenhoch250=teamherz,handherzen,lebkuchenherz500=herzregen,liebdich,konfetti1000=kanone,torjubel,partyalarm2000=feuerwerk,fanfare,einhorn5000=sportwagen,motorrad,zug7500=privatjet,wal,shuttle10000=galaxie,falke,interstellar12500=rosanebel,shuttle,feuerwerk15000=loewe,galaxie,interstellar17500=universum,loewe,rosanebel20000=universum,loewe,galaxie') delete v.likeStufen; }
-const settingsFor = (k, profil = saved.profil) => ({ ...defaultsFor(profil, k), ...ohneTexte(k, saved.profile.michamodus[k]), ...nurTexte(k, saved.profile[profil][k]) });
-const profilListe = () => Object.entries(PRESETS).map(([id, p]) => ({ id, name: p.name }));
+if (saved.profile.michamodus) { const v = saved.profile.michamodus.vorne; if (v && typeof v.likeStufen === 'string' && v.likeStufen.replace(/\s/g, '') === '100=herz,fingerherz,daumenhoch250=teamherz,handherzen,lebkuchenherz500=herzregen,liebdich,konfetti1000=kanone,torjubel,partyalarm2000=feuerwerk,fanfare,einhorn5000=sportwagen,motorrad,zug7500=privatjet,wal,shuttle10000=galaxie,falke,interstellar12500=rosanebel,shuttle,feuerwerk15000=loewe,galaxie,interstellar17500=universum,loewe,rosanebel20000=universum,loewe,galaxie') delete v.likeStufen; }
+// 27.12.2026: Schilder haben je Format eine eigene Lage. Was bisher für beide galt, einmal für quer übernehmen, damit sich nichts verschiebt.
+if (!saved.schildQuer && !saved.profilStand) {
+  const z = saved.profile.michamodus.hinten || {};
+  for (const n of [1, 2, 3]) for (const k of ['SchildPos', 'SchildX', 'SchildY']) if (z['f' + n + k] !== undefined && z['f' + n + 'Q' + k] === undefined) z['f' + n + 'Q' + k] = z['f' + n + k];
+  saved.schildQuer = true;
+}
+// 31.12.2026: Profile getrennt. Jedes vorhandene bekommt einmalig genau den Stand, der bisher für es galt (gemeinsame Werte + eigene Texte) → im Bild ändert sich nichts.
+if (!saved.profilStand) {
+  if (!PROBE && fs.existsSync(SETTINGS_FILE)) try { fs.copyFileSync(SETTINGS_FILE, path.join(DATA, 'einstellungen-vor-profilen.json')); } catch (e) { console.error('Kopie vor der Trennung:', e.message); }
+  const gemeinsam = structuredClone(saved.profile.michamodus || {}), a = gemeinsam.aktion || {};
+  if (a.silvesterAn === false) saved.anlaesse.silvester = 'aus'; if (a.weihnachtAn === false) saved.anlaesse.weihnachten = 'aus'; delete a.silvesterAn; delete a.weihnachtAn;
+  saved.pakete = {};
+  for (const id of saved.profilIds) { const eigen = saved.profile[id] || {}; saved.profile[id] = Object.fromEntries(BEREICHE.map(k => [k, structuredClone(id === 'michamodus' ? gemeinsam[k] || {} : { ...ohneTexte(k, gemeinsam[k]), ...nurTexte(k, eigen[k]) })]));
+    if (id !== saved.profil) saved.pakete[id] = ohneZaehler(packen(saved)); }
+  saved.profilStand = 2;
+}
+saved.pakete ||= {}; if (!Array.isArray(saved.profilKorb)) saved.profilKorb = [];
+// Welche Anlässe sind offen? Zwischengespeichert, damit sich mitten im Stream durch das Datum nichts schließt (anlassPruefen)
+let anlassOffen = offene(saved.anlaesse);
+const anlassAn = id => anlassOffen[id] !== false, anlassZu = () => geschlossen(anlassOffen);
+const settingsFor = (k, profil = saved.profil) => { const w = { ...defaultsFor(profil, k), ...((saved.profile[profil] || {})[k] || {}) }; if (k === 'vorne' && !anlassAn('weihnachten')) w.weihnachtAlerts = 'aus'; return w; };
+const profilListe = () => saved.profilIds.map(id => ({ id, name: PRESETS[id].name }));
 const saveSettings = () => writeJson(SETTINGS_FILE, saved);
 if (saved.kanalUebernahmeListe && !saved.kanalUebernahmeGespeichert) { saved.kanalUebernahmeGespeichert = true; saveSettings(); }
 const quellenListe = () => [...clients].filter(c => c.role === 'vorne' || c.role === 'hinten').map(c => ({ rolle: c.role, format: c.format, pfad: c.pfad, groesse: c.groesse }));
@@ -529,7 +569,7 @@ const GESCHENK_KATALOG = [['Rose', 1], ['TikTok', 1], ['GG', 1], ['Ice Cream Con
 saved.geschenke ||= {};
 const geschenkKey = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60);
 // Originalbild des Geschenks: aus dem Alarm, sonst das zuletzt gesehene (Feldname bei Lumia ungeprüft, darum mehrere)
-const geschenkBildRoh = s => { const f = [s.giftPictureUrl, s.giftPicture, s.giftImage, s.giftIcon, s.image].find(x => typeof x === 'string' && /^https:\/\//.test(x)); return f && f.length <= 500 ? f : ''; };
+const geschenkBildRoh = s => { const f = [s.giftPictureUrl, s.giftPicture, s.giftImage, s.giftIcon, s.image, s.contentImage].find(x => typeof x === 'string' && /^https:\/\//.test(x)); return f && f.length <= 500 ? f : ''; };
 const geschenkBild = (s = {}) => { const k = geschenkKey(s.giftName); return geschenkBildRoh(s) || (Object.hasOwn(saved.geschenke, k) && saved.geschenke[k].bild) || ''; };
 function geschenkGesehen(a, source) {
   if (a.alert !== 'tiktok-gift' || source === 'test') return;
@@ -552,9 +592,6 @@ function geschenkListe() {
 const ZIEL_ARTEN = { likes: ['Likes', 'tiktok'], 'tt-follower': ['Follower', 'tiktok'], muenzen: ['Münzen', 'tiktok'], geschenke: ['Geschenke', 'tiktok'], teilen: ['Teilungen', 'tiktok'],
   'tw-abos': ['Abos', 'twitch'], 'tw-bits': ['Bits', 'twitch'], 'tw-follower': ['Follower', 'twitch'], 'yt-abos': ['Abos', 'youtube'], 'yt-mitglieder': ['Mitglieder', 'youtube'], 'yt-superchat': ['€ Super Chat', 'youtube'], follower: ['Follower', ''] };
 const ZIEL_ROLLEN = ['vorne', 'aktion', 'studio'];
-saved.ziel ||= { werte: {}, stufen: {}, letzt: 0, aus: null };
-saved.ziel.werte ||= {}; saved.ziel.stufen ||= {};
-for (const k of Object.keys(saved.ziel.stufen)) if (!k.includes(':')) { saved.ziel.stufen['hoch:' + k] ??= saved.ziel.stufen[k]; delete saved.ziel.stufen[k]; }   // früher ein Ziel für beide Formate
 let zielSpeichern = null;
 const zielMerken = () => { clearTimeout(zielSpeichern); zielSpeichern = setTimeout(saveSettings, 3000); };
 const zielAn = () => (saved.ziel.aus === null || saved.ziel.aus === undefined ? settingsFor('vorne').zielAn !== false : !saved.ziel.aus);
@@ -620,13 +657,15 @@ function zielZaehlen(a, source) {
 // ---------- Top-Unterstützer des Streams (Abspann bei der Ende-Ansage) ----------
 // Punkte: TikTok-Münzen 1:1, Twitch-Bits 1:1, Sub 500, Geschenk-Sub 500 je Stück, Raid 10 je Zuschauer, YouTube-Mitglied 500, Super Chat 100 je €/$,
 // Follow/Teilen/Superfan je ein paar Punkte, Likes 1 je 100. Test-Ereignisse zählen mit, fliegen aber beim ersten echten Ereignis wieder raus.
-saved.top ||= { letzt: 0, nutzer: {} };
 let topSpeichern = null, bestenTimer = null;
 // Längere Zeiträume (heute, 7/30 Tage, Monat, insgesamt) liegen in einer eigenen Datei; Test-Ereignisse kommen dort nie hinein
-const BESTEN_FILE = path.join(DATA, 'bestenliste.json'), bestenNeu = !fs.existsSync(BESTEN_FILE), besten = BL.laden(readJson(BESTEN_FILE, null));
+const BESTEN_FILE = path.join(DATA, 'bestenliste.json'), bestenNeu = !fs.existsSync(BESTEN_FILE), bestenRoh = readJson(BESTEN_FILE, null), besten = BL.laden(bestenRoh);
+// ruhende Profile liegen in derselben Datei; vor der Trennung gab es nur eine Liste → jedes Profil fängt mit ihr an
+const bestenRuhe = Object.fromEntries(saved.profilIds.filter(id => id !== saved.profil).map(id => [id, BL.laden(((bestenRoh || {}).profile || {})[id] || (bestenRoh && !bestenRoh.profile ? bestenRoh : null))]));
+const bestenAlles = () => ({ ...besten, profile: bestenRuhe });
 if (bestenNeu && saved.top.letzt) for (const [k, u] of Object.entries(saved.top.nutzer)) if (!u.test) BL.eintragen(besten, k, u, u, saved.top.letzt);   // laufender Stream beim ersten Start zählt mit
 BL.aufraeumen(besten);
-const bestenSpeichern = () => { bestenTimer ||= setTimeout(() => { bestenTimer = null; writeJson(BESTEN_FILE, besten); }, 3000); };
+const bestenSpeichern = () => { bestenTimer ||= setTimeout(() => { bestenTimer = null; writeJson(BESTEN_FILE, bestenAlles()); }, 3000); };
 if (!PROBE && bestenNeu && Object.keys(besten.gesamt).length) bestenSpeichern();
 function topEintrag(a, source) {
   const s = a.extraSettings || {}, d = a.dynamic || {}, n = x => Number(x) || 0, al = String(a.alert || ''), yt = ytArt(al);
@@ -666,7 +705,6 @@ function topListe(max = 10) {
 }
 
 // ---------- Top 3 (Unterstützer, Liker, Geschenke, Bits): abwechselnd eingeblendet, Rechenlogik in rangliste.mjs ----------
-saved.rang ||= { an: false };
 function rangStand() {
   const v = settingsFor('vorne'), alt = !saved.top.letzt || Date.now() - saved.top.letzt > streamPause(), jetzt = alt ? [] : Object.values(saved.top.nutzer), n = Math.max(1, Math.min(10, Math.round(Number(v.topAnzahl)) || 3));
   const zeit = w => (Object.hasOwn(BL.ZEITEN, w) ? String(w) : 'stream'), leute = {}, von = z => (leute[z] ||= (z === 'stream' ? jetzt : [...BL.zeitraum(besten, z), ...jetzt.filter(u => u.test)]).filter(u => !modAusgeblendet(u.plattform, u.name)));
@@ -674,7 +712,6 @@ function rangStand() {
   return { an: !!saved.rang.an, hoch: ranglisten(von(zh), n, v.topKanal === 'eigen' ? ['tiktok'] : null), quer: ranglisten(von(zq), n, v.topQKanal === 'eigen' ? ['twitch', 'youtube'] : null), zeit: { hoch: BL.ZEITEN[zh], quer: BL.ZEITEN[zq] } };
 }
 // ---------- Discord-Einblendung: Adresse je Name (leer = die vom ersten Namen), QR-Code hier gerechnet ----------
-saved.discord ||= { an: true };
 const DISCORD_BASIS = process.env.NODE_ENV !== 'production' && process.env.DISCORD_TEST_BASIS ? process.env.DISCORD_TEST_BASIS : undefined;
 const dcEinladung = { code: '', at: 0, info: null, laeuft: null };
 const dcAdresse = () => discordAdresse(settingsFor('vorne').discordAdresse);   // je Kanal; leer = dieser Kanal zeigt kein Discord
@@ -698,7 +735,6 @@ function rangMelden() { rangTimer ||= setTimeout(() => { rangTimer = null; rangS
 setInterval(rangSenden, 60000).unref();   // neuer Stream → Listen leeren sich auch ohne Ereignis
 
 // ---------- Chat-Extras: erster Chatter, Musikwunsch per Befehl ----------
-saved.chatTag ||= { letzt: 0, erster: '', gesehen: [] };
 const chatV = () => settingsFor('vorne');
 function chatExtras(m) {
   const v = chatV(), k = m.plattform + ':' + m.name.toLowerCase();
@@ -719,7 +755,7 @@ const WUNSCH_ALIAS = { party: 'standard', standard: 'standard', edm: 'hype', hyp
   lofi: 'lofi', 'lo-fi': 'lofi', talk: 'lofi', fantasy: 'fantasy', abenteuer: 'fantasy', space: 'space', weltraum: 'space', weltall: 'space', synthwave: 'synthwave', retro: 'synthwave',
   '8bit': 'chiptune', '8-bit': 'chiptune', chiptune: 'chiptune', jumprun: 'chiptune', mittelalter: 'mittelalter', mystisch: 'mystisch', mystic: 'mystisch', weihnachten: 'weihnachten', xmas: 'weihnachten', christmas: 'weihnachten', silvester: 'silvester', neujahr: 'silvester' };
 const wunsch = { laeuft: false, ende: 0, stimmen: new Map(), timer: null, sperreBis: 0, listeBis: 0 };
-const wunschErlaubt = v => { const l = String(v.wunschGenres || '').toLowerCase().split(/[\s,;]+/).filter(Boolean); return MUSIK.filter(x => !l.length || l.includes(x.id)); };
+const wunschErlaubt = v => { const l = String(v.wunschGenres || '').toLowerCase().split(/[\s,;]+/).filter(Boolean); return MUSIK.filter(x => (!l.length || l.includes(x.id)) && !anlassZu().musik.includes(x.id)); };
 function wunschGenre(w, v) {
   const t = String(w || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]/g, '');
   if (!t) return null;
@@ -790,7 +826,6 @@ function effektVonGeschenk(a) {
 
 setTimeout(() => { if (saved.tts.lokal !== false && settingsFor('vorne').ttsAn === true) vorwaermen(); }, 8000);   // Notfall-Stimme schon laden, damit die erste Ansage nicht wartet
 // ---------- Like-Stufen je Zuschauer + Community-Meilensteine ----------
-saved.likes ||= leererLikeStand();
 let likesSpeichern = null, likeProben = 0;
 function likeStand() {
   if (saved.likes.letzt && Date.now() - saved.likes.letzt > streamPause()) saved.likes = { ...leererLikeStand(), kumulativ: saved.likes.kumulativ };
@@ -851,7 +886,6 @@ const zuExtern = () => Object.entries(zuFremd).filter(([k, x]) => saved.alarmque
 const zuMischen = l => { const kanaele = [...((l && l.kanaele) || []).filter(k => (saved.alarmquellen[k.plattform] || 'lumia') === 'lumia'), ...zuExtern()], da = kanaele.filter(k => k.zahl !== null); return { gesamt: da.length ? da.reduce((s, k) => s + k.zahl, 0) : null, kanaele }; };
 const zuschauerSenden = () => { const i = zuschauerInfo(), t = JSON.stringify(i); if (t !== zuLetzt) { zuLetzt = t; broadcast('zuschauer', i, ['aktion']); } };
 // Alarm „mehr als 10/25/50/100 Zuschauer“: je Kanal und gesamt, jede Marke einmal je Stream (Stand übersteht Neustarts)
-saved.zuMarken ||= leererMarkenStand();
 function zuschauerMarken() {
   if (saved.zuMarken.letzt && Date.now() - saved.zuMarken.letzt > streamPause()) saved.zuMarken = leererMarkenStand();
   const v = settingsFor('vorne'), neu = markenPruefen(saved.zuMarken, zuStand, markenAus(v.zuMarken)); if (zuStand.kanaele.length) saveSettings();
@@ -912,7 +946,6 @@ function fireAlert(alert, source) {
 }
 
 // ---------- Danke-Glas: Geschenke, Bits, Abos … aller Kanäle fallen hinein (sammelt immer mit, zu sehen per Knopf) ----------
-saved.glas = { ...leeresGlas(), ...(saved.glas || {}) };
 let glasSpeichern = null;
 const glasInfo = () => ({ an: !!saved.glas.an, nr: saved.glas.nr, gesamt: saved.glas.gesamt, stuecke: saved.glas.stuecke });
 const glasSenden = () => broadcast('extra', { typ: 'glas', stand: glasInfo() }, ['vorne']);
@@ -927,7 +960,6 @@ function glasRein(a, source) {
 }
 
 // ---------- Glücksrad, Infotafeln, Zuschauer-Licht ----------
-saved.rad ||= { liste: [] };                 // gezogene Aufgaben (Tablet/Mod-Ansicht: abhaken)
 const rad = { schlange: [], jetzt: null, timer: null, sperreBis: 0 };
 const pfAktiv = {}, pfMerken = pf => { if (['tiktok', 'twitch', 'youtube'].includes(pf)) pfAktiv[pf] = Date.now(); };
 const radInfo = () => ({ liste: saved.rad.liste, laeuft: rad.jetzt ? { name: rad.jetzt.name, grund: rad.jetzt.grund } : null, warten: rad.schlange.length });
@@ -1017,10 +1049,9 @@ setInterval(() => { const v = settingsFor('vorne'), jetzt = Date.now(); if (v.ta
   tafelNaechste = jetzt + alle; tafelZeigen(); }, 5000);
 
 // ---------- Silvester: Countdown, Feuerwerk um Mitternacht, Raketen zu Geschenken, Orakel ----------
-saved.silvester ||= { uhr: null, gefeiert: 0, danke: 0 };   // uhr: null = zusammen mit dem Silvester-Look, true/false = von Hand
 const silv = { hand: 0, handJahr: 0, froh: 0, frohJahr: 0, timer: null, folge: [], musikVorher: '', orakel: -1 };
-function silvLook() { return saved.modus === 'zocken' && saved.spiel === 'silvester'; }
-function silvUhrAn() { return (saved.silvester || {}).uhr ?? silvLook(); }
+function silvLook() { return anlassAn('silvester') && saved.modus === 'zocken' && saved.spiel === 'silvester'; }
+function silvUhrAn() { return anlassAn('silvester') && ((saved.silvester || {}).uhr ?? silvLook()); }
 const silvInfo = () => { const v = settingsFor('vorne'); return silvPhase(Date.now(), { ...silv, an: silvUhrAn(), gefeiert: saved.silvester.gefeiert, vorlauf: Math.max(0, Math.min(120, Number(v.silvVorlauf) || 0)), abStd: v.silvAbStd }); };
 const silvSenden = x => broadcast('extra', { typ: 'silvester', ...x }, ['vorne']);
 // Läuft bei jeder Änderung und sonst minütlich (gleicht dabei die Uhr in den Quellen ab); kurz vor null punktgenau
@@ -1050,6 +1081,7 @@ function silvMusikZurueck() { if (saved.musik.titel === 'neujahr' && silv.musikV
 function silvStopp() { const lief = silv.hand || silv.froh || silv.folge.length; silv.hand = 0; silv.froh = 0; silv.folge.forEach(clearTimeout); silv.folge = []; if (lief) silvMusikZurueck(); silvTakt(); }
 function silvDanke(jahr) { const n = topListe(10).length; if (n) broadcast('aktion', { id: 'abspann', titel: '💖 Danke für ' + (jahr - 1) + '!' }, ['vorne']); return n; }
 function silvKnopf(was) {
+  if (!anlassAn('silvester')) return 'Silvester ist ausgeschaltet (Studio → Mitmachen & Effekte → Anlässe)';
   const jetzt = Date.now();
   if (was === '10' || was === '60') { silv.folge.forEach(clearTimeout); silv.folge = []; Object.assign(silv, { froh: 0, handJahr: probeJahr(jetzt), hand: jetzt + (was === '10' ? 11000 : 60500) }); silvTakt(); return was === '10' ? 'Countdown läuft: letzte 10 Sekunden' : 'Countdown läuft: letzte Minute (STOPP bricht ab)'; }
   if (was === 'uhr') { saved.silvester.uhr = !silvUhrAn(); if (saved.silvester.uhr === silvLook()) saved.silvester.uhr = null; saveSettings(); silvTakt(); fensterMelden();
@@ -1135,7 +1167,7 @@ const musikInfo = () => {
   const dateien = t === 'aus' ? [] : (x && x.dateien && x.dateien.length ? x.dateien : [settingsFor('hinten').musik, ...((x || MUSIK[0]).zusatz || [])].filter(Boolean)).map(mitStand);
   return { titel: t === 'aus' ? 'aus' : (x ? x.id : 'standard'), datei: dateien[0] || '', dateien, reihenfolge: saved.musik.reihenfolge || 'zufall', weiter: saved.musik.weiter || 0,
     lautstaerke: Number(vol), atmoAn: saved.atmo.an ?? (settingsFor('hinten').atmoAn !== false),
-    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, probe: (dateien || [])[0] || (id === 'standard' ? settingsFor('hinten').musik : ''), dateien: (dateien || []).length || 1 + (zusatz || []).length, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
+    atmoLautstaerke: Number(saved.atmo.lautstaerke ?? settingsFor('hinten').atmoLautstaerke ?? 30), liste: MUSIK.map(({ id, name, dateien, zusatz }) => ({ id, name, ...(anlassZu().musik.includes(id) ? { zu: true } : {}), probe: (dateien || [])[0] || (id === 'standard' ? settingsFor('hinten').musik : ''), dateien: (dateien || []).length || 1 + (zusatz || []).length, anzahl: (dateien || []).length || 1 + (zusatz || []).length })) };
 };
 function setMusik(m, quelle) {
   if (m.titel === 'an') m.titel = saved.musik.titel === 'aus' ? (saved.musik.vorher || 'standard') : saved.musik.titel; // Schnellknopf: letzten Titel wieder starten
@@ -1154,7 +1186,6 @@ function setMusik(m, quelle) {
   if (m.titel !== undefined && quelle) remember({ art: 'modus', quelle, text: 'Musik: ' + (saved.musik.titel === 'aus' ? 'aus' : (MUSIK.find(x => x.id === saved.musik.titel) || {}).name) });
 }
 // Fenster (1 = Spiel, 2 = Drucker-Kamera) per Knopf erzwingen: true/false, null = wie im Studio eingestellt („Fenster zeigen“)
-saved.fenster ||= { 1: saved.fensterAus ? false : null, 2: null }; delete saved.fensterAus; saved.fenster[3] ??= null;
 const fensterStand = () => ({ 1: saved.fenster[1] ?? null, 2: saved.fenster[2] ?? null, 3: saved.fenster[3] ?? null });
 function fensterSichtbar(nr) {
   if (saved.fenster[nr] === true || saved.fenster[nr] === false) return saved.fenster[nr];
@@ -1168,7 +1199,6 @@ const monitorArt = () => (saved.monitor === true ? 'liste' : saved.monitor || ''
 // Chat und Bondrucker per Knopf erzwingen (true/false), null = wie im Studio eingestellt („… zeigen“)
 saved.dienste ||= { an: false, docker: '/var/run/docker.sock', ausloeser: 'stream', auch: ['ollama', 'mail-sortierer', 'mailsort', 'postwart', 'protokoll'], nie: [], zurueckMin: 2, gestoppt: [] };
 const dienste = { status: 'aus', fehler: '', liste: [], pause: false, obsLive: false, zurueckUm: 0 };
-saved.zwang ||= { chat: null, streamprint: null };
 const artJetztServer = () => { const sp = saved.spiele.find(x => x.id === saved.spiel); return saved.modus === 'party' || (sp && sp.ohneFenster) ? 'party' : 'zocken'; };
 function einblendungSichtbar(id) {
   const v = settingsFor('vorne');
@@ -1196,7 +1226,7 @@ function quelleTippen(nr, name) {   // ausgeschaltete oder eine von mehreren →
   saved.obs.wahl[k] = allein ? { folge: w.folge, aus: [...w.aus, name] } : { folge: [name, ...w.folge.filter(n => n !== name)], aus: w.aus.filter(n => n !== name) };
   return allein ? 'aus' : 'an';
 }
-const fensterSicht = () => ({ quellen: { 1: quellenListe1(1), 2: quellenListe1(2), 3: quellenListe1(3) }, 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
+const fensterSicht = () => ({ szeneMit: !saved.obs.szeneBleibt, szeneMitMoeglich: !!(saved.obs.an && saved.obs.steuern), quellen: { 1: quellenListe1(1), 2: quellenListe1(2), 3: quellenListe1(3) }, 1: fensterSichtbar(1), 2: fensterSichtbar(2), 3: fensterSichtbar(3), monitor: monitorArt() === 'liste' && monitorMoeglich(), 'monitor-drucker': monitorArt() === 'drucker' && monitorMoeglich(), monitorMoeglich: monitorMoeglich(), licht: !!(saved.hue && saved.hue.live), logo: !saved.logoAus && !!settingsFor('vorne').logoBild, chat: einblendungSichtbar('chat'), streamprint: einblendungSichtbar('streamprint'), streamprintMoeglich: true, logoMoeglich: !!settingsFor('vorne').logoBild, lichtMoeglich: !!(saved.hue && saved.hue.an && secret.hueUser && saved.hue.lampen.length), dienstePause: dienste.pause, diensteMoeglich: !!(saved.dienste && saved.dienste.an), ruhe: !saved.ruheAus, top: !!saved.rang.an, discord: dcZeigt(), discordMoeglich: !!dcAdresse(), glas: !!saved.glas.an, ziel: zielAn(), silvUhr: silvUhrAn() });
 const fensterMelden = () => { broadcast('fenster', fensterSicht(), ['aktion', 'studio']); obsQuellenSync(); };
 // OBS-Quellen zu den Fenstern mitschalten (in allen Szenen, in denen sie vorkommen). Eine Quelle für mehrere Fenster = sichtbar, wenn eines davon offen ist.
 let quellenVersuche = {}, quellenTimer = null, quellenStand = {}, quellenLauf = null, quellenDanach = null, offenWar = '';
@@ -1364,24 +1394,25 @@ function fensterZu(nr) {   // schließt, was die Regel sagt; gibt die Namen der 
 // Schließt eine Kamera das Spielfenster: Gemerkt wird, wie es vorher stand: letzte Kamera aus oder neuer Hintergrund → wieder so
 function spielZu() { if (!fensterSichtbar(1)) return false; saved.spielVorher = { wert: saved.fenster[1] ?? null }; saved.fenster[1] = false; return true; }
 function spielZurueck() { const v = saved.spielVorher; delete saved.spielVorher; if (!v) return false; saved.fenster[1] = v.wert ?? null; return true; }
-function setModus(modus, spielId, quelle, fromObs) {
+function setModus(modus, spielId, quelle, fromObs, neu = false) {   // neu = anderes Profil: alles senden, aber Fenster und Musik des Profils so lassen
   if (modus !== 'zocken' && spielId === undefined) { const p = saved.spiele.find(x => x.id === 'party-buehne') || saved.spiele.find(x => x.kategorie === 'party'); if (p) { modus = 'zocken'; spielId = p.id; } }
   const m = modus === 'zocken' ? 'zocken' : 'party';
-  const changed = m !== saved.modus || (spielId !== undefined && spielId !== saved.spiel);
+  const changed = neu || m !== saved.modus || (spielId !== undefined && spielId !== saved.spiel);
   const spielfensterVorher = fensterSichtbar(1);
   if (changed) fensterSzene = null;   // neuer Hintergrund bestimmt die Szene selbst
   saved.modus = m;
   if (spielId !== undefined) saved.spiel = saved.spiele.some(x => x.id === spielId) ? spielId : '';
-  const wiederDa = changed && spielZurueck();
+  const wiederDa = changed && !neu && spielZurueck();
   // Geht durch den Wechsel das Spielfenster auf (z. B. Talk → WoW), gilt dieselbe Regel wie beim Spielfenster-Knopf:
   // die eingestellten anderen Fenster zu (und damit auch ihre OBS-Quellen)
-  if ((changed && !spielfensterVorher && fensterSichtbar(1) && fensterZu(1).length) || wiederDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
+  if ((changed && !neu && !spielfensterVorher && fensterSichtbar(1) && fensterZu(1).length) || wiederDa) broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']);
   saveSettings();
   if (changed) {
     broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); quellenWechsel(); fensterMelden(); silvTakt();
     // Musik je Spiel: beim Zocken die Musik des Spiels, zurück in Modus 1 wieder Standard (nur wenn das Spiel sie gesetzt hatte)
     const sp = saved.spiele.find(x => x.id === saved.spiel);
-    if (m === 'zocken' && sp && sp.musik && sp.musik !== saved.musik.titel && saved.musik.titel !== 'aus') setMusik({ titel: sp.musik, vonSpiel: true });
+    if (neu) broadcast('musik', musikInfo());
+    else if (m === 'zocken' && sp && sp.musik && sp.musik !== saved.musik.titel && saved.musik.titel !== 'aus') setMusik({ titel: sp.musik, vonSpiel: true });
     // Hintergrund ohne eigene Musik: hatte der vorige Hintergrund die Musik gesetzt → zurück zur Standardmusik (von Hand gewählte Musik bleibt)
     else if ((m === 'party' || (sp && !sp.musik)) && saved.musik.vonSpiel && saved.musik.titel !== 'aus') setMusik({ titel: 'standard' });
     if (sp && !sp.ohneFenster) saved.letztesMitFenster = sp.id;
@@ -1396,6 +1427,8 @@ function setModus(modus, spielId, quelle, fromObs) {
     let scene = m === 'zocken' ? (sp && sp.szene) || (sp && sp.ohneFenster ? saved.obs.szeneParty || saved.obs.szeneZocken : saved.obs.szeneZocken) : saved.obs.szeneParty;
     let geraten = false;
     if (!scene && saved.obs.an && saved.obs.steuern && obs.status === 'verbunden') { scene = rateSzene(m === 'zocken' && !(sp && sp.ohneFenster) ? 'zocken' : 'party'); geraten = !!scene; }
+    // Schalter „OBS-Szene wechselt mit“ aus: nur Hintergrund, Musik und Licht wechseln, die Szene bleibt stehen
+    if (saved.obs.an && saved.obs.steuern && saved.obs.szeneBleibt) { szeneOffen = null; return Promise.resolve(obs.aktuell ? 'OK:' + obs.aktuell + ' (bleibt stehen)' : ''); }
     if (!saved.obs.an) obsInfo = appName() + '-Kopplung ist aus (Studio → OBS & Fenster-Quellen)';
     else if (!saved.obs.steuern) obsInfo = '„Hintergrund schaltet die ' + appName() + '-Szene“ ist aus';
     else if (!scene) obsInfo = 'Keine ' + appName() + '-Szene für ' + (sp ? '„' + sp.name + '“' : 'diesen Hintergrund') + ' eingestellt (Studio → OBS & Fenster-Quellen)';
@@ -1425,18 +1458,11 @@ const obs = { status: 'aus', fehler: '', szenen: [], aktuell: '', quellen: [] };
 let ows = null, oretry = null, lastSetScene = '', lastSetAt = 0, reqId = 0;
 const obsKurz = () => ({ an: !!saved.obs.an, app: saved.obs.app || 'obs', status: obs.status, fehler: obs.fehler, szene: obs.aktuell, stream: obsAusgabe.stream, dauer: obsAusgabe.stream && obsAusgabe.seit ? Date.now() - obsAusgabe.seit : null, warnung: obsAusgabe.stream ? STREAM_TEXT[puls.warnung] || '' : '' });
 // Eigene Lage der Fenster 1–3 je OBS-Szene (Bildschirm-Ansicht → „Gilt für“); ohne Eintrag gilt die allgemeine Lage. Es zählt die laufende Szene der Hauptleinwand.
-if (!Array.isArray(saved.szenenLagen)) saved.szenenLagen = [];
 const szenenLage = (szene, fmt) => ((szene && saved.szenenLagen.find(x => x.szene === szene)) || {})[fmt] || {};
 // Eine Hintergrund-Einstellung setzen (gleich der Vorgabe = nicht speichern)
 function hintenSetzen(k, w) { const std = defaultsFor(saved.profil, 'hinten'); if (!(k in std)) return; const z = zielProfil('hinten', k).hinten; if (w === std[k]) delete z[k]; else z[k] = w; }
 // Quer lief bisher „wie hochkant“ → Werte übernehmen, ab jetzt eigene
 function querLoesen(id) { const h = settingsFor('hinten'); if (h[id + 'QuerEigen'] !== false) return; for (const k of ['Wann', 'X', 'Y', 'Breite', 'Hoehe', 'Format']) hintenSetzen(id + 'Q' + k, h[id + k]); hintenSetzen(id + 'QuerEigen', true); }
-// 27.12.2026: Schilder haben je Format eine eigene Lage. Was bisher für beide galt, einmal für quer übernehmen, damit sich nichts verschiebt.
-if (!saved.schildQuer) {
-  const z = saved.profile.michamodus.hinten || {};
-  for (const n of [1, 2, 3]) for (const k of ['SchildPos', 'SchildX', 'SchildY']) if (z['f' + n + k] !== undefined && z['f' + n + 'Q' + k] === undefined) z['f' + n + 'Q' + k] = z['f' + n + k];
-  saved.schildQuer = true;
-}
 const flageInfo = () => ({ hoch: szenenLage(obs.aktuell, 'hoch'), quer: szenenLage(obs.aktuell, 'quer') });
 let flageStand = '';
 function flageMelden(vonHand) {   // vonHand = in der Bildschirm-Ansicht verschoben: Quelle zieht mit, ohne kurz auszugehen
@@ -1670,7 +1696,7 @@ const regieStand = () => ({ sicht: fensterSicht(), obskurz: obsKurz(), lumia: al
 
 // Rückgängig für alles, was man im Studio verstellt: Stand vor der Änderung im Speicher, höchstens 15 Schritte
 const undo = []; let undoNr = 0;
-const undoStand = () => JSON.stringify({ profile: saved.profile, spiele: saved.spiele, kategorien: saved.kategorien, lagen: saved.lagen, auftritt: saved.auftritt, szenenLagen: saved.szenenLagen });
+const undoStand = () => JSON.stringify({ profile: saved.profile, spiele: saved.spiele, kategorien: saved.kategorien, lagen: saved.lagen, auftritt: saved.auftritt, szenenLagen: saved.szenenLagen, anlaesse: saved.anlaesse });
 const undoListe = () => undo.map(({ nr, at, text }) => ({ nr, at, text }));
 function vorAenderung(art, text = '') {   // gleiche Stelle kurz hintereinander (Schieberegler, Tippen) = ein Schritt
   const l = undo[0]; if (l && l.art === art && Date.now() - l.zuletzt < 4000) { l.zuletzt = Date.now(); return; }
@@ -1678,13 +1704,73 @@ function vorAenderung(art, text = '') {   // gleiche Stelle kurz hintereinander 
 }
 function rueckgaengig() {
   const x = undo.shift(); if (!x) return { ok: false, fehler: 'Es gibt nichts mehr rückgängig zu machen.' };
-  Object.assign(saved, JSON.parse(x.stand)); if (!saved.spiele.some(y => y.id === saved.spiel)) saved.spiel = ''; saveSettings(); broadcastAll(); broadcast('lage', { lagen: saved.lagen, werte: settingsFor('vorne') }, ['vorne']); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']);
+  Object.assign(saved, JSON.parse(x.stand)); if (!saved.spiele.some(y => y.id === saved.spiel)) saved.spiel = ''; saveSettings(); anlassSetzen(); broadcastAll(); broadcast('lage', { lagen: saved.lagen, werte: settingsFor('vorne') }, ['vorne']); broadcast('lage', { auftritt: saved.auftritt }, ['vorne', 'hinten']);
   broadcast('spiele', { spiele: saved.spiele, kategorien: saved.kategorien }); broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); broadcast('musik', musikInfo()); flageMelden(true); clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); return { ok: true, rueck: undoListe() };
 }
+// ---------- Profile: umschalten, anlegen, umbenennen, entfernen (30 Tage Papierkorb) ----------
+let profilFrage = { id: '', at: 0 };
+const profilVerwaltung = () => ({ profil: saved.profil, profile: profilListe(), hoechstens: HOECHSTENS, korb: saved.profilKorb.map(({ id, name, at }) => ({ id, name, bis: at + KORB_TAGE * 864e5 })) });
+const antwortProfil = (res, r) => json(res, r.fehler ? r.code || 400 : 200, { ...r, ...profilVerwaltung() });
+function profileGeaendert(text) { undo.length = 0; saveSettings(); for (const k of BEREICHE) broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k]); broadcast('profil', { profil: saved.profil, name: PRESETS[saved.profil].name }); deckMelden(); if (text) remember({ art: 'modus', quelle: 'studio', text }); return { ok: true }; }
+const nameFrei = (name, ausser = '') => !profilListe().some(x => x.id !== ausser && schluessel(x.name) === schluessel(name));
+function profilWechsel(id) {
+  const alt = saved.profil;
+  if (lookZurueck) clearTimeout(lookZurueck.t); lookZurueck = null; clearTimeout(wunsch.timer); if (wunsch.laeuft) { wunsch.laeuft = false; broadcast('extra', { typ: 'wunschaus' }, ['vorne']); } radStopp(); silvStopp(); clearTimeout(lageTimer);
+  saved.pakete[alt] = packen(saved); bestenRuhe[alt] = { tage: besten.tage, gesamt: besten.gesamt };
+  auspacken(saved, saved.pakete[id] || {}); delete saved.pakete[id]; saved.profil = id; grundstock();
+  Object.assign(besten, bestenRuhe[id] || { tage: {}, gesamt: {} }); delete bestenRuhe[id]; bestenSpeichern(); letzte.splice(0, letzte.length, ...(Array.isArray(saved.letzte) ? saved.letzte : []));
+  undo.length = 0; fensterSzene = null; lageStand = ''; rangLetzt = ''; anlassOffen = offene(saved.anlaesse); eigenStand = eigenKurz();
+  const obsInfo = setModus('zocken', saved.spiel, 'profil', false, true); broadcastAll(); broadcast('profil', { profil: id, name: PRESETS[id].name }); broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']); broadcast('letzte', monitorListe(), ['hinten', 'aktion']);
+  flageMelden(true); lageTimer = setTimeout(obsLageSync, 300); radMelden(); if (dcZeigt()) discordPruefen(); deckMelden(); remember({ art: 'modus', quelle: 'knopf', text: 'Profil: ' + PRESETS[id].name }); return obsInfo || '';
+}
+function profilNeu(roh, von) {
+  const r = namenPruefen([roh]); if (r.fehler) return r; const name = r.namen[0];
+  if (saved.kanaele.length >= HOECHSTENS) return { fehler: 'Mehr als ' + HOECHSTENS + ' Profile gehen nicht. Entferne zuerst eins.' }; if (!nameFrei(name)) return { fehler: 'So heißt schon ein Profil. Bitte einen anderen Namen nehmen.' };
+  if (von && !Object.hasOwn(PRESETS, von)) return { fehler: 'Das Profil, das du kopieren willst, gibt es nicht mehr.' }; if (!saved.kanaele.length) return profilName(saved.profil, name);
+  const id = neueKennung(); saved.kanaele.push(name); saved.profilIds.push(id);
+  if (von) {
+    const altName = PRESETS[von].name; saved.pakete[id] = ohneZaehler(von === saved.profil ? packen(saved) : saved.pakete[von] || {}); saved.profile[id] = structuredClone(saved.profile[von]);
+    for (const k of BEREICHE) nameErsetzen(saved.profile[id][k], altName, name, key => istText(k, key)); for (const sp of saved.pakete[id].spiele || []) nameErsetzen(sp, altName, name, key => key === 'start' || key === 'ende');
+  } else { saved.pakete[id] = {}; saved.profile[id] = {}; }
+  bestenRuhe[id] = { tage: {}, gesamt: {} }; kanaeleAnwenden(); return { ...profileGeaendert('Neues Profil: ' + name), neu: id };
+}
+function profilName(id, roh) {
+  const r = namenPruefen([roh]); if (r.fehler) return r; const name = r.namen[0], i = saved.profilIds.indexOf(id); if (i < 0) return { fehler: 'Dieses Profil gibt es nicht mehr.', code: 404 };
+  if (!nameFrei(name, id)) return { fehler: 'So heißt schon ein anderes Profil. Bitte einen anderen Namen nehmen.' };
+  const alt = saved.kanaele[i]; saved.kanaele[i] = name; if (alt && alt !== name) for (const k of BEREICHE) nameErsetzen(saved.profile[id][k], alt, name, key => istText(k, key));
+  kanaeleAnwenden(); return profileGeaendert(alt === name ? '' : alt ? 'Profil „' + alt + '“ heißt jetzt „' + name + '“' : 'Name eingetragen: ' + name);
+}
+function profilWeg(id) {
+  const i = saved.profilIds.indexOf(id); if (i < 0) return { fehler: 'Dieses Profil gibt es nicht mehr.', code: 404 };
+  if (saved.profilIds.length < 2) return { fehler: 'Ein Profil muss bleiben. Leg zuerst ein neues an oder benenne dieses um.', code: 409 }; if (id === saved.profil) return { fehler: 'Dieses Profil läuft gerade. Wechsle zuerst zu einem anderen.', code: 409 };
+  const name = saved.kanaele[i]; saved.profilKorb.unshift({ id, name, at: Date.now(), profil: saved.profile[id], paket: saved.pakete[id] || {}, besten: bestenRuhe[id] || null });
+  saved.kanaele.splice(i, 1); saved.profilIds.splice(i, 1); delete saved.profile[id]; delete saved.pakete[id]; delete bestenRuhe[id]; while (saved.profilKorb.length > 10) korbLeeren(saved.profilKorb.at(-1).id);
+  kanaeleAnwenden(); bestenSpeichern(); return profileGeaendert('Profil entfernt: ' + name);
+}
+function profilZurueck(id) {
+  const x = saved.profilKorb.find(y => y.id === id); if (!x) return { fehler: 'Dieses Profil liegt nicht mehr im Papierkorb.', code: 404 }; if (saved.kanaele.length >= HOECHSTENS) return { fehler: 'Mehr als ' + HOECHSTENS + ' Profile gehen nicht. Entferne zuerst eins.' };
+  let name = x.name; for (let n = 2; !nameFrei(name); n++) name = x.name.slice(0, 34) + ' (' + n + ')';
+  saved.profilKorb = saved.profilKorb.filter(y => y !== x); saved.kanaele.push(name); saved.profilIds.push(id); saved.profile[id] = x.profil || {}; saved.pakete[id] = x.paket || {}; bestenRuhe[id] = BL.laden(x.besten); kanaeleAnwenden(); bestenSpeichern(); return profileGeaendert('Profil zurückgeholt: ' + name);
+}
+// Endgültig: eigene Dateien nur weglegen; wegRaeumen löscht sie erst nach einem Tag und nur, wenn kein anderes Profil sie benutzt
+function korbLeeren(id) { const x = saved.profilKorb.find(y => y.id === id); if (!x) return false; saved.profilKorb = saved.profilKorb.filter(y => y !== x); for (const f of new Set(JSON.stringify([x.profil, x.paket]).match(/\/uploads\/[\w.-]+/g) || [])) weglegen(f); return true; }
+function profilEndgueltig(id) { if (!korbLeeren(id)) return { fehler: 'Dieses Profil liegt nicht mehr im Papierkorb.', code: 404 }; saveSettings(); return { ok: true }; }
+if (!PROBE) setInterval(() => { for (const x of saved.profilKorb.filter(y => Date.now() - y.at > KORB_TAGE * 864e5)) korbLeeren(x.id); }, 3600e3).unref();
+
+// ---------- Anlässe (Weihnachten, Silvester …): zu = aus Studio, Tablet und Stream Deck verschwunden ----------
+const anlassListe = () => ANLAESSE.map(({ id, name, ico, zeit, text }) => ({ id, name, ico, zeit, text, wahl: wahlVon(saved.anlaesse, id), offen: anlassAn(id) }));
+function anlassSetzen() {
+  const neu = offene(saved.anlaesse), alt = anlassOffen; if (JSON.stringify(neu) === JSON.stringify(alt)) return; anlassOffen = neu; if (alt.silvester && !neu.silvester) silvStopp(); else silvTakt();
+  if (alt.weihnachten !== neu.weihnachten) broadcast('settings', { bereich: 'vorne', werte: settingsFor('vorne') }, ['vorne']);
+  broadcast('spiele', { spiele: saved.spiele, kategorien: saved.kategorien }, ['aktion', 'studio']); broadcast('anlaesse', { anlaesse: anlassListe(), anlassZu: anlassZu() }, ['studio']); broadcast('musik', musikInfo()); fensterMelden(); deckMelden();
+}
+// Datum erreicht: öffnen sofort, schließen erst nach dem Stream
+if (!PROBE) setInterval(() => { const neu = offene(saved.anlaesse); if (obsAusgabe.stream && Object.keys(neu).some(k => anlassOffen[k] && !neu[k])) return; anlassSetzen(); }, 60e3).unref();
+
 // Ersetzte Uploads erst nach einem Tag löschen, sonst liefe „Rückgängig“ ins Leere
 saved.weg ||= [];
 function weglegen(f) { if (typeof f === 'string' && /^\/uploads\/(?!ki-)[\w.-]+$/.test(f)) { saved.weg.push({ f, at: Date.now() }); saveSettings(); } }
-function wegRaeumen() { const t = JSON.stringify([saved.profile, saved.spiele]), bleibt = []; for (const x of saved.weg) { if (t.includes(x.f)) continue; if (Date.now() - x.at < 24 * 3600e3) { bleibt.push(x); continue; } fs.rm(path.join(UPLOADS, path.basename(x.f)), () => {}); } if (bleibt.length !== saved.weg.length) { saved.weg = bleibt; saveSettings(); } }
+function wegRaeumen() { const t = JSON.stringify([saved.profile, saved.spiele, saved.pakete, saved.profilKorb]), bleibt = []; for (const x of saved.weg) { if (t.includes(x.f)) continue; if (Date.now() - x.at < 24 * 3600e3) { bleibt.push(x); continue; } fs.rm(path.join(UPLOADS, path.basename(x.f)), () => {}); } if (bleibt.length !== saved.weg.length) { saved.weg = bleibt; saveSettings(); } }
 if (!PROBE) { setTimeout(wegRaeumen, 60e3).unref(); setInterval(wegRaeumen, 3600e3).unref(); }
 
 // Startklar-Prüfung: trägt den Stand zusammen, bewertet wird in app/startklar.mjs
@@ -1728,7 +1814,7 @@ function deckStand() {
     obs: { verbunden: obs.status === 'verbunden', stream: obsAusgabe.stream }, lumia: alarmStand().status === 'verbunden', zuschauer: zu.an ? zu.gesamt ?? null : null,
     ziel: { an: z.an, hoch: zf(z.hoch), quer: zf(z.quer) }, ansage: ansageKurz(saved.ansage).id, mikro: tonInfo().mikroStumm, clip: { laeuft: clip.laeuft, letzter: (saved.clips[0] || {}).at || 0 }, startklar: startklarStand ? { stand: startklarStand.stand, text: startklarStand.text } : null,
     mod: { an: mod.twitch.daten().status === 'verbunden' && !!secret.deckHash, langsam: !!r.langsam, schild: !!r.schild },
-    looks: saved.spiele.map(x => ({ id: x.id, name: x.name, kategorie: x.kategorie || '', bild: (/^\/hintergrund\/([\w/-]+)\.mp4$/.exec(x.video || '') || [])[1] || '' })), favoriten: saved.favoriten || [], musikListe: m.liste.map(({ id, name }) => ({ id, name })), titel: m.titel,
+    anlassZu: anlassZu().knoepfe, looks: saved.spiele.filter(x => x.id === saved.spiel || !anlassZu().looks.includes(x.id)).map(x => ({ id: x.id, name: x.name, kategorie: x.kategorie || '', bild: (/^\/hintergrund\/([\w/-]+)\.mp4$/.exec(x.video || '') || [])[1] || '' })), favoriten: saved.favoriten || [], musikListe: m.liste.filter(x => !x.zu || x.id === m.titel).map(({ id, name }) => ({ id, name })), titel: m.titel,
     knoepfe: String(settingsFor('aktion').knoepfe || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(l => l[0]).slice(0, 60).map(([id, name]) => ({ id, name: name || id })) };
 }
 let deckTimer = null, deckLetzt = '';
@@ -2347,7 +2433,6 @@ async function renderNeuLaden() {
 // ---------- Philips Hue (lokale Bridge, API v1, nichts über die Cloud) ----------
 // Licht passend zur laufenden Animation (Farbverlauf aus medien/animationen/farben.json), Grundlicht je Kanal/Modus,
 // kurze Pulse bei Likes, gedimmt bei BRB/Pause. Vorheriger Lampenzustand wird gemerkt und beim Ausschalten zurückgesetzt.
-saved.hue ||= { an: false, live: true, ip: '', lampen: [], helligkeit: 100, uebergang: 4, alerts: true, likes: true, szenen: true, grund: {} };
 const hue = { status: 'aus', fehler: '', lampen: [], vorher: null };
 let HUE_FARBEN = {}; try { HUE_FARBEN = JSON.parse(fs.readFileSync(path.join(MEDIA, 'animationen', 'farben.json'), 'utf8')); } catch {}
 const hueUrl = p => `http://${saved.hue.ip}/api/${secret.hueUser}${p}`;
@@ -2444,9 +2529,6 @@ const HUE_SPIEL_LICHT = {
   'party-buehne': { effekt: 'atmen', farbe1: '#ff3d7f', farbe2: '#7c4dff' },
   zockerbude: { effekt: 'zweifarbig', farbe1: '#6a4bff', farbe2: '#00c2ff' },
 };
-saved.hue.effekte ||= {}; saved.hue.spots ||= {};
-for (const [k, g] of Object.entries(saved.hue.grund || {})) for (const m of ['party', 'zocken']) if (typeof (g || {})[m] === 'string') g[m] = { effekt: 'farbe', farbe1: g[m], farbe2: g[m] };   // alte Einzelfarbe
-if (!saved.hue.grund.alle) saved.hue.grund.alle = saved.hue.grund.michamodus || {};   // 26.11.2026: Grundlicht für beide Kanäle gemeinsam
 const hueEffektDef = k => { const v = (HUE_KAT.find(x => x[0] === k) || [])[3] || { effekt: 'farbe' }; return { farbe1: '#ff3d7f', farbe2: '#7c4dff', dauer: 0, hell: 100, blitz: false, ...v, ...(saved.hue.effekte[k] || {}) }; };
 const hueSpielLicht = sp => (sp ? { farbe1: '#ff3d7f', farbe2: '#7c4dff', hell: 100, ...(HUE_SPIEL_LICHT[sp.id] || {}), ...(sp.licht || {}) } : null);
 const hueGrundDef = (m = saved.modus, mitSpiel = true) => {
@@ -2651,8 +2733,8 @@ eigenStand = eigenKurz(); if (!PROBE) setTimeout(() => ki.weiter(), 1500).unref(
 const MM_IDS = new Map(((readJson(path.join(PUBLIC, 'schema/schema.json'), {}) || {}).liste || []).map(x => [x.id, x.label]));
 // Wo wird eine Datei gerade benutzt? (vor dem Löschen)
 function kiBenutzt(f) {
-  for (const s of saved.spiele) if ([s.video, s.videoQuer, s.atmo, s.jingle].includes(f)) return 'im Hintergrund „' + s.name + '“';
-  for (const b of Object.values(saved.profile || {})) for (const t of ['vorne', 'hinten']) for (const [k, v] of Object.entries((b && b[t]) || {})) if (v === f) return k.startsWith('v') && MM_IDS.has(k.replace(/^vq?_/, '')) ? 'bei der Animation „' + (MM_IDS.get(k.replace(/^vq?_/, '')) || k) + '“' : 'bei den Sounds';
+  for (const s of [saved.spiele, ...[...Object.values(saved.pakete), ...saved.profilKorb.map(x => x.paket)].map(p => (p && p.spiele) || [])].flat()) if ([s.video, s.videoQuer, s.atmo, s.jingle].includes(f)) return 'im Hintergrund „' + s.name + '“';
+  for (const b of [...Object.values(saved.profile || {}), ...saved.profilKorb.map(x => x.profil)]) for (const t of ['vorne', 'hinten']) for (const [k, v] of Object.entries((b && b[t]) || {})) if (v === f) return k.startsWith('v') && MM_IDS.has(k.replace(/^vq?_/, '')) ? 'bei der Animation „' + (MM_IDS.get(k.replace(/^vq?_/, '')) || k) + '“' : 'bei den Sounds';
   return '';
 }
 function kiVerwenden(x, z) {
@@ -2682,7 +2764,7 @@ async function kiApi(p, req, res) {
     return json(res, 200, ki.stand());
   } catch (e) { if (e instanceof KiFehler) return json(res, e.code, { fehler: e.message }); throw e; }
 }
-const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, bestenliste: () => besten, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
+const sich = sicherung({ daten: DATA, uploads: UPLOADS, saved: () => saved, gaeste: () => gaeste, bestenliste: bestenAlles, geheim: () => secret, live: istLiveJetzt, neustart, server: fileURLToPath(import.meta.url), ergebnis: sichErgebnis });
 async function sichAntwort(res, f) {
   try { const x = await f(); if (!res.headersSent) json(res, 200, { ok: true, ...(x || {}) }); }
   catch (e) { if (!e.code || typeof e.code !== 'number') console.error('Sicherung:', e); if (!res.headersSent) { res.setHeader('connection', 'close'); json(res, typeof e.code === 'number' ? e.code : 500, { fehler: typeof e.code === 'number' ? e.message : 'Das hat nicht geklappt. Ist auf dem Datenträger noch Platz?' }); } else res.destroy(); }
@@ -2697,6 +2779,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD' && p.startsWith('/api/') && fremdeHerkunft(req)) return json(res, 403, { fehler: 'Anfrage von fremder Seite abgelehnt' });
     // Seiten des Studios/Tablets nicht einrahmen lassen (Clickjacking); OBS-Quellen sind kein iframe und bleiben unberührt
     if (PAGES[p] && !p.startsWith('/quelle/')) { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'"); }
+    // Das Studio nennt bei jeder Änderung sein Profil. Wurde inzwischen (z. B. am Tablet) umgeschaltet, landet nichts im falschen; Einstellungen gehen noch ins genannte (siehe /api/settings)
+    const seins = String(req.headers['x-profil'] || ''), fremd = !!seins && seins !== saved.profil && req.method === 'POST';
+    if (fremd && p !== '/api/settings' && !/^\/api\/(profile?|kanaele|verlauf|sicherung(\/.*)?)$/.test(p)) return json(res, 409, { profil: true, fehler: 'Das Profil wurde gerade umgeschaltet. Die Änderung wurde nicht übernommen.' });
     if (PIN_TOKEN && (PAGES[p] || p.startsWith('/api/'))) {
       const pin = url.searchParams.get('pin');
       if (pin != null && gleich(pin, STUDIO_PIN)) {
@@ -2726,7 +2811,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/ki' || p.startsWith('/api/ki/')) return await kiApi(p, req, res);
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
-      fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), kameras: saved.kameras, modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), ansage: ansageKurz(saved.ansage), ton: tonInfo(), tonWahl: { mikro: saved.ton.mikro, regler: saved.ton.regler, pause: saved.ton.pause }, ablauf: ablaufInfo(), rueck: undoListe(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
+      anlaesse: anlassListe(), anlassZu: anlassZu(), fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), kameras: saved.kameras, modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), ansage: ansageKurz(saved.ansage), ton: tonInfo(), tonWahl: { mikro: saved.ton.mikro, regler: saved.ton.regler, pause: saved.ton.pause }, ablauf: ablaufInfo(), rueck: undoListe(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
       einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       film: filmInfo(), eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
@@ -2734,6 +2819,11 @@ const server = http.createServer(async (req, res) => {
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
     if (p === '/api/settings' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
+      if (seins && seins !== saved.profil) {
+        if (!Object.hasOwn(PRESETS, seins) || b.reset || b.standard) return json(res, 409, { profil: true, fehler: 'Das Profil wurde gerade umgeschaltet. Die Änderung wurde nicht übernommen.' });
+        for (const k of BEREICHE) { const def = defaultsFor(seins, k), ziel = saved.profile[seins][k]; for (const [key, v] of Object.entries(b[k] && typeof b[k] === 'object' ? b[k] : {})) if (Object.hasOwn(def, key) && ['string', 'number', 'boolean'].includes(typeof v)) { if (v === def[key]) delete ziel[key]; else ziel[key] = typeof v === 'string' ? v.slice(0, 5000) : v; } }
+        saveSettings(); return json(res, 200, { ok: true, rueck: undoListe()[0] || null });
+      }
       if (b.standard && BEREICHE.includes(b.standard.bereich) && Array.isArray(b.standard.felder)) { const k = b.standard.bereich, def = defaultsFor(saved.profil, k); b[k] = Object.fromEntries(b.standard.felder.filter(f => Object.hasOwn(def, f)).map(f => [f, def[f]])); }   // Studio: nur eine Seite auf die Vorgaben
       const vorher = { vorne: settingsFor('vorne'), hinten: settingsFor('hinten') }; if (BEREICHE.some(k => b[k] || b.reset === k)) vorAenderung('settings:' + BEREICHE.map(k => Object.keys(b[k] || {}).join()).join('|'), b.reset || b.standard ? 'Auf Standard gesetzt' : '');
       for (const k of ['vorne', 'hinten', 'aktion']) if (b[k] && typeof b[k] === 'object') {
@@ -2746,7 +2836,7 @@ const server = http.createServer(async (req, res) => {
         broadcast('settings', { bereich: k, werte: settingsFor(k) }, [k === 'vorne' ? 'vorne' : k === 'hinten' ? 'hinten' : 'aktion']);
         if (k === 'hinten') { clearTimeout(lageTimer); lageTimer = setTimeout(obsLageSync, 300); }
       }
-      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') { saved.lagen = { hoch: {}, quer: {} }; saved.auftritt = { hoch: {}, quer: {} }; } cur()[r] = ohneTexte(r, cur()[r]); saved.profile.michamodus[r] = nurTexte(r, saved.profile.michamodus[r]); if (saved.profil === 'michamodus') cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
+      if (b.reset && BEREICHE.includes(b.reset)) { const r = b.reset; if (r === 'vorne') { saved.lagen = { hoch: {}, quer: {} }; saved.auftritt = { hoch: {}, quer: {} }; } cur()[r] = {}; broadcast('settings', { bereich: b.reset, werte: settingsFor(b.reset) }, [b.reset]); }
       knopfAufheben(vorher);
       if (b.aktion && 'zuschauerAn' in b.aktion) zuschauerHolen();
       if (b.vorne && 'discordAdresse' in b.vorne) { fensterMelden(); if (dcZeigt()) discordPruefen(); }
@@ -3035,13 +3125,13 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         saved.rang.an = a.an === undefined || a.an === null ? !saved.rang.an : !!a.an; saveSettings(); rangSenden(true); fensterMelden(); const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length));
         const label = 'Top ' + (Math.round(Number(v.topAnzahl)) || 3) + ' ' + (saved.rang.an ? 'an' + (da ? '' : ' – erscheint, sobald jemand etwas schickt') : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.rang.an });
       }
-      if (a.id === 'top:leeren') { saved.top = { letzt: 0, nutzer: {} }; besten.tage = {}; besten.gesamt = {}; writeJson(BESTEN_FILE, besten); saveSettings(); rangSenden(); remember({ art: 'aktion', quelle: 'knopf', text: 'Top-Listen geleert' }); return json(res, 200, { ok: true, label: 'Top-Listen sind leer' }); }
+      if (a.id === 'top:leeren') { saved.top = { letzt: 0, nutzer: {} }; besten.tage = {}; besten.gesamt = {}; writeJson(BESTEN_FILE, bestenAlles()); saveSettings(); rangSenden(); remember({ art: 'aktion', quelle: 'knopf', text: 'Top-Listen geleert' }); return json(res, 200, { ok: true, label: 'Top-Listen sind leer' }); }
       if (a.id === 'top:zeigen') {
         const v = settingsFor('vorne'), st = rangStand(), da = ['hoch', 'quer'].some(f => RANG_ARTEN.some(x => rangGewaehlt(v, f, x) && st[f][x].length)); if (!da) return json(res, 200, { ok: true, label: 'Noch steht niemand in der Liste' });
         broadcast('extra', { typ: 'top', stand: st, runde: true }, ['vorne']); return json(res, 200, { ok: true, label: 'Top-Listen laufen einmal durch' });
       }
       if (a.id === 'discord') {
-        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen' + (saved.kanaele.length > 1 ? ' (für ' + PRESETS[saved.profil].name + ')' : '') + ': Studio → Einblendungen → Discord', an: false });
+        if (!dcAdresse()) return json(res, 200, { ok: true, label: 'Erst die Adresse eintragen' + (saved.kanaele.length > 1 ? ' (im Profil ' + PRESETS[saved.profil].name + ')' : '') + ': Studio → Einblendungen → Discord', an: false });
         saved.discord.an = a.an === undefined || a.an === null ? !saved.discord.an : !!a.an; saveSettings(); discordSenden(); fensterMelden(); if (saved.discord.an) discordPruefen();
         const label = 'Discord ' + (saved.discord.an ? 'an' : 'aus'); remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.discord.an });
       }
@@ -3051,13 +3141,18 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
         remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: saved.glas.an });
       }
       // Ruhe beim Zocken: Hintergrund als Standbild + keine Dauer-Animationen (Logo, Banner, Rahmen), solange das Spielfenster offen ist
+      if (a.id === 'obsszene') {
+        if (!saved.obs.an || !saved.obs.steuern) return json(res, 200, { ok: true, an: false, label: 'Hintergründe wechseln die ' + appName() + '-Szene gerade gar nicht (Studio → Verbindungen → OBS & Fenster-Quellen)' });
+        saved.obs.szeneBleibt = a.an === undefined || a.an === null ? !saved.obs.szeneBleibt : !a.an; saveSettings(); fensterMelden();
+        const label = saved.obs.szeneBleibt ? 'OBS-Szene bleibt jetzt stehen, nur der Hintergrund wechselt' : 'OBS-Szene wechselt ab dem nächsten Hintergrund wieder mit'; remember({ art: 'aktion', quelle: 'knopf', text: label }); return json(res, 200, { ok: true, label, an: !saved.obs.szeneBleibt });
+      }
       if (a.id === 'ruhe') {
         saved.ruheAus = a.an === undefined ? !saved.ruheAus : !a.an; a.an = !saved.ruheAus; saveSettings();
         a.label = a.an ? 'Ruhe beim Zocken an (Hintergrund steht still, entlastet OBS)' : 'Ruhe beim Zocken aus (alles bewegt sich)'; fensterMelden();
       }
       if (a.id === 'logo') {
         saved.logoAus = a.an === undefined ? !saved.logoAus : !a.an; a.an = !saved.logoAus; saveSettings();
-        a.label = settingsFor('vorne').logoBild ? (a.an ? 'Logo an' : 'Logo aus (Schriftzug)') : 'Kein Logo für diesen Kanal eingestellt'; fensterMelden();
+        a.label = settingsFor('vorne').logoBild ? (a.an ? 'Logo an' : 'Logo aus (Schriftzug)') : 'Kein Logo für dieses Profil eingestellt'; fensterMelden();
       }
       if (a.id === 'fenster2' || a.id === 'fenster3') { a.nr = Number(a.id.slice(7)); a.id = 'fenster'; }
       if (a.id === 'fenster') {
@@ -3104,28 +3199,28 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       saved.kameras[nr] = { ico: /druck/i.test(name) ? '🖨️' : /tisch|pc|bildschirm/i.test(name) ? '🖥️' : '📷', name }; saveSettings(); broadcast('kameras', saved.kameras, ['aktion', 'studio']); deckMelden(); return json(res, 200, { ok: true, kameras: saved.kameras });
     }
     if (p === '/api/qr' && req.method === 'GET') { const q = qrCode(String(new URL(req.url, 'http://x').searchParams.get('text') || '').slice(0, 200)); return json(res, q ? 200 : 400, q ? { qr: q } : { fehler: 'Text ist leer oder zu lang' }); }
-    if (p === '/api/kanaele' && req.method === 'POST') {
+    if (p === '/api/kanaele' && req.method === 'POST') {   // geführte Einrichtung: Name(n) eintragen
       const b = JSON.parse((await body(req, 4000)).toString() || '{}'), r = namenPruefen(b.namen); if (r.fehler) return json(res, 400, r);
-      const alt = saved.kanaele, idsAlt = kennungen(alt), aktiv = PRESETS[saved.profil].name; saved.kanalAblage ||= {};
-      const texte = texteUmziehen(alt, r.namen, i => Object.fromEntries(BEREICHE.map(k => [k, nurTexte(k, saved.profile[idsAlt[i]][k])])), saved.kanalAblage);
-      saved.kanaele = r.namen; kanaeleAnwenden();
-      kennungen(r.namen).forEach((id, i) => { for (const k of BEREICHE) saved.profile[id][k] = { ...ohneTexte(k, saved.profile[id][k]), ...((texte[i] || {})[k] || {}) }; });
-      saved.profil = (profilListe().find(x => schluessel(x.name) === schluessel(aktiv)) || { id: PRESETS[saved.profil] ? saved.profil : 'michamodus' }).id;
-      saveSettings(); broadcastAll(); broadcast('profil', { profil: saved.profil, name: PRESETS[saved.profil].name });
-      remember({ art: 'modus', quelle: 'studio', text: 'Kanal-Namen: ' + r.namen.join(', ') });
-      return json(res, 200, { ok: true });
+      if (r.namen.length === 1) return antwortProfil(res, profilName(saved.profil, r.namen[0]));
+      for (const [i, n] of r.namen.entries()) { const da = i < saved.kanaele.length || (!i && !saved.kanaele.length), x = da ? profilName(saved.profilIds[i], n) : profilNeu(n, ''); if (x.fehler) return antwortProfil(res, x); }
+      return antwortProfil(res, { ok: true });
+    }
+    if (p === '/api/profile' && req.method === 'GET') return json(res, 200, profilVerwaltung());
+    if (p === '/api/profile' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 4000)).toString() || '{}'), id = String(b.id || ''), f = { neu: () => profilNeu(b.name, String(b.von || '')), name: () => profilName(id, b.name), weg: () => profilWeg(id), zurueck: () => profilZurueck(id), endgueltig: () => profilEndgueltig(id) };
+      return Object.hasOwn(f, String(b.aktion)) ? antwortProfil(res, f[b.aktion]()) : json(res, 400, { fehler: 'Unbekannte Aktion' });
     }
     if (p === '/api/profil' && req.method === 'POST') {
-      const b = JSON.parse((await body(req)).toString() || '{}');
-      if (!PRESETS[b.profil]) return json(res, 400, { fehler: 'Unbekannter Kanal' });
-      if (b.profil !== saved.profil) {
-        // Seit 26.11.2026: Kanal wechselt nur die Texte – Modus, Spiel („Was läuft gerade“), Musik und Licht bleiben wie sie sind
-        saved.profil = b.profil;
-        saveSettings(); broadcastAll(); broadcast('profil', { profil: saved.profil, name: PRESETS[saved.profil].name });
-        broadcast('modus', { modus: saved.modus, spiel: spielInfo() }); broadcast('musik', musikInfo()); hueRuhe(); fensterMelden(); if (dcZeigt()) discordPruefen();
-        remember({ art: 'modus', quelle: 'knopf', text: 'Kanal: ' + PRESETS[saved.profil].name });
-      }
-      return json(res, 200, { ok: true });
+      const b = JSON.parse((await body(req)).toString() || '{}'), id = String(b.profil || ''); if (!Object.hasOwn(PRESETS, id)) return json(res, 400, { fehler: 'Dieses Profil gibt es nicht (mehr). Bitte die Seite neu laden.' });
+      // Mitten im Stream ändert sich das ganze Bild → einmal nachfragen; ein zweiter Druck innerhalb von 6 s gilt als Ja (Stream Deck)
+      if (id !== saved.profil && obsAusgabe.stream && b.sicher !== true && !(profilFrage.id === id && Date.now() - profilFrage.at < 6000)) { profilFrage = { id, at: Date.now() };
+        return json(res, 409, { live: true, fehler: 'Du bist gerade live. Beim Wechsel zu „' + PRESETS[id].name + '“ ändern sich Hintergrund, Fenster und Musik sofort im Bild. Noch einmal drücken = wechseln.' }); }
+      profilFrage = { id: '', at: 0 }; return json(res, 200, { ok: true, obs: id === saved.profil ? '' : await profilWechsel(id) });
+    }
+    if (p === '/api/anlaesse' && req.method === 'POST') {
+      const b = JSON.parse((await body(req, 2000)).toString() || '{}'), a = ANLAESSE.find(x => x.id === b.id); if (!a || !WAHLEN.includes(b.wahl)) return json(res, 400, { fehler: 'Diesen Anlass gibt es nicht.' });
+      vorAenderung('anlass:' + a.id); if (b.wahl === 'auto') delete saved.anlaesse[a.id]; else saved.anlaesse[a.id] = b.wahl;
+      saveSettings(); anlassSetzen(); return json(res, 200, { ok: true, anlaesse: anlassListe(), anlassZu: anlassZu(), rueck: undoListe()[0] || null });
     }
     if (p === '/api/modus' && req.method === 'POST') {
       const b = JSON.parse((await body(req)).toString() || '{}');
@@ -3297,7 +3392,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const name = String(url.searchParams.get('name') || ''); const ext = path.extname(name).toLowerCase();
       const sp = saved.spiele.find(x => x.id === id);
       if (!sp || !['video', 'videoQuer', 'atmo'].includes(key) || !(key === 'atmo' ? /^\.(mp3|ogg|wav)$/i : /^\.(mp4|webm)$/i).test(ext)) return json(res, 400, { fehler: 'Spiel oder Dateityp ungültig' });
-      const data = await body(req, 300e6);
+      const war = saved.profil, data = await body(req, 300e6); if (war !== saved.profil) return json(res, 409, { profil: true, fehler: 'Während des Hochladens wurde das Profil umgeschaltet. Bitte im richtigen Profil noch einmal hochladen.' });
       const file = `spiel-${id}-${key}-${crypto.randomBytes(4).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(UPLOADS, file), data);
       vorAenderung('upload:' + file, 'Datei ausgetauscht'); weglegen(sp[key]);
@@ -3310,7 +3405,7 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
       const name = String(url.searchParams.get('name') || '');
       const ext = path.extname(name).toLowerCase();
       if (!['vorne', 'hinten'].includes(bereich) || !(key in defaultsFor(saved.profil, bereich)) || !UPLOAD_EXT.test(ext)) return json(res, 400, { fehler: 'Feld oder Dateityp ungültig' });
-      const data = await body(req, 300e6);
+      const war = saved.profil, data = await body(req, 300e6); if (war !== saved.profil) return json(res, 409, { profil: true, fehler: 'Während des Hochladens wurde das Profil umgeschaltet. Bitte im richtigen Profil noch einmal hochladen.' });
       const file = `${bereich}-${key}-${crypto.randomBytes(4).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(UPLOADS, file), data);
       vorAenderung('upload:' + file, 'Datei ausgetauscht'); const zp = zielProfil(bereich, key)[bereich], old = zp[key];
@@ -3348,7 +3443,7 @@ server.on('error', e => {
 });
 server.requestTimeout = 3600e3;   // große Sicherungen über WLAN hochladen dauert
 // Probestart einer Sicherung: einmal alles berechnen, ohne Verbindungen nach außen, dann Schluss
-if (PROBE) { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), discordInfo(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); console.log('PROBE OK'); process.exit(0); }
+if (PROBE) { const alles = () => { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), discordInfo(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); }; alles(); for (const [id, x] of Object.entries(saved.pakete)) if (Object.hasOwn(PRESETS, id)) { auspacken(saved, x); saved.profil = id; grundstock(); alles(); } console.log('PROBE OK'); process.exit(0); }
 sich.leeren(); sich.auto(); setInterval(() => sich.auto(), 3600e3).unref();
 let gestartet = false;
 server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });

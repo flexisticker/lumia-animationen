@@ -10,7 +10,7 @@ const bis = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await Promi
   try {
     await bis(() => S());
     // Umstieg: bisher galt die Schild-Lage für beide Formate
-    await post('/api/settings', { hinten: { f2SchildX: 20, f2SchildY: 5, f2SchildPos: 'links' } }); await warte(400); srv.kill(); await warte(400); const datei = d + '/einstellungen.json', alt = JSON.parse(fs.readFileSync(datei)); delete alt.schildQuer; fs.writeFileSync(datei, JSON.stringify(alt)); srv = start(); await bis(() => S());
+    await post('/api/settings', { hinten: { f2SchildX: 20, f2SchildY: 5, f2SchildPos: 'links' } }); await warte(400); srv.kill(); await warte(400); const datei = d + '/einstellungen.json', alt = JSON.parse(fs.readFileSync(datei)); delete alt.schildQuer; delete alt.profilStand; fs.writeFileSync(datei, JSON.stringify(alt)); srv = start(); await bis(() => S());
     let H = (await S()).hinten; ok('alte Schild-Lage gilt nach dem Update weiter für beide Bilder', H.f2QSchildX === 20 && H.f2QSchildY === 5 && H.f2QSchildPos === 'links'); await post('/api/fenster', { format: 'quer', id: 'f2', werte: { SchildX: null, SchildY: null, SchildPos: null } }); await post('/api/fenster', { format: 'hoch', id: 'f2', werte: { SchildX: null, SchildY: null, SchildPos: null } });
     await post('/api/modus', { modus: 'zocken', spiel: 'talk' }); await post('/api/aktion', { id: 'fenster2', an: true });
     br = await chromium.launch(); const js = [], seite = async (u, w, h) => { const p = await br.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(6000); p.on('pageerror', e => js.push(u + ': ' + e.message)); await p.goto(U + u); await warte(2200); return p; };

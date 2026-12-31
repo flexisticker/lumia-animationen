@@ -20,6 +20,7 @@ let fehler = 0; const ok = (n, b, x) => { console.log((b ? '  ✓ ' : '  ✗ ') 
     const s = spawn('node', [...pre, 'app/server.mjs'], { cwd: W, env: { ...process.env, TZ: 'UTC', DATA_DIR: daten, MEDIA_DIR: W + '/medien', PORT: port }, stdio: ['ignore', 'pipe', 'pipe'] }); s.log = ''; s.stdout.on('data', x => s.log += x); s.stderr.on('data', x => s.log += x); srvs.push(s); return s; };
   const srv = start(P, d); const post = (p, b, u = U) => fetch(u + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(b) }).then(r => r.json()), get = (p, u = U) => fetch(u + p).then(r => r.json()); await warte(1500); let br;
   try {
+    await post('/api/anlaesse', { id: 'silvester', wahl: 'an' });   // der Test soll das ganze Jahr laufen
     await post('/api/hue/koppeln', { ip: '127.0.0.1:8176' }); await post('/api/hue', { an: true, live: true, lampen: ['1'] });
     await post('/api/settings', { vorne: { vorladenAn: false, radSekunden: 3 } }); const js = [];
     br = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); const seite = async (u, w, h, basis = U) => { const p = await br.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => js.push(u + ': ' + e.message)); await p.goto(basis + u); await p.addStyleTag({ content: 'html{background:#234}' }); return p; };

@@ -9,7 +9,7 @@
   const KEIN_NETZ = 'Keine Verbindung zu Saugut Live, nichts passiert. Bitte noch einmal tippen, wenn sie wieder da ist.';
   async function post(url, data) {
     if (ROLE === 'aktion' && !verbunden) throw Object.assign(new Error(KEIN_NETZ), { netz: true });
-    const lang = /^(clip|dienste|startklar|mikro|fenster|monitor|szene|quelle)/.test((data || {}).id || '') || url === '/api/modus';
+    const lang = /^(clip|dienste|startklar|mikro|fenster|monitor|szene|quelle)/.test((data || {}).id || '') || url === '/api/modus' || url === '/api/profil';
     try { return await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(data), signal: AbortSignal.timeout(lang ? 30000 : 8000) }); }
     catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'Saugut Live hat nicht geantwortet. Bitte nachsehen, ob es geklappt hat.' : KEIN_NETZ), { netz: true }); }
   }
@@ -25,7 +25,7 @@
         return (await antwort(r)).obs || '';
       }
       if (name === 'mm_musik') await antwort(await post('/api/musik', value));
-      if (name === 'mm_profil') await antwort(await post('/api/profil', { profil: value }));
+      if (name === 'mm_profil') await antwort(await post('/api/profil', { profil: value, sicher: true }));
     },
     async saveStorage() {}, async getStorage() { return null; }, async deleteStorage() {},
   };
@@ -35,7 +35,7 @@
   window.MM_START = async function (start) {
     // Beim Anschalten von PC und Tablet ist das Programm oft noch nicht da: weiter versuchen statt leerer Seite
     let s = null; while (!s) { try { const r = await fetch('/api/settings', { cache: 'no-store' }); if (r.status === 401) return location.reload(); s = await r.json(); } catch (e) { if (ROLE === 'aktion' && !document.getElementById('warteAuf')) { const w = document.createElement('p'); w.id = 'warteAuf'; w.textContent = 'Warte auf Saugut Live …'; w.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#120c1f;color:#fff;font:700 24px system-ui;z-index:99'; document.body.append(w); } await new Promise(f => setTimeout(f, 2000)); } }
-    { const w = document.getElementById('warteAuf'); if (w) w.remove(); } window.MM_ANSAGE = s.ansage || null; window.MM_TON = s.ton || null; window.MM_LAUT = { lautstaerke: (s.vorne || {}).lautstaerke ?? 80, ttsLautstaerke: (s.vorne || {}).ttsLautstaerke ?? 100 }; window.MM_ABLAUF = s.ablauf || null; window.MM_KANAL = s.kanal || '';
+    { const w = document.getElementById('warteAuf'); if (w) w.remove(); } window.MM_ANSAGE = s.ansage || null; window.MM_TON = s.ton || null; window.MM_LAUT = { lautstaerke: (s.vorne || {}).lautstaerke ?? 80, ttsLautstaerke: (s.vorne || {}).ttsLautstaerke ?? 100 }; window.MM_ABLAUF = s.ablauf || null; window.MM_KANAL = s.kanal || ''; { const zu = s.anlassZu || {}; window.MM_ZU = id => (zu.knoepfe || []).some(m => (m.endsWith('*') ? id.startsWith(m.slice(0, -1)) : m === id)); window.MM_LOOKS_ZU = zu.looks || []; }
     Overlay.data = s[BEREICH] || {}; window.MM_KAMERAS = s.kameras || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
@@ -65,7 +65,7 @@
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
-      if (ROLE === 'aktion') for (const k of ['eigene', 'kameras']) es.addEventListener(k, () => ruhigNeu());   // neuer eigener Sound oder eigene Musik
+      if (ROLE === 'aktion') for (const k of ['eigene', 'kameras', 'profil']) es.addEventListener(k, () => ruhigNeu());   // neuer eigener Sound oder eigene Musik
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));

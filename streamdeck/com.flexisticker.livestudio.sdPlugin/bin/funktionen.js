@@ -17,7 +17,7 @@ const LISTE = [
   // Mikrofon: grün = offen, rot = stumm, ohne Farbe = OBS nicht da oder kein Mikrofon gewählt
   { id: 'mikro', name: 'Mikrofon', ico: 'mic', farbe: 'neutral', tun: ['/api/aktion', { id: 'mikro' }], stufe: s => (s.mikro === false ? 'ok' : s.mikro ? 'rot' : ''), stufen: { ok: ['Mikro an', 'an'], rot: ['STUMM', 'rot', 'mic-off'] } },
   ordner('quellen', 'Quellen', 'cable', 'kamera'), ordner('looks', 'Looks', 'layout-grid', 'look'), ordner('musik', 'Musik', 'music', 'musik'), ordner('effekte', 'Effekte', 'sparkles', 'effekt'), ordner('bild', 'Im Bild', 'layers', 'bild'), ordner('mehr', 'Mehr', 'ellipsis', 'neutral'),
-  ordner('ansagen', 'Ansagen', 'megaphone', 'ansage'), ordner('spass', 'Gimmicks', 'party-popper', 'spass'), ordner('sounds', 'Sounds', 'volume-2', 'spass'), ordner('mod', 'Mod', 'shield', 'mod'), ordner('silvester', 'Silvester', 'rocket', 'effekt'), ordner('weihnachten', 'Advent', 'tree-pine', 'weiter'),
+  ordner('ansagen', 'Ansagen', 'megaphone', 'ansage'), ordner('spass', 'Gimmicks', 'party-popper', 'spass'), ordner('sounds', 'Sounds', 'volume-2', 'spass'), ordner('mod', 'Mod', 'shield', 'mod'), ordner('profile', 'Profile', 'users', 'neutral'), ordner('silvester', 'Silvester', 'rocket', 'effekt'), ordner('weihnachten', 'Advent', 'tree-pine', 'weiter'),
   { id: 'zurueck', name: 'Zurück', ico: 'arrow-left', farbe: 'neutral', zurueck: true }, { id: 'weiter', name: 'Mehr', ico: 'chevrons-right', farbe: 'neutral', blaettern: true },
   // Musik
   { id: 'musik', name: 'Musik', ico: 'music', farbe: 'musik', an: s => s.musik, tun: s => ['/api/musik', { titel: s.musik ? 'aus' : 'an' }] },
@@ -33,7 +33,7 @@ const LISTE = [
   schalter('chat', 'Chat', 'message-square', 'bild', s => s.fenster.chat), schalter('streamprint', 'Bondrucker', 'receipt', 'bild', s => s.fenster.streamprint), schalter('logo', 'Logo', 'tag', 'bild', s => s.fenster.logo), schalter('ziel', 'Tagesziel', 'target', 'bild', s => s.fenster.ziel), schalter('glas', 'Danke-Glas', 'amphora', 'bild', s => s.fenster.glas), schalter('top', 'Top 3', 'star', 'bild', s => s.fenster.top), schalter('discord', 'Discord', 'headphones', 'bild', s => s.fenster.discord),
   schalter('monitor', 'Monitor\nLeute', 'tv', 'bild', s => s.fenster.monitor), schalter('monitor-drucker', 'Monitor\nDrucker', 'tv', 'bild', s => s.fenster['monitor-drucker']), aktion('tafel', 'Infotafel', 'info', 'bild'), aktion('abspann', 'Abspann', 'trophy', 'bild'),
   // Mehr
-  schalter('licht', 'Licht', 'lightbulb', 'neutral', s => s.fenster.licht), schalter('ruhe', 'Ruhe', 'moon', 'neutral', s => s.fenster.ruhe), schalter('dienste', 'Server\nPause', 'server', 'neutral', s => s.fenster.dienstePause),
+  schalter('licht', 'Licht', 'lightbulb', 'neutral', s => s.fenster.licht), schalter('ruhe', 'Ruhe', 'moon', 'neutral', s => s.fenster.ruhe), schalter('obsszene', 'Szene\nwechselt', 'clapperboard', 'neutral', s => s.fenster.szeneMitMoeglich && s.fenster.szeneMit), schalter('dienste', 'Server\nPause', 'server', 'neutral', s => s.fenster.dienstePause),
   { id: 'zahl:zuschauer', name: '', ico: 'users', farbe: 'neutral', text: s => (s.zuschauer === null ? '–' : String(s.zuschauer)), beschreibung: 'Anzeige: Zuschauer' },
   { id: 'zahl:hoch', name: '', ico: 'target', farbe: 'bild', text: s => prozent(s.ziel.hoch), beschreibung: 'Anzeige: Tagesziel hochkant' }, { id: 'zahl:quer', name: '', ico: 'target', farbe: 'mod', text: s => prozent(s.ziel.quer), beschreibung: 'Anzeige: Tagesziel quer' },
   // Ansagen
@@ -53,7 +53,7 @@ export const FUNKTIONEN = new Map(LISTE.map(f => [f.id, f]));
 export const SEITEN = {
   start: ['stopp', 'szene:brb', 'szene:pause', 'szene:technik', 'szene:weiter', 'clip', 'fenster', 'fenster2', 'fenster3', 'mikro', 'ordner:looks', 'ordner:musik', 'ordner:effekte', 'ordner:bild', 'ordner:mehr'],
   musik: ['musik', 'musik:weiter', 'musik:leiser', 'musik:lauter', 'laut:leiser', 'laut:lauter', 'atmo'], effekte: ['effekt:schnee', 'effekt:konfetti', 'effekt:herzen', 'effekt:sterne', 'effekt:disco', 'effekt:feuerwerk', 'rad', 'likes', 'ordner:spass', 'ordner:sounds', 'ordner:silvester', 'ordner:weihnachten', 'effekt:aus'],
-  bild: ['chat', 'streamprint', 'logo', 'ziel', 'glas', 'top', 'discord', 'monitor', 'monitor-drucker', 'tafel', 'abspann', 'zahl:hoch', 'zahl:quer'], mehr: ['startklar', 'ordner:quellen', 'kanal', 'ueberspringen', 'ordner:ansagen', 'ordner:spass', 'ordner:sounds', 'ordner:mod', 'licht', 'ruhe', 'dienste', 'zahl:zuschauer'],
+  bild: ['chat', 'streamprint', 'logo', 'ziel', 'glas', 'top', 'discord', 'monitor', 'monitor-drucker', 'tafel', 'abspann', 'zahl:hoch', 'zahl:quer'], mehr: ['startklar', 'ordner:quellen', 'kanal', 'ordner:profile', 'ueberspringen', 'ordner:ansagen', 'ordner:spass', 'ordner:sounds', 'ordner:mod', 'licht', 'ruhe', 'dienste', 'obsszene', 'zahl:zuschauer'],
   ansagen: ['szene:start', 'szene:pause', 'szene:gleich', 'szene:weiter', 'szene:brb', 'szene:technik', 'szene:ende', 'film', 'abspann', 'schatz', 'tuete', 'likes', 'szene:aus'],
   spass: ['airhorn', 'torjubel', 'trommelwirbel', 'applaus', 'konfetti', 'verlosung', 'fanfare', 'lacher', 'wow', 'rimshot', 'herzregen', 'partyalarm'], sounds: ['sound:yt-applaus', 'sound:yt-fanfare', 'sound:yt-glocke', 'sound:yt-kasse', 'sound:yt-sticker', 'sound:silv-jubel', 'sound:silv-troete', 'sound:prost'],
   mod: ['mod:schild', 'mod:langsam', 'chat', 'zahl:zuschauer'], silvester: ['silvester:uhr', 'silvester:10', 'silvester:60', 'silvester:danke', 'silvester:rakete', 'silvester:feuerwerk', 'silvester:orakel', 'silv-anstossen', 'sound:silv-boeller', 'sound:silv-korken'], weihnachten: ['sound:hohoho', 'sound:schlitten', 'sound:zauber', 'xmas-schnee', 'xmas-geschenke', 'xmas-baum', 'xmas-sternschnuppe']
@@ -65,6 +65,7 @@ export function funktion(id, s) {
   const kam = { fenster2: 2, fenster3: 3 }[id], kn = kam && s && s.kameras && s.kameras[kam] && s.kameras[kam].name; if (kn && kn !== { 2: 'Drucker', 3: 'Schreibtisch' }[kam]) return { ...FUNKTIONEN.get(id), titel: kn, bild: 'kam_' };
   if (FUNKTIONEN.has(id)) return FUNKTIONEN.get(id);
   if (id === 'kanal') { const l = (s && s.profile) || [], i = l.findIndex(x => x.id === s.profil); return l.length < 2 ? null : { id, titel: l[i < 0 ? 0 : i].name, bild: 'kanal_', an: () => false, tun: ['/api/profil', { profil: l[(i + 1) % l.length].id }] }; }
+  if (id.startsWith('profil:')) { const x = ((s && s.profile) || []).find(p => p.id === id.slice(7)); return x && { id, titel: x.name, bild: 'kanal_', an: st => st.profil === x.id, tun: ['/api/profil', { profil: x.id }] }; }
   if (id.startsWith('quelle:')) { const nr = Number(id[7]), name = id.slice(9), da = st => ((st.fenster.quellen || {})[nr] || []).find(q => q.name === name); return s && da(s) ? { id, titel: name, bild: 'quelle_', an: st => !!(da(st) || {}).an, tun: ['/api/aktion', { id: 'quelle', fenster: nr, name }] } : null; }
   if (id.startsWith('sound:ki-')) { const x = s && (s.sounds || []).find(q => q.id === id); return x && { id, titel: x.name, bild: 'titel_', an: () => false, tun: ['/api/aktion', { id, label: x.name }] }; }
   if (id.startsWith('look:')) { const x = s && s.looks.find(l => l.id === id.slice(5)); return x && { id, titel: x.name, bild: x.bild ? 'look_' + x.bild.split('/').pop() : 'look_', ico: 'layout-grid', an: st => st.spiel === x.id, tun: ['/api/modus', { modus: 'zocken', spiel: x.id }] }; }
@@ -72,10 +73,14 @@ export function funktion(id, s) {
   return null;
 }
 // Alle Tasten eines Ordners, ohne Zurück/Blättern/STOPP
-export function inhalt(seite, s) {
+// Ist ein Anlass zu (Weihnachten, Silvester), fehlen seine Tasten in allen Ordnern
+const zu = (id, s) => ((s && s.anlassZu) || []).some(m => (m.endsWith('*') ? id.startsWith(m.slice(0, -1)) : m === id));
+export function inhalt(seite, s) { return inhaltAlles(seite, s).filter(id => !zu(id, s)); }
+function inhaltAlles(seite, s) {
+  if (seite === 'profile') return ((s && s.profile) || []).map(p => 'profil:' + p.id);
   if (seite === 'looks') { const fav = (s && s.favoriten) || [], l = ((s && s.looks) || []).map(x => x.id); return [...fav.filter(x => l.includes(x)), ...l.filter(x => !fav.includes(x))].map(x => 'look:' + x); }
   if (seite === 'quellen') return [1, 2, 3].flatMap(n => ((((s && s.fenster) || {}).quellen || {})[n] || []).filter(q => !q.fehlt).map(q => 'quelle:' + n + ':' + q.name));
-  const l = (SEITEN[seite] || []).filter(x => x !== 'kanal' || (s && (s.profile || []).length > 1)); if (seite === 'sounds') return [...l, ...((s && s.sounds) || []).map(x => x.id)]; return seite === 'musik' ? [...l, ...((s && s.musikListe) || []).map(x => 'titel:' + x.id)] : l;
+  const l = (SEITEN[seite] || []).filter(x => { const n = ((s && s.profile) || []).length; return x === 'kanal' ? n === 2 : x === 'ordner:profile' ? n > 2 : x === 'obsszene' ? !!(s && s.fenster && s.fenster.szeneMitMoeglich) : true; }); if (seite === 'sounds') return [...l, ...((s && s.sounds) || []).map(x => x.id)]; return seite === 'musik' ? [...l, ...((s && s.musikListe) || []).map(x => 'titel:' + x.id)] : l;
 }
 // Belegung für ein Gerät mit n Tasten: Startseite fest, in Ordnern oben links Zurück und unten rechts immer STOPP
 export function belegung(seite, blatt, n, s) {

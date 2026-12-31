@@ -7,6 +7,7 @@ const warte = ms => new Promise(r => setTimeout(r, ms));
 let fehlerZahl = 0; const pruefe = (name, ok, info = '') => { if (!ok) fehlerZahl++; console.log((ok ? '  ✓ ' : '  ✗ ') + name + (info ? '  [' + info + ']' : '')); };
 (async () => {
   await post('/api/obs', { host: '127.0.0.1', port: 4466, an: true, szeneZocken: 'Gaming', szeneParty: 'Just Chatting', folgen: true, steuern: true, quellen: { spiel: 'Spiel-Capture', drucker: 'Drucker-Cam', schreibtisch: 'Schreibtisch-Cam' } });
+  await post('/api/anlaesse', { id: 'weihnachten', wahl: 'an' });   // unabhängig vom Datum
   await post('/api/hue/koppeln', { ip: '127.0.0.1:8099' }); await post('/api/hue', { an: true, live: true, lampen: ['1', '2'] });
   await warte(1500);
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); const fehler = [];
@@ -53,10 +54,10 @@ let fehlerZahl = 0; const pruefe = (name, ok, info = '') => { if (!ok) fehlerZah
   pruefe('WoW → Monitor nicht möglich + unsichtbar', !s.fensterSicht.monitorMoeglich && !(await hi.$eval('#monitor', e => e.classList.contains('show'))));
   console.log('E) Kanal & Logo');
   await post('/api/profil', { profil: '3dbymicha' }); await warte(2500); s = await get();
-  pruefe('Kanalwechsel behält Hintergrund', s.spiel === 'wow-forever', s.spiel); pruefe('3dbymicha: Logo möglich + an', s.fensterSicht.logoMoeglich && s.fensterSicht.logo);
+  pruefe('jedes Profil hat seinen eigenen Hintergrund', s.kanal === '3dbymicha' && s.spiel !== 'wow-forever', s.spiel); pruefe('3dbymicha: Logo möglich + an', s.fensterSicht.logoMoeglich && s.fensterSicht.logo);
   await post('/api/aktion', { id: 'logo' }); await warte(1200); const vo2 = await seite('/quelle/vorne-hoch', 540, 960);
   pruefe('Logo aus → Schriftzug', !(await vo2.$eval('#logo', e => e.classList.contains('show'))) && /3dbymicha/i.test(await vo2.$eval('#bannerText', e => e.textContent)));
-  await post('/api/aktion', { id: 'logo' }); await post('/api/profil', { profil: 'michamodus' }); await warte(2000);
+  await post('/api/aktion', { id: 'logo' }); await post('/api/profil', { profil: 'michamodus' }); await warte(2000); pruefe('… und zurück ist alles wie vorher', (await get()).spiel === 'wow-forever');
   console.log('F) Weihnachts-Alerts');
   const vo3 = await seite('/quelle/vorne-hoch', 540, 960); let anf = []; vo3.on('request', r => { if (/animationen\//.test(r.url())) anf.push(r.url().split('/').pop()); });
   await post('/api/modus', { modus: 'zocken', spiel: 'weihnachten' }); await warte(900);

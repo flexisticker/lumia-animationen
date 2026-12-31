@@ -8,7 +8,7 @@ const ok = (n, x, i = '') => { console.log((x ? '✓ ' : '✗ ') + n + (i !== ''
   try {
     await bis(() => S()); br = await chromium.launch(); const js = [], s = await br.newPage({ viewport: { width: 1360, height: 1000 } }); s.on('pageerror', e => js.push(e.message)); s.on('dialog', d => d.accept());
     const foto = async n => { if (process.env.BILDER) await s.screenshot({ path: process.env.BILDER + '/menue-' + n + '.png' }); };
-    await s.goto(U + '/studio'); await s.waitForSelector('nav [data-seite=alarme]'); ok('Menü mit zehn Punkten', await s.locator('nav [data-seite]').count() === 10); await warte(300); await foto('start');
+    await s.goto(U + '/studio'); await s.waitForSelector('nav [data-seite=alarme]'); ok('Menü mit elf Punkten', await s.locator('nav [data-seite]').count() === 11); await warte(300); await foto('start');
     // Jeder Reiter hat eine Kachel, jede Einstellung ist auf einer Seite zu finden (oder bewusst nur in der Bildschirm-Ansicht)
     const e = await s.evaluate(() => { const da = new Set(KACHELN.map(k => k.ziel[0] + '/' + (k.ziel[1] || '')).concat(KACHELN.filter(k => k.ziel[2]).map(k => k.ziel[0] + '/' + k.ziel[2]))), ohne = [], falsch = [];
       for (const b of ['vorne', 'hinten']) for (const t of Object.keys(SCHEMA[b].bereich.options)) if (!da.has(b + '/' + t)) ohne.push(b + '/' + t);

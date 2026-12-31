@@ -1,7 +1,7 @@
 // Aufbau des Studios: Menü, Übersichtsseiten mit Kacheln, Gruppen innerhalb einer Seite, Suche.
 // Neuer Reiter in den Einstellungen (build.mjs, „bereich“) = hier eine Kachel ergänzen, sonst findet ihn niemand (Test: menuetest.cjs).
 const MENUE = [
-  ['start', '🏠', 'Übersicht'], ['spiele', '🎮', 'Hintergründe & Spiele'], ['alarme', '🎉', 'Alarme & Danke'], ['einblendungen', '✨', 'Einblendungen'], ['spass', '🎡', 'Mitmachen & Effekte'],
+  ['start', '🏠', 'Übersicht'], ['profile', '👤', 'Profile'], ['spiele', '🎮', 'Hintergründe & Spiele'], ['alarme', '🎉', 'Alarme & Danke'], ['einblendungen', '✨', 'Einblendungen'], ['spass', '🎡', 'Mitmachen & Effekte'],
   ['erzeugen', '🪄', 'Selbst erzeugen'], ['bild', '🖼️', 'Kameras & Fenster'], ['ansicht', '📐', 'Bildschirm-Ansicht'], ['verbindungen', '🔌', 'Verbindungen & Geräte'], ['hilfe', '🧪', 'Testen & Hilfe'],
 ];
 // Kachel: ziel = [Seite, Reiter, Reiter quer], an = Schalter (Einstellung in „vorne“), knopf = Schalter wie am Tablet, wort = weitere Suchwörter
@@ -53,6 +53,7 @@ const THEMEN = {
       { ziel: ['vorne', 'erster'], ico: '🥇', name: 'Erster im Chat', text: 'Erste Nachricht feiern, Neue begrüßen.', an: 'erstAn', wort: 'begrüßung' },
     ]],
     ['Effekte & Anlässe', [
+      { ziel: ['anlaesse'], ico: '🗓️', name: 'Anlässe', text: 'Weihnachten, Silvester: von selbst, immer an oder ganz weg.', wort: 'saison feiertage weihnachten silvester ostern ausschalten verschwinden datum' },
       { ziel: ['vorne', 'effekt'], ico: '❄️', name: 'Geschenk-Effekte', text: 'Schnee, Konfetti, Herzen, Disco über dem ganzen Bild.', an: 'effAn', wort: 'sterne feuerwerk' },
       { ziel: ['vorne', 'silvester'], ico: '🎆', name: 'Silvester', text: 'Countdown, Raketen, Orakel.', wort: 'neujahr' },
     ]]] },
@@ -89,7 +90,7 @@ const THEMEN = {
   hilfe: { titel: 'Testen & Hilfe', text: 'Ausprobieren, nachsehen, sichern.', gruppen: [
     ['', [
       { ziel: ['test'], ico: '🧪', name: 'Testen', text: 'Alarme, Chat und Likes ausprobieren.', wort: 'probe' },
-      { ziel: ['anleitung'], ico: '🧭', name: 'Geführte Einrichtung', text: 'Schritt für Schritt, auch zum Nachholen.', wort: 'namen kanal plugins anfang' },
+      { ziel: ['anleitung'], ico: '🧭', name: 'Geführte Einrichtung', text: 'Schritt für Schritt, auch zum Nachholen.', wort: 'namen profil plugins anfang' },
       { ziel: ['protokoll'], ico: '📋', name: 'Alarm-Protokoll', text: 'Was kam an und was wurde gezeigt?', wort: 'fehler log' },
       { ziel: ['galerie'], ico: '🎬', name: 'Animationen ansehen', text: 'Alle Animationen auf einen Blick.', wort: 'vorschau galerie' },
       { ziel: ['sicherung'], ico: '💾', name: 'Sicherung', text: 'Einstellungen herunterladen oder zurückholen.', wort: 'backup' },
@@ -114,6 +115,6 @@ const GRUPPEN = [
   [/^topTitel_/, 'Überschriften'], [/^topQ?_mit_/, 'Im Wechsel mit anderen Einblendungen'],
   [/^tafel(Tiktok|Twitch|Youtube)$/, 'Eigene Zeilen'], [/^(rad|licht)(Chat|Befehl|Sperre)/, 'Per Chat auslösen'], [/^mit(Tiktok|Twitch|Youtube)$/, 'Auslöser als Text'], [/^silv(Rad|Orakel)/, 'Glücksrad & Orakel'],
   [/^discordQ/, 'Quer (Twitch)', true], [/^discord(An|Art|Qr)$/, 'Hochkant (TikTok)', true],
-  [/^gaeste/, 'Zuschauerliste zum Grüßen'], [/^(effekte|silvester|weihnacht|youtube|mitmachen|spiele)An$/, 'Diese Bereiche zeigt das Tablet', true],
+  [/^gaeste/, 'Zuschauerliste zum Grüßen'], [/^(effekte|youtube|mitmachen|spiele)An$/, 'Diese Bereiche zeigt das Tablet', true],
 ];
 const gruppeVon = key => GRUPPEN.find(([re]) => re.test(key)) || null;

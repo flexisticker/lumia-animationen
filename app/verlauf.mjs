@@ -2,6 +2,15 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.16.0', datum: '2027-01-01', titel: 'Eigene Profile und Anlässe', punkte: [
+    ['neu', 'Profile sind jetzt komplett getrennt: Hintergründe, Plätze der Fenster und Einblendungen, Kameranamen, Alarme, Texte, Musik und Zählerstände. Beim Umschalten zieht alles mit um, auch die Lage deiner OBS-Quellen. Verbindungen gelten weiter für alle.'],
+    ['neu', 'Neue Seite „Profile“: anlegen, kopieren, umbenennen und entfernen. Ein neues Profil startet mit allen Vorgaben, entfernte lassen sich 30 Tage lang zurückholen. Bestehende Profile fangen mit dem heutigen Stand an.'],
+    ['neu', 'Bist du live, fragt das Umschalten vorher nach.'],
+    ['neu', 'Weihnachten und Silvester öffnen und schließen von selbst nach Datum. Ist ein Anlass zu, verschwinden Hintergrund, Musik, Knöpfe und Effekte überall. Einstellen unter Mitmachen & Effekte → „Anlässe“.'],
+    ['neu', 'Schalter „OBS-Szene wechselt mit“ am Tablet unter „Looks“: Ausgeschaltet wechselt nur der Hintergrund, deine Szene in OBS bleibt stehen.'],
+    ['neu', 'Unter „Alarme & Chat“ steht je Plattform, welche Quelle wir dir empfehlen und warum.'],
+    ['neu', 'Stream Deck 1.8 mit Ordner „Profile“ (ab drei Profilen) und Taste für die OBS-Szene. Bitte im Studio neu herunterladen und installieren.'],
+  ] },
   { version: '2.15.1', datum: '2026-12-31', titel: 'Stream-Titel auch bei YouTube', punkte: [
     ['neu', 'Der Stream-Titel lässt sich jetzt auch bei YouTube vom Tablet aus ändern, während du dort live bist. YouTube muss dafür unter Studio → Moderation verbunden sein.'],
   ] },

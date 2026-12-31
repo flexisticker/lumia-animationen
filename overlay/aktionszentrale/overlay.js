@@ -14,7 +14,8 @@ let statusT = null, titelFrage = null;
 function setStatus(text, cls) { clearTimeout(statusT); statusEl.textContent = text; statusEl.className = 'status zeig ' + (cls || ''); if (cls !== 'err') statusT = setTimeout(() => statusEl.classList.remove('zeig'), cls === 'warn' ? 9000 : 4000); }
 statusEl.onclick = () => statusEl.classList.remove('zeig');
 function jetztZeigen(name) { document.getElementById('jetzt').textContent = name || '–'; }
-const DURCH = /^(fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
+const ZU = id => !!window.MM_ZU && window.MM_ZU(id);   // Anlass zu (Studio → Anlässe): Knöpfe verschwinden
+const DURCH = /^(obsszene|fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
 // Antwort des Servers anzeigen (label = was passiert ist, hinweis = was dabei fehlt)
 function ergebnis(r, name) { const t = (r && r.label) || name; if (r && r.ok === false) return setStatus('⚠ ' + (r.label || r.fehler || 'Das hat nicht geklappt'), 'err'); setStatus(r && r.hinweis ? '⚠ ' + t + '. ' + r.hinweis : /⚠/.test(t) ? t : '✓ ' + t, (r && r.hinweis) || /⚠|nicht verbunden|nicht gewechselt|gibt es nicht/.test(t) ? 'warn' : 'ok'); }
 async function send(payload, btn) {
@@ -57,11 +58,11 @@ lines.forEach(([id, label, ico]) => button(btnBox, { id, label: label || id, ico
 // Geschenk-Effekte von Hand (Schnee, Konfetti …) – laufen ~30 s, Licht macht mit
 const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩'], ['effekt:feuerwerk', 'Feuerwerk', '🎆'], ['effekt:aus', 'Effekt stoppen', '⏹️']];
 if (D.effekteAn === false) document.getElementById('effTitel').style.display = 'none';
-else EFFEKT_KNOEPFE.forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
+else EFFEKT_KNOEPFE.filter(([id]) => !ZU(id)).forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
 
 // Silvester: Countdown, Raketen, Animationen, Sounds; außerhalb der Tage um den Jahreswechsel weiter unten
 let silvUhrKnopf = null;
-if (D.silvesterAn === false) document.getElementById('silvTitel').style.display = 'none';
+if (ZU('silvester:uhr')) document.getElementById('silvTitel').style.display = 'none';
 else {
   const sb = document.getElementById('silvester'), st = document.getElementById('silvTitel'), h = new Date(), nah = (h.getMonth() === 11 && h.getDate() >= 20) || (h.getMonth() === 0 && h.getDate() <= 2);
   if (!nah) document.getElementById('xmasTitel').before(st, sb);
@@ -75,7 +76,7 @@ else {
 const XMAS_SOUNDS = [['sound:hohoho', 'Ho ho ho!', '🎅'], ['sound:schlitten', 'Schlittenglocken', '🔔'], ['sound:glocken', 'Kirchenglocken', '🛎️'],
   ['sound:schneeball', 'Schneeball', '☃️'], ['sound:geschenk', 'Geschenk auspacken', '🎀'], ['sound:prost', 'Prost!', '🥂'], ['sound:elfen', 'Elfen kichern', '🧝'],
   ['sound:rentier', 'Rentierhufe', '🦌'], ['sound:zauber', 'Weihnachtszauber', '✨'], ['sound:knallbonbon', 'Knallbonbon', '🎉'], ['sound:engel', 'Engelschor', '😇'], ['sound:knusper', 'Knusper knusper', '🍪']];
-if (D.weihnachtAn === false) { document.getElementById('xmasTitel').style.display = 'none'; }
+if (ZU('xmas-')) { document.getElementById('xmasTitel').style.display = 'none'; }
 else { const xb = document.getElementById('xmas'); [...(window.MM_LIST || []).filter(a => /^xmas-/.test(a.id)).map(a => [a.id, a.label, a.ico || '🎄']), ...XMAS_SOUNDS].forEach(([id, label, ico]) => button(xb, { id, label, ico })); }
 
 // Selbst erzeugte Sounds (Studio → Selbst erzeugen)
@@ -139,14 +140,14 @@ async function setMode(m, b) {
   b.onclick = () => setMode(m, b); modeBox.append(b);
 });
 
-// Kanal umschalten (nur im Live-Studio vorhanden)
+// Profil umschalten (nur im Live-Studio vorhanden)
 if ((window.MM_PROFILE || []).length > 1) {
   const kb = document.getElementById('kanaele'); kb.style.display = '';
   document.getElementById('kanalTitel').style.display = '';
   window.MM_PROFILE.forEach(p => {
     const b = document.createElement('button'); b.className = 'btn' + (p.id === window.MM_PROFIL ? ' active' : '');
-    b.innerHTML = '<span class="ico">📺</span><span></span>'; b.lastChild.textContent = p.name;
-    if (p.id !== window.MM_PROFIL) zweimal(b, 'Zu ' + p.name + ' wechseln?', async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('✓ Kanal: ' + p.name, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }); else b.onclick = () => setStatus(p.name + ' ist schon eingestellt', 'ok');
+    b.innerHTML = '<span class="ico">👤</span><span></span>'; b.lastChild.textContent = p.name;
+    if (p.id !== window.MM_PROFIL) zweimal(b, 'Zu ' + p.name + ' wechseln?', async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('✓ Profil: ' + p.name, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }); else b.onclick = () => setStatus(p.name + ' ist schon eingestellt', 'ok');
     kb.append(b);
   });
 }
@@ -156,6 +157,7 @@ if (window.MM_SPIELE) { document.getElementById('modusTitel').style.display = 'n
 if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
   const box = document.getElementById('spiele'); box.style.display = ''; document.getElementById('spielTitel').style.display = '';
   const kats = (window.MM_KATEGORIEN || []).slice();
+  const LOOKS = window.MM_SPIELE.filter(sp => sp.id === window.MM_SPIEL || !(window.MM_LOOKS_ZU || []).includes(sp.id));
   const alle = [], favs = new Set(window.MM_FAVORITEN || []); let waehlen = false;
   const kachel = (sp, kat) => {
     const b = document.createElement('button'); b.className = 'btn' + (sp.id === window.MM_SPIEL ? ' active' : ''); b.dataset.spiel = sp.id; alle.push(b);
@@ -178,12 +180,15 @@ if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
     const g = document.createElement('div'); g.className = 'grid scenes' + (kat.gross ? ' gross' : ''); box.append(g); liste.forEach(sp => g.append(kachel(sp, kats.find(k => k.id === sp.kategorie) || kat)));
   };
   const zeichnen = () => {
-    const sf = document.getElementById('schnellLooks'); sf.replaceChildren(); box.replaceChildren(); alle.length = 0; for (const id of favs) { const sp = window.MM_SPIELE.find(x => x.id === id); if (sp && !waehlen) sf.append(kachel(sp, null)); } box.classList.toggle('waehlen', waehlen);
-    if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => window.MM_SPIELE.find(sp => sp.id === id)).filter(Boolean));
-    const rest = window.MM_SPIELE.filter(sp => waehlen || !favs.has(sp.id));
+    const sf = document.getElementById('schnellLooks'); sf.replaceChildren(); box.replaceChildren(); alle.length = 0; for (const id of favs) { const sp = LOOKS.find(x => x.id === id); if (sp && !waehlen) sf.append(kachel(sp, null)); } box.classList.toggle('waehlen', waehlen);
+    if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => LOOKS.find(sp => sp.id === id)).filter(Boolean));
+    const rest = LOOKS.filter(sp => waehlen || !favs.has(sp.id));
     kats.forEach(k => gruppe(k, rest.filter(sp => sp.kategorie === k.id))); gruppe({ name: 'Sonstiges', ico: '✨' }, rest.filter(sp => !kats.some(k => k.id === sp.kategorie)));
   };
   zeichnen();
+  // „OBS-Szene wechselt mit“: aus = nur Hintergrund, Musik und Licht wechseln, die Szene in OBS bleibt stehen
+  const oz = document.getElementById('obsSzene'), ozZeig = f => { oz.style.display = f && f.szeneMitMoeglich ? '' : 'none'; const mit = !f || f.szeneMit !== false; oz.textContent = mit ? '🎬 OBS-Szene wechselt mit' : '🔒 OBS-Szene bleibt stehen'; oz.classList.toggle('aus', mit); oz.setAttribute('aria-pressed', String(!mit)); };
+  ozZeig(window.MM_FENSTER); oz.onclick = async () => { try { const d = await Overlay.callCommand('mm-aktion', { aktion: JSON.stringify({ id: 'obsszene' }) }); setStatus('✓ ' + ((d && d.label) || ''), 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }; if (window.Overlay && Overlay.on) Overlay.on('fenster', ozZeig);
   const fe = document.getElementById('favEdit');
   fe.onclick = () => { waehlen = !waehlen; fe.textContent = waehlen ? '✓ Fertig' : '☆ Favoriten wählen'; fe.classList.toggle('aus', !waehlen); zeichnen(); if (waehlen) setStatus('Tippe an, was oben stehen soll', 'ok'); };
   // Umschaltung von woanders (Studio, OBS, anderes Tablet) → Markierung nachziehen
@@ -203,7 +208,7 @@ if (window.MM_MUSIK) {
   const ICO = { standard: '🎉', hype: '⚡', funk: '🕺', chill: '☕', fantasy: '🐉', space: '🚀', synthwave: '🌆', chiptune: '👾', mittelalter: '🏰', mystisch: '🔮' };
   const mark = t => box.querySelectorAll('.btn').forEach(x => x.classList.toggle('active', x.dataset.id === t));
   const send = async (data, text) => { try { await Overlay.setVariable('mm_musik', data); if (text) setStatus('✓ ' + text, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } };
-  [...window.MM_MUSIK.liste, { id: 'aus', name: 'Musik aus' }].forEach(t => {
+  [...window.MM_MUSIK.liste.filter(t => !t.zu || t.id === window.MM_MUSIK.titel), { id: 'aus', name: 'Musik aus' }].forEach(t => {
     const b = document.createElement('button'); b.className = 'btn'; b.dataset.id = t.id;
     b.innerHTML = '<span class="ico"></span><span></span>'; b.firstChild.textContent = t.id === 'aus' ? '⏹️' : (ICO[t.id] || '🎵'); b.lastChild.textContent = t.name;
     b.onclick = () => { mark(t.id); send({ titel: t.id }, t.id === 'aus' ? 'Musik aus' : 'Musik: ' + t.name); };

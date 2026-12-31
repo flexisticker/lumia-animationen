@@ -1,5 +1,4 @@
-// Namen, unter denen gestreamt wird: einer oder zwei. Eine neue Installation hat keinen – die geführte Einrichtung fragt danach.
-// Der erste Name liegt immer im Profil „michamodus“ (dort stehen auch die gemeinsamen Einstellungen, der Name des Profils ist nur intern).
+// Namen der Profile. Eine neue Installation hat keinen, die geführte Einrichtung fragt danach. Das erste Profil heißt intern immer „michamodus“.
 export const OHNE_NAME = 'Live-Studio';
 export const schluessel = n => String(n || '').toLowerCase().replace(/[\s_.-]/g, '');
 export const sauber = n => String(n ?? '').replace(/[\p{Cc}\p{Cf}<>|]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -14,14 +13,3 @@ export const kennungen = namen => (namen.length > 1 ? ['michamodus', schluessel(
 // Texte für einen Namen, den das Programm nicht kennt: die mitgelieferten Texte mit dem neuen Namen
 export const neutral = (werte, name) => Object.fromEntries(Object.entries(werte).filter(([, v]) => typeof v === 'string' && v.includes('MichaModus'))
   .map(([k, v]) => [k, v.replaceAll('Willkommen im MichaModus', () => 'Willkommen bei ' + name).replaceAll('MichaModus', () => name)]));
-// Texte beim Ändern der Namen mitnehmen: gleicher Name = seine Texte, umbenannt = Texte mit neuem Namen, abgewählt = in der Ablage aufheben
-export function texteUmziehen(alt, neu, texteVon, ablage) {
-  const wo = n => alt.findIndex(a => schluessel(a) === schluessel(n)), frei = i => alt[i] !== undefined && !neu.some(n => schluessel(n) === schluessel(alt[i]));
-  alt.forEach((n, i) => { ablage['k:' + schluessel(n)] = structuredClone(texteVon(i)); });
-  return neu.map((n, i) => {
-    if (wo(n) >= 0) return structuredClone(texteVon(wo(n)));
-    if (Object.hasOwn(ablage, 'k:' + schluessel(n))) return structuredClone(ablage['k:' + schluessel(n)]);
-    if (!frei(i)) return {};
-    return Object.fromEntries(Object.entries(texteVon(i)).map(([b, o]) => [b, Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'string' && k !== 'logoBild' ? v.replaceAll(alt[i], () => n) : v]))]));
-  });
-}

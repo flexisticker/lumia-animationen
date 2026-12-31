@@ -180,7 +180,7 @@ const vorrat = new Map();
 function videoFor(a) { const u = videoUrl(a); return (u && vorrat.get(u)) || u; }
 async function vorladen() {
   if (D.vorladenAn === false) return;
-  const urls = [...new Set(LIST.filter(enabled).map(videoUrl).filter(Boolean))];
+  const urls = [...new Set(LIST.filter(a => enabled(a) && !(window.MM_ZU && window.MM_ZU(a.id))).map(videoUrl).filter(Boolean))];
   for (const u of urls) {
     if (vorrat.has(u)) continue;
     while (playing) await new Promise(r => setTimeout(r, 500)); // nicht während einer Animation laden

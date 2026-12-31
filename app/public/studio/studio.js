@@ -3,7 +3,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== undefined && v !== null) e.setAttribute(k, v); }
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k)); return e; };
-const post = (url, data, raw) => fetch(url, { method: 'POST', headers: raw ? { 'x-mm': '1' } : { 'content-type': 'application/json', 'x-mm': '1' }, body: raw ? data : JSON.stringify(data) });
+// Jede Änderung nennt ihr Profil: wurde inzwischen umgeschaltet, lehnt das Programm ab und die Seite zeigt das neue
+const post = async (url, data, raw) => { const r = await fetch(url, { method: 'POST', headers: { ...(raw ? {} : { 'content-type': 'application/json' }), 'x-mm': '1', ...(S ? { 'x-profil': S.profil } : {}) }, body: raw ? data : JSON.stringify(data) });
+  if (r.status === 409) { const j = await r.clone().json().catch(() => ({})); if (j.profil) { toast(j.fehler, 'err'); setTimeout(profilNeuLaden, 50); } } return r; };
 let S = null, SCHEMA = null, LIST = [];
 const page = { id: 'start', tab: {} };
 const ausAdresse = () => { const [id, tab] = decodeURIComponent(location.hash.slice(1)).split('/'); page.id = id || 'start'; if (tab) page.tab[id] = tab; }; try { ausAdresse(); } catch {}
@@ -34,6 +36,8 @@ const gibtEs = id => S && S.programm && S.programm.an ? !NUR_SERVER.includes(id)
 // Alle Kacheln flach, je mit ihrer Übersichtsseite
 const KACHELN = Object.entries(THEMEN).flatMap(([seite, t]) => t.gruppen.flatMap(([, l]) => l.map(k => ({ ...k, seite }))));
 const kachelZu = (id, tab) => { const t = tab || (page.von && page.von.id === id && page.von.seite); return KACHELN.filter(k => k.ziel[0] === id && (!k.ziel[1] || k.ziel[1] === tab || k.ziel[2] === tab)).sort((a, b) => (b.seite === t) - (a.seite === t))[0]; };
+const anZu = () => S.anlassZu || { ids: [], looks: [], musik: [], knoepfe: [], reiter: [] }, istZu = id => anZu().knoepfe.some(m => (m.endsWith('*') ? id.startsWith(m.slice(0, -1)) : m === id)), lookZu = id => anZu().looks.includes(id) && S.spiel !== id;   // geschlossene Anlässe verschwinden
+const kachelDa = k => gibtEs(k.ziel[0]) && !anZu().reiter.includes(k.ziel[1]);
 const reiter = id => page.tab[id] || (((SCHEMA[id] || {}).bereich || {}).value);
 function go(id, tab, feld) {
   if (THEMEN[page.id]) page.von = { id, seite: page.id };
@@ -56,9 +60,9 @@ function renderNav() {
   nav.append(h('a', { class: 'steuer', href: '/aktion' }, '🎛️ Steuerung öffnen'));
   if ((S.profile || []).length === 1 && (S.kanalNamen || []).length) nav.append(h('div', { class: 'kanalbox', id: 'kanal-einer' }, h('b', {}, S.kanal)));
   if ((S.profile || []).length > 1) {
-  const sel = h('select', { class: 'kanal', 'aria-label': 'Kanal', onchange: async e => { await post('/api/profil', { profil: e.target.value }); await reload(); renderNav(); } });
-  for (const p of S.profile || []) { const o = h('option', { value: p.id }, p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
-  nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Der Kanal ändert nur Texte, Logo und Discord.')));
+    const sel = h('select', { class: 'kanal', id: 'profil-wahl', 'aria-label': 'Profil', onchange: e => profilWechseln(e.target.value) });
+    for (const p of S.profile) { const o = h('option', { value: p.id }, p.name); if (p.id === S.profil) o.selected = true; sel.append(o); }
+    nav.append(h('div', { class: 'kanalbox' }, sel, h('small', {}, 'Du bearbeitest dieses Profil. Verbindungen gelten für alle.')));
   }
   nav.append(sucheFeld());
   const k = kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null), direkt = MENUE.some(([id]) => id === page.id), an = direkt ? page.id : k ? k.seite : 'start';
@@ -74,12 +78,12 @@ function suchListe() {
   if (SUCHE) return SUCHE; const l = [];
   for (const [id, ico, name] of MENUE) l.push({ ico, name, wo: '', los: () => go(id), t: name + (id === 'erzeugen' ? ' neu generieren ki fal hintergrund animation sound musik geräusche bibliothek' : id === 'ansicht' ? ' verschieben größe lage position drehen einblendezeit' : id === 'spiele' ? ' was läuft gerade thema look musik' : ''), rang: 0 });
   l.push({ ico: '💬', name: 'Fragen? Discord öffnen', wo: 'Testen & Hilfe', los: () => { window.open(HILFE_DISCORD, '_blank', 'noopener'); renderNav(); }, t: 'fragen hilfe support problem kontakt discord', rang: 1 });
-  for (const k of KACHELN) if (gibtEs(k.ziel[0])) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
+  for (const k of KACHELN) if (kachelDa(k)) l.push({ ico: k.ico, name: k.name, wo: THEMEN[k.seite].titel, los: () => (k.ansicht ? ansichtZu(k.ansicht, true) : go(k.ziel[0], k.ziel[1])), t: k.name + ' ' + k.text + ' ' + k.wort, rang: 1 });
   l.push({ ico: '↶', name: 'Letzte Änderung rückgängig machen', wo: 'nimmt den letzten gespeicherten Schritt zurück', los: zurueckNehmen, t: 'ruckgangig zurucknehmen zurucksetzen undo versehen', rang: 1 }, { ico: '📃', name: 'Impressum und Datenschutz', wo: 'ganz unten im Menü', los: () => { $('.recht').scrollIntoView({ block: 'center' }); renderNav(); }, t: 'impressum datenschutz bedingungen rechtliches', rang: 1 });
-  for (const g of S.spiele || []) l.push({ ico: '🎮', name: g.name, wo: 'Hintergründe & Spiele', los: () => { page.spiel = g.id; go('spiele'); }, t: g.name + ' hintergrund spiel musik gerausche licht szene titel', rang: 1.2 });
+  for (const g of S.spiele || []) if (!lookZu(g.id)) l.push({ ico: '🎮', name: g.name, wo: 'Hintergründe & Spiele', los: () => { page.spiel = g.id; go('spiele'); }, t: g.name + ' hintergrund spiel musik gerausche licht szene titel', rang: 1.2 });
   for (const g of GESCHENKE || []) l.push({ ico: '🎁', name: g.name, wo: 'Geschenke zuordnen', los: () => { gSuche = g.name; gFilter = 'alle'; go('geschenke'); }, t: g.name + ' geschenk gift animation', rang: 1.6 });
   for (const b of ['vorne', 'hinten', 'aktion']) for (const [key, f] of Object.entries(SCHEMA[b])) { if (key === 'bereich' || VERSTECKT(b, key)) continue;
-    const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
+    const tab = f.visibleIf ? [].concat(f.visibleIf.equals)[0] : null, k = kachelZu(b, tab); if (!k || !kachelDa(k)) continue; const a = animFeld(b, key); if (a && a[1] !== 'an' && a[1] !== 'v') continue;
     const name = a ? f.label.replace(a[1] === 'an' ? /: an$/ : /: eigenes Video.*$/, a[1] === 'an' ? '' : ': eigenes Video') : f.label.split(' (')[0]; if (a && a[1] === 'v' && !SCHEMA[b]['an_' + a[2]]) continue;
     l.push({ ico: k.ico, name, wo: k.name + (tab === k.ziel[2] ? ' (quer)' : ''), los: () => go(b, tab, key), t: name + ' ' + f.label + ' ' + k.name, rang: 2 }); }
   for (const x of l) x.t = suchForm(x.t); return (SUCHE = l);
@@ -98,7 +102,7 @@ function themenSeite(m, seite) {
   const T = THEMEN[seite], F = S.fensterSicht || {}, nm = k => (k.ansicht === 'f2' ? kamLang(2) : k.ansicht === 'f3' ? kamLang(3) : k.name), ic = k => (k.ansicht === 'f2' ? kam(2).ico : k.ansicht === 'f3' ? kam(3).ico : k.ico);
   m.append(h('h1', {}, T.titel), h('p', { class: 'hint' }, T.text));
   if (seite === 'hilfe') m.append(h('div', { class: 'card info', id: 'hilfe-discord' }, h('span', { style: 'flex:1' }, h('b', {}, '💬 Du hast eine Frage?'), h('br'), 'Auf unserem Discord bekommst du Hilfe.'), h('a', { class: 'b p', href: HILFE_DISCORD, target: '_blank', rel: 'noopener noreferrer' }, 'Discord öffnen')));
-  for (const [name, liste] of T.gruppen) { const da = liste.filter(k => gibtEs(k.ziel[0])); if (!da.length) continue; if (name) m.append(h('h2', {}, name));
+  for (const [name, liste] of T.gruppen) { const da = liste.filter(kachelDa); if (!da.length) continue; if (name) m.append(h('h2', {}, name));
     m.append(h('div', { class: 'themen' }, ...da.map(k => { const amp = seite === 'verbindungen' ? ampel(k.ziel[0]) : '';
       let schalter = null; const an = k.an ? S.vorne[k.an] !== false && !!S.vorne[k.an] : k.knopf ? !!F[k.knopf[1]] : null;
       if (an !== null) { schalter = h('button', { class: 'ea' + (an ? ' an' : ''), role: 'switch', 'aria-checked': String(an), 'aria-label': k.name, title: an ? 'Ausschalten' : 'Einschalten', onclick: async e => { e.stopPropagation(); if (k.an) { queueSave('vorne', k.an, !an); render(); } else await schalten(k.knopf[0], k.name); } }, an ? 'an' : 'aus'); }
@@ -116,7 +120,7 @@ function render() {
   if (!S.einrichtungFertig && anlSchritt !== null && page.id !== 'anleitung' && S.kanalNamen.length) m.append(h('div', { class: 'card info', id: 'einr-zurueck' }, h('span', { style: 'flex:1' }, '🧭 Du bist mitten in der Einrichtung (Schritt ' + (anlSchritt + 1) + ').'), h('button', { class: 'b p', onclick: () => go('anleitung') }, '← Zurück zur Einrichtung')));
   { const k = !MENUE.some(([id]) => id === page.id) && kachelZu(page.id, SCHEMA && (SCHEMA[page.id] || {}).bereich ? reiter(page.id) : null); if (k) m.append(h('p', { class: 'pfad' }, h('a', { href: '#' + k.seite, onclick: e => { e.preventDefault(); go(k.seite); } }, '← ' + THEMEN[k.seite].titel))); }
   if (THEMEN[page.id]) return themenSeite(m, page.id);
-  ({ start, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
+  ({ start, profile: profilePage, anlaesse: anlaessePage, programm: programmPage, lumia: lumiaPage, vorne: () => settingsPage('vorne'),
     ansicht: ansichtPage, galerie, ton: tonPage, hinten: () => settingsPage('hinten'),
     aktion: () => settingsPage('aktion'), test, quellen, mitmachen: mitmachenPage, spiele: spielePage, obs: obsPage, licht: lichtPage, geschenke: geschenkePage, sprache: sprachePage, dienste: dienstePage, render: renderPage, moderation: modPage, anleitung: anleitungPage, protokoll: protokollPage, deck: deckPage, stinger: stingerPage, film: filmPage, sicherung: sicherungPage, neu: neuPage, erzeugen: erzeugenPage }[page.id] || start)(m);
 }
@@ -137,7 +141,7 @@ function start(m) {
   // Was läuft gerade (ersetzt den alten Modus): Schnellwahl nach Kategorien
   m.append(h('h2', {}, 'Hintergründe & Spiele'));
   for (const k of [...(S.kategorien || []), { id: null, name: 'Sonstiges', ico: '✨' }]) {
-    const eintraege = (S.spiele || []).filter(g => (k.id === null ? !(S.kategorien || []).some(x => x.id === g.kategorie) : g.kategorie === k.id));
+    const eintraege = (S.spiele || []).filter(g => !lookZu(g.id) && (k.id === null ? !(S.kategorien || []).some(x => x.id === g.kategorie) : g.kategorie === k.id));
     if (!eintraege.length) continue;
     m.append(h('div', { class: 'row' }, h('span', { class: 'hint', style: 'min-width:9em' }, (k.ico || '') + ' ' + k.name),
       ...eintraege.map(g => h('button', { class: 'b' + (S.spiel === g.id ? ' p' : ''), onclick: async () => {
@@ -151,7 +155,7 @@ function start(m) {
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
   fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3'], ['discord', 'discord', '🎧 Discord']);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
-  fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']);
+  fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']); if (F.szeneMitMoeglich) fk.push(['obsszene', 'szeneMit', '🎬 OBS-Szene wechselt mit']);
   fk.push(['ziel', 'ziel', '🎯 Tagesziel']);
   if (F.diensteMoeglich) fk.push(['dienste', 'dienstePause', '🧠 Server-Dienste pausiert']);
   m.append(h('h2', {}, 'Kameras & Fenster'), h('div', { class: 'row' }, ...fk.map(([id, k, l]) => h('button', { class: 'b schalter' + (F[k] ? ' an' : ''), onclick: async () => {
@@ -170,7 +174,7 @@ function start(m) {
   }
   m.append(h('h2', {}, 'Ansagen'), h('div', { class: 'row' }, ...[['szene:start', '⏳ Startet gleich'], ['szene:gleich', '⏱️ Gleich weiter'], ['szene:ende', '👋 Ende'], ['abspann', '🏆 Abspann'], ['top:zeigen', '🥇 Top 3 einmal zeigen'], ['szene:aus', '✖️ Ansage weg'], ['likes', '💗 Like-Fontäne']]
     .map(([id, l]) => h('button', { class: 'b' + ((S.ansage || {}).id && id === 'szene:' + S.ansage.id ? ' an' : ''), onclick: () => tun(id, l) }, l))));
-  m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']]
+  m.append(h('h2', {}, 'Effekte'), h('div', { class: 'row' }, ...[['effekt:schnee', '❄️ Schnee'], ['effekt:konfetti', '🎊 Konfetti'], ['effekt:herzen', '💗 Herzen'], ['effekt:sterne', '✨ Sterne'], ['effekt:disco', '🪩 Disco'], ['effekt:feuerwerk', '🎆 Feuerwerk'], ['effekt:aus', '⏹️ Effekt stoppen']].filter(([id]) => !istZu(id))
     .map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/aktion', { id, label: l }); const d = await r.json().catch(() => ({})); toast(d.label || l); } }, l))),
     h('p', { class: 'hint' }, 'Welche Geschenke einen Effekt auslösen, stellst du unter Mitmachen & Effekte → „Geschenk-Effekte“ ein.'));
   m.append(h('h2', {}, 'Letzte Ereignisse'), h('div', { class: 'card log', id: 'log' }, ...(S.log || []).map(logLine)));
@@ -321,16 +325,24 @@ function sprachePage(m) {
     h('p', { class: 'hint' }, 'Kosten: ElevenLabs rechnet nach Zeichen ab. Gleiche Sätze (z. B. „Danke fürs Folgen, Anna!“) werden zwischengespeichert und nicht erneut berechnet.'));
 }
 // ---------- Lumia ----------
+// Welche Quelle passt je Plattform am besten zu dem, was eingerichtet ist? → [Quelle, Grund]
+function empfehlung(pf) {
+  const lumia = !!(S.lumia.an && S.lumia.host && S.lumia.schluessel), win = !!(S.programm && S.programm.an), da = id => (S.status.quellen || []).some(x => x.id === id && x.status === 'verbunden');
+  if (pf === 'tiktok') return lumia ? ['lumia', 'Lumia ist bei dir eingerichtet und meldet mehr als TikFinity, zum Beispiel auch Schatzkiste und Superfan.'] : win ? ['tikfinity', 'Braucht nur die TikFinity-App auf diesem PC, kein weiteres Programm.'] : ['lumia', 'TikFinity lässt sich laut Anbieter nur vom selben PC aus abfragen. Dein Programm läuft auf einem Server.'];
+  if (lumia && !(da('streamerbot') && !da('lumia'))) return ['lumia', pf === 'youtube' ? 'Lumia ist bei dir eingerichtet. Bei Streamer.bot teilen sich alle Nutzer ein Tageskontingent für YouTube, ist es leer, kommt bis zum nächsten Tag nichts mehr.' : 'Lumia ist bei dir eingerichtet, ein zweites Programm brauchst du nicht.'];
+  return ['streamerbot', lumia ? 'Streamer.bot ist gerade verbunden, Lumia nicht.' : 'Kostenlos und ohne Lumia nutzbar.'];
+}
+const rat = pf => { const [q, grund] = empfehlung(pf); return h('p', { class: 'hint', 'data-rat': pf, 'data-quelle': q }, '★ ' + grund); };
 function lumiaPage(m) {
   const L = S.lumia;
   const Q = S.alarmquellen, wahl = { ...Q.wahl }, NAME = { lumia: 'Lumia Stream', streamerbot: 'Streamer.bot (kostenlos)', tikfinity: 'TikFinity (Desktop-App)' };
-  const auswahl = (pf, liste) => h('select', { 'data-pf': pf, onchange: e => { wahl[pf] = e.target.value; zeigen(); } }, ...liste.map(x => { const p = h('option', { value: x }, NAME[x]); if (wahl[pf] === x) p.selected = true; return p; }));
+  const auswahl = (pf, liste) => h('select', { 'data-pf': pf, onchange: e => { wahl[pf] = e.target.value; zeigen(); } }, ...liste.map(x => { const p = h('option', { value: x }, NAME[x] + (empfehlung(pf)[0] === x ? ' ★ empfohlen' : '')); if (wahl[pf] === x) p.selected = true; return p; }));
   const ein = (art, wert, mehr) => h('input', { type: art, value: wert, ...mehr }), sbH = ein('text', Q.streamerbot.host), sbP = ein('number', Q.streamerbot.port), sbW = ein('password', '', { autocomplete: 'off', placeholder: Q.streamerbot.passwort ? '•••••••• (gespeichert)' : 'nur wenn in Streamer.bot eingeschaltet' }), tfH = ein('text', Q.tikfinity.host), tfP = ein('number', Q.tikfinity.port);
   const kSb = h('div', { class: 'card' }, h('b', {}, 'Streamer.bot (Twitch und YouTube)'), h('ol', {}, h('li', {}, 'Streamer.bot auf dem Stream-PC installieren und dort Twitch bzw. YouTube anmelden.'), h('li', {}, 'In Streamer.bot unter „Servers/Clients“ → „WebSocket Server“ den Server starten und „Auto Start“ anhaken.'), h('li', {}, 'Läuft Micha’s Saugut Live auf einem anderen Rechner (z. B. einem Server): dort als Adresse 0.0.0.0 eintragen, ein Passwort setzen und hier die IP des Stream-PCs eintragen.')), field('Adresse', sbH), field('Port', sbP), field('Passwort', sbW));
   const kTf = h('div', { class: 'card' }, h('b', {}, 'TikFinity (TikTok)'), h('ol', {}, h('li', {}, 'Die TikFinity-Desktop-App auf dem Stream-PC installieren und mit deinem TikTok-Namen verbinden.'), h('li', {}, 'Die App muss während des Streams laufen. Sie gibt Alarme und Chat nur auf demselben PC weiter.')), h('p', { class: 'hint' }, S.programm && S.programm.an ? 'Passt für diese Windows-Fassung ohne weitere Einstellung.' : 'Achtung: Micha’s Saugut Live läuft hier auf dem Server. TikFinity ist laut Anbieter nur vom selben PC aus erreichbar – das klappt mit der Windows-Fassung von Micha’s Saugut Live.'), field('Adresse', tfH), field('Port', tfP));
   const lum = h('div'); const zeigen = () => { const w = Object.values(wahl); kSb.hidden = !w.includes('streamerbot'); kTf.hidden = !w.includes('tikfinity'); lum.hidden = !w.includes('lumia'); };
-  m.append(h('h1', {}, 'Alarme & Chat'), h('p', { class: 'hint' }, 'Woher kommen Geschenke, Follower, Abos und der Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.'),
-    h('div', { class: 'card' }, field('TikTok', auswahl('tiktok', ['lumia', 'tikfinity'])), field('Twitch', auswahl('twitch', ['lumia', 'streamerbot'])), field('YouTube', auswahl('youtube', ['lumia', 'streamerbot'])),
+  m.append(h('h1', {}, 'Alarme & Chat'), h('p', { class: 'hint' }, 'Woher kommen Geschenke, Follower, Abos und der Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt. Der Stern zeigt, was wir dir mit deiner jetzigen Einrichtung empfehlen.'),
+    h('div', { class: 'card' }, field('TikTok', auswahl('tiktok', ['lumia', 'tikfinity']), rat('tiktok')), field('Twitch', auswahl('twitch', ['lumia', 'streamerbot']), rat('twitch')), field('YouTube', auswahl('youtube', ['lumia', 'streamerbot']), rat('youtube')),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'b p', id: 'quellen-speichern', onclick: async () => {
         const r = await post('/api/alarmquellen', { wahl, streamerbot: { host: sbH.value, port: sbP.value }, tikfinity: { host: tfH.value, port: tfP.value }, passwort: sbW.value }); const j = await r.json().catch(() => ({})); toast(r.ok ? '✓ Gespeichert' : j.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'err'); if (r.ok) { await reload(); } } }, 'Quellen speichern'), status(S.status)),
       ...(S.status.quellen || []).filter(x => x.fehler).map(x => h('p', { class: 'hint' }, x.fehler))), kSb, kTf, lum);
@@ -385,12 +397,10 @@ async function anleitungPage(haupt) {
     ...[['lumia', 'Lumia Stream (alle Plattformen in einem Programm)'], ['frei', 'Ohne Lumia: Streamer.bot (Twitch, YouTube) + TikFinity (TikTok)'], ...(art === 'gemischt' ? [['gemischt', 'Eigene Mischung (unter „Alarme & Chat“ eingestellt)']] : [])].map(([v, t]) => { const o = h('option', { value: v }, t); o.selected = v === art; return o; }));
   const schritte = [
     { name: 'Dein Stream', fertig: formate.length > 0 && S.kanalNamen.length > 0, bau: k => {
-      anlNamen ||= { zwei: S.kanalNamen.length > 1, namen: [S.kanalNamen[0] || '', S.kanalNamen[1] || ''] };
-      const N = anlNamen, meld = h('p', { class: 'hint warntext', id: 'einr-name-fehler' }), feld = i => h('input', { type: 'text', id: 'einr-name' + (i + 1), maxlength: 40, autocomplete: 'off', value: N.namen[i], placeholder: 'So steht er später im Bild', oninput: e => (N.namen[i] = e.target.value) });
-      const art1 = (zwei, t) => { const c = h('input', { type: 'radio', name: 'einr-namen', 'data-namen': zwei ? '2' : '1', onchange: () => { N.zwei = zwei; neu(); } }); c.checked = N.zwei === zwei; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, t); };
-      k.append(h('p', {}, 'Unter wie vielen Namen streamst du?'), art1(false, 'Unter einem Namen'), art1(true, 'Unter zwei Namen (dann kannst du links und am Tablet zwischen ihnen umschalten)'), field(N.zwei ? 'Erster Name' : 'Dein Name', feld(0)), N.zwei ? field('Zweiter Name', feld(1)) : null,
-        h('div', { class: 'row', style: 'margin:12px 0 22px' }, h('button', { class: 'b' + (S.kanalNamen.length ? '' : ' p'), id: 'einr-namen-ok', onclick: async e => { e.currentTarget.disabled = true; const btn = e.currentTarget, a = await post('/api/kanaele', { namen: N.zwei ? N.namen : [N.namen[0]] }), j = await a.json().catch(() => ({})); btn.disabled = false;
-          if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Namen ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanalNamen.join(' + ')) : null, meld), S.kanalNamen.length ? '' : h('p', { class: 'hint' }, 'Du hast schon eine Sicherung von einem anderen PC oder Server? ', h('button', { class: 'b', id: 'einr-sicherung', onclick: () => go('sicherung') }, '💾 Sicherung einspielen')));
+      const feld1 = h('input', { type: 'text', id: 'einr-name1', maxlength: 40, autocomplete: 'off', value: anlNamen ?? S.kanalNamen[S.profile.findIndex(p => p.id === S.profil)] ?? '', placeholder: 'So steht er später im Bild', oninput: e => (anlNamen = e.target.value) }), meld = h('p', { class: 'hint warntext', id: 'einr-name-fehler' });
+      k.append(field('Wie heißt dein Stream?', feld1), h('p', { class: 'hint' }, 'Streamst du unter mehreren Namen? Weitere legst du danach unter „Profile“ an, jedes mit eigenen Einstellungen.'),
+        h('div', { class: 'row', style: 'margin:12px 0 22px' }, h('button', { class: 'b' + (S.kanalNamen.length ? '' : ' p'), id: 'einr-namen-ok', onclick: async e => { const btn = e.currentTarget; btn.disabled = true; const a = await post('/api/kanaele', { namen: [feld1.value] }), j = await a.json().catch(() => ({})); btn.disabled = false;
+          if (!a.ok) { meld.textContent = j.fehler || 'Das hat nicht geklappt'; return; } anlNamen = null; await reload(); renderNav(); toast('✓ Name gespeichert'); } }, S.kanalNamen.length ? 'Name ändern' : 'Speichern'), S.kanalNamen.length ? auto(S.kanal) : null, S.kanalNamen.length ? h('button', { class: 'b', onclick: () => go('profile') }, '👤 Profile') : null, meld), S.kanalNamen.length ? '' : h('p', { class: 'hint' }, 'Du hast schon eine Sicherung von einem anderen PC oder Server? ', h('button', { class: 'b', id: 'einr-sicherung', onclick: () => go('sicherung') }, '💾 Sicherung einspielen')));
       const box = f => { const c = h('input', { type: 'checkbox', 'data-wahl': f, onchange: async e => { await merke({ wahl: { [f]: e.target.checked } }); neu(); } }); c.checked = W[f]; return h('label', { class: 'row', style: 'gap:10px;margin:8px 0' }, c, fName[f]); };
       k.append(h('p', {}, 'Wo streamst du? Danach richten sich alle weiteren Schritte.'), box('hoch'), box('quer'), h('p', { style: 'margin-top:18px' }, 'Was machst du meistens? Dazu stellen wir den passenden Hintergrund ein, ändern kannst du ihn jederzeit.'), h('div', { class: 'row', id: 'einr-art' }, ...[['zockerbude', '🎮 Zocken'], ['talk', '💬 Reden'], ['werkstatt', '🛠️ Basteln & Werkstatt']].filter(([x]) => S.spiele.some(g => g.id === x)).map(([x, l]) => h('button', { class: 'b' + (S.spiel === x ? ' p' : ''), 'data-art': x, onclick: async () => { await post('/api/modus', { modus: 'zocken', spiel: x }); S.spiel = x; neu(); } }, l))), field('Womit holst du Alarme und Chat?', alarmWahl), formate.length ? null : h('p', { class: 'hint warntext' }, 'Bitte mindestens eins ankreuzen.')); } },
     { name: 'Programme & Plugins', fertig: pflicht.every(p => erkannt(p) || E.hak[p.id] || (p.id === 'vertikal' && E.hak.restream)), bau: k => {
@@ -630,7 +640,7 @@ async function sicherungPage(haupt) {
     m.replaceChildren(h('div', { class: 'card', id: 'sich-warten' }, h('b', {}, '⏳ Micha’s Saugut Live startet neu …'), h('p', { class: 'hint' }, 'Das dauert ein paar Sekunden. Die Seite lädt sich danach selbst.')));
     for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 1000)); try { const x = await (await fetch('/api/sicherung', { cache: 'no-store' })).json(); if (x.start !== alt) { location.hash = 'sicherung'; location.reload(); return; } } catch {} }
     m.replaceChildren(h('div', { class: 'card warnbox' }, h('b', {}, 'Micha’s Saugut Live antwortet nicht.'), h('p', {}, 'Bitte einmal von Hand neu starten.'))); };
-  m.append(h('h1', {}, 'Sicherung'), h('p', { class: 'hint' }, 'Eine Datei mit allen Einstellungen, der Zuschauerliste und deinen eigenen Videos, Bildern und Tönen. Damit holst du alles zurück oder ziehst auf einen anderen PC oder Server um.'));
+  m.append(h('h1', {}, 'Sicherung'), h('p', { class: 'hint' }, 'Eine Datei mit allen Profilen und Einstellungen, der Zuschauerliste und deinen eigenen Videos, Bildern und Tönen. Damit holst du alles zurück oder ziehst auf einen anderen PC oder Server um.'));
   if (D.letztes) m.append(h('div', { class: 'card' + (D.letztes.ok && !D.letztes.warn ? '' : ' warnbox'), id: 'sich-ergebnis' }, h('b', {}, (D.letztes.ok && !D.letztes.warn ? '✓ ' : '⚠ ') + D.letztes.text)));
   const laden = h('button', { class: 'b p', id: 'sich-laden', onclick: () => { h('a', { href: '/api/sicherung/datei', download: '' }).click(); toast('Sicherung wird zusammengestellt …'); } }, '⬇ Sicherung herunterladen');
   m.append(h('div', { class: 'card' }, h('h2', {}, 'Sichern'), h('p', {}, D.dateien ? `Einstellungen und ${D.dateien === 1 ? 'eine eigene Datei' : D.dateien + ' eigene Dateien'} (${gr(D.bytes)}).` : 'Einstellungen (eigene Dateien hast du noch keine hochgeladen).'), h('div', { class: 'row' }, laden),
@@ -701,15 +711,16 @@ async function deckPage(haupt) {
 // ---------- Einstellungsseiten aus dem Schema ----------
 let feldNr = 0; function field(label, input, extra) { const z = 'input:not([type=file]):not([type=color]),select,textarea', i = input && input.nodeType === 1 ? (input.matches(z) ? input : input.querySelector(z)) : null; if (i && !i.id) i.id = 'fe' + ++feldNr; return h('div', { class: 'f' }, h('label', i ? { for: i.id } : {}, label), h('div', {}, input, extra || null)); }
 // ---------- Sichern: sofort, nichts geht still verloren, zehn Sekunden Zeit zum Zurücknehmen ----------
-let pending = {}, timer = null, sendet = false;
+let pending = {}, pendingProfil = '', timer = null, sendet = false;
 const offenDa = () => Object.keys(pending).length > 0, tippt = () => !!document.activeElement && document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),select,textarea');
 const saveZeigen = (text, fehler) => { const b = $('#save'); b.firstElementChild.textContent = text || 'Änderungen werden gespeichert …'; b.classList.toggle('fehler', !!fehler); b.classList.toggle('show', offenDa() || sendet); };
-function queueSave(bereich, key, value) { (pending[bereich] ||= {})[key] = value; S[bereich][key] = value; clearTimeout(timer); timer = setTimeout(speichernLos, 600); saveZeigen(); }
+function queueSave(bereich, key, value) { if (offenDa() && pendingProfil !== S.profil) speichernLos(); pendingProfil = S.profil; (pending[bereich] ||= {})[key] = value; S[bereich][key] = value; clearTimeout(timer); timer = setTimeout(speichernLos, 600); saveZeigen(); }
 async function speichernLos() {
-  if (sendet || !offenDa()) return; sendet = true; const p = pending; pending = {}; let r = null, j = {};
-  try { r = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(p), signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); } catch {} sendet = false;
+  if (sendet || !offenDa()) return; sendet = true; const p = pending, prof = pendingProfil; pending = {}; let r = null, j = {};
+  try { r = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1', 'x-profil': prof }, body: JSON.stringify(p), signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); } catch {} sendet = false;
   if (r && r.ok) { gespeichert(j.rueck); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); if (offenDa()) speichernLos(); return saveZeigen(); }
   if (r && r.status >= 400 && r.status < 500) { saveZeigen(); return toast('Nicht gespeichert: ' + (j.fehler || 'Das Programm hat die Änderung abgelehnt.'), 'err'); }
+  if (offenDa() && pendingProfil !== prof) { saveZeigen(); return toast('Nicht gespeichert: Die Verbindung war weg, als das Profil umgeschaltet wurde. Bitte die letzte Änderung wiederholen.', 'err'); } pendingProfil = prof;
   for (const [b, w] of Object.entries(p)) pending[b] = { ...w, ...(pending[b] || {}) };   // Neueres gewinnt
   saveZeigen('⚠ Noch nicht gespeichert. Keine Verbindung, ich versuche es weiter …', true); clearTimeout(timer); timer = setTimeout(speichernLos, 3000);
 }
@@ -815,8 +826,8 @@ function mitmachenPage() {
   const FARB = ['rot', 'grün', 'blau', 'gelb', 'orange', 'lila', 'pink', 'türkis', 'weiß'], EFF = { schnee: '❄️ Schneefall', konfetti: '🎊 Konfetti', herzen: '💗 Herzen', sterne: '✨ Sterne', disco: '🪩 Disco', feuerwerk: '🎆 Feuerwerk' };
   const aktionen = (wert, mitRad, neu) => { const s = h('select', { onchange: () => neu(s.value) }), dazu = (z, v, l) => { const o = h('option', { value: v }, l); z.append(o); }, gr = (l, f) => { const g = h('optgroup', { label: l }); f(g); s.append(g); };
     if (mitRad) dazu(s, 'rad', '🎡 Glücksrad drehen'); else dazu(s, '', 'nur Text');
-    gr('Licht', g => FARB.forEach(f => dazu(g, 'licht:' + f, '💡 Licht ' + f))); gr('Effekt', g => Object.entries(EFF).forEach(([k, l]) => dazu(g, 'effekt:' + k, l))); dazu(s, 'orakel', '🔮 Orakel-Spruch');
-    gr('Szene wechseln (60 Sekunden, dann zurück)', g => S.spiele.forEach(x => dazu(g, 'look:' + x.id + ':60', '🎬 ' + x.name)));
+    gr('Licht', g => FARB.forEach(f => dazu(g, 'licht:' + f, '💡 Licht ' + f))); gr('Effekt', g => Object.entries(EFF).filter(([k]) => !istZu('effekt:' + k)).forEach(([k, l]) => dazu(g, 'effekt:' + k, l))); if (!istZu('orakel')) dazu(s, 'orakel', '🔮 Orakel-Spruch');
+    gr('Szene wechseln (60 Sekunden, dann zurück)', g => S.spiele.filter(x => !lookZu(x.id)).forEach(x => dazu(g, 'look:' + x.id + ':60', '🎬 ' + x.name)));
     if (wert && ![...s.options].some(o => o.value === wert)) dazu(s, wert, wert); s.value = wert || (mitRad ? 'rad' : ''); return s; };
   // Editor: rows = Liste von Arrays, zelle(row, speichern) = Bedienelemente
   const editor = (rows, zelle, leer, sichern, knopf) => { const box = h('div', {}), zeichne = () => { box.innerHTML = ''; rows.forEach((r, i) => box.append(h('div', { class: 'mitzeile' }, ...zelle(r, () => sichern(rows)), h('button', { class: 'b', title: 'Zeile löschen', onclick: () => { rows.splice(i, 1); zeichne(); sichern(rows); } }, '✕'))));
@@ -849,6 +860,7 @@ const schonOffen = new Set();
 function settingsPage(bereich) {
   const m = $('#main'), schema = SCHEMA[bereich], cur = schema.bereich ? reiter(bereich) : null, K = kachelZu(bereich, cur) || { name: cur, text: '', ziel: [bereich, cur], ico: '' }; page.tab[bereich] = cur || undefined;
   const kopf = h('div', { class: 'row kopf' }, h('h1', {}, K.ico + ' ' + K.name)); m.append(kopf, h('p', { class: 'hint' }, K.text + ' Änderungen gelten sofort.'));
+  if (anZu().reiter.includes(cur)) m.append(h('div', { class: 'card info', id: 'anlass-zu' }, h('span', { style: 'flex:1' }, 'Dieser Anlass ist gerade zu. Was du hier einstellst, wirkt erst, wenn er wieder offen ist.'), h('button', { class: 'b', onclick: () => go('anlaesse') }, 'Anlässe')));
   if (K.ziel[2]) m.append(h('div', { class: 'tabs format' }, ...[[K.ziel[1], '📱 Hochkant (TikTok)'], [K.ziel[2], '🖥️ Quer (Twitch)']].map(([t, l]) => h('button', { class: t === cur ? 'on' : '', 'data-tab': t, onclick: () => go(bereich, t) }, l))));
   let fields = Object.entries(schema).filter(([k, f]) => k !== 'bereich' && !VERSTECKT(bereich, k) && (!cur || !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur))).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
   const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
@@ -1000,7 +1012,7 @@ function titelFeld(g, save) {
   return h('div', {}, field('Stream-Titel für Twitch und YouTube (optional)', ti, h('span', { class: 'hint' }, 'Wechselst du am Tablet auf diesen Hintergrund, fragt es, ob der Titel geändert werden soll.')), field('Kategorie auf Twitch (optional)', h('div', {}, su, erg)));
 }
 function spielePage(m) {
-  m.append(h('h1', {}, 'Hintergründe & Spiele'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt für beide Kanäle. Tippe einen Eintrag an, um ihn zu bearbeiten.'));
+  m.append(h('h1', {}, 'Hintergründe & Spiele'), h('p', { class: 'hint' }, 'Spiele und Themen (z. B. Party-Bühne, Zockerbude, Werkstatt, Weihnachten): je eins mit eigenem Hintergrund für Hoch- und Querformat, Musik, Geräuschen, Hue-Licht und auf Wunsch eigener OBS-Szene. Gilt nur für dieses Profil. Tippe einen Eintrag an, um ihn zu bearbeiten.'));
   // Spiele
   const list = S.spiele.map(x => ({ ...x }));
   const kats = (S.kategorien || []).map(k => ({ ...k }));
@@ -1024,9 +1036,9 @@ function spielePage(m) {
   };
   const box = h('div', {}); m.append(box); let offen = page.spiel ? list.findIndex(x => x.id === page.spiel) : -1;
   const draw = () => {
-    box.innerHTML = '';
-    const reihen = [...kats.map(k => ({ k, eintraege: list.map((g, i) => [g, i]).filter(([g]) => g.kategorie === k.id) })),
-      { k: { id: '', name: 'Sonstiges', ico: '✨' }, eintraege: list.map((g, i) => [g, i]).filter(([g]) => !kats.some(k => k.id === g.kategorie)) }];
+    box.innerHTML = ''; { const n = list.filter(g => lookZu(g.id)).map(g => g.name); if (n.length) box.append(h('p', { class: 'hint', id: 'anlass-weg' }, 'Gerade ausgeblendet: ' + n.join(', ') + '. ', h('a', { href: '#anlaesse', onclick: e => { e.preventDefault(); go('anlaesse'); } }, 'Anlässe einstellen'))); }
+    const reihen = [...kats.map(k => ({ k, eintraege: list.map((g, i) => [g, i]).filter(([g]) => !lookZu(g.id) && g.kategorie === k.id) })),
+      { k: { id: '', name: 'Sonstiges', ico: '✨' }, eintraege: list.map((g, i) => [g, i]).filter(([g]) => !lookZu(g.id) && !kats.some(k => k.id === g.kategorie)) }];
     reihen.forEach(({ k, eintraege }) => {
     if (!eintraege.length && !k.id) return;
     box.append(h('h2', {}, (k.ico ? k.ico + ' ' : '') + k.name));
@@ -1038,7 +1050,7 @@ function spielePage(m) {
       const kopfText = () => [g.video ? '🖼️ eigener Hintergrund' : '', g.musik ? '🎵 ' + ((S.musik.liste.find(x => x.id === g.musik) || {}).name || g.musik) : '', g.szene ? '🎥 ' + g.szene : '', g.ohneFenster ? 'ohne Spielfenster' : ''].filter(Boolean).join(' · '), kopfHint = h('span', { class: 'hint' }, kopfText());
       const probe = h('audio', { controls: '', preload: 'none', style: 'height:34px;max-width:260px' }), hoeren = () => { const x = S.musik.liste.find(y => y.id === g.musik); probe.style.display = x && x.probe ? '' : 'none'; if (x && x.probe) probe.src = x.probe; }; hoeren();
       const musikFeld = field('Musik', h('div', { class: 'row' }, h('select', { style: 'width:auto;flex:1', onchange: async e => { g.musik = e.target.value; await save(); hoeren(); kopfHint.textContent = kopfText(); } },
-        h('option', { value: '' }, '– Musik nicht wechseln –'), ...(S.musik ? S.musik.liste : []).map(x => h('option', { value: x.id, ...(g.musik === x.id ? { selected: '' } : {}) }, x.name))), probe));
+        h('option', { value: '' }, '– Musik nicht wechseln –'), ...(S.musik ? S.musik.liste : []).filter(x => !x.zu || x.id === g.musik).map(x => h('option', { value: x.id, ...(g.musik === x.id ? { selected: '' } : {}) }, x.name))), probe));
       const name = h('input', { type: 'text', value: g.name, oninput: e => { g.name = e.target.value; } , onchange: save });
       const vid = key => {
         const file = h('input', { type: 'file', accept: 'video/mp4,video/webm', style: 'display:none' });
@@ -1165,7 +1177,7 @@ function lichtPage(m) {
   m.append(h('h2', {}, 'Allgemein'), h('div', { class: 'card' },
     schalter('alerts', 'Licht bei Alarmen und Aktionsknöpfen'), schalter('likes', 'Licht bei Likes', '(höchstens alle 3 s)'), schalter('szenen', 'Licht bei Ansagen'),
     regler('helligkeit', 'Gesamt-Helligkeit', 5, 100, ' %'),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'b', onclick: async () => { if (confirm('Alle Licht-Effekte und das Grundlicht dieses Kanals auf die Vorschläge zurücksetzen?')) { await speichern({ effekteZurueck: true }, 'Vorschläge wiederhergestellt'); render(); } } }, 'Effekte auf Vorschläge zurücksetzen'))));
+    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'b', onclick: async () => { if (confirm('Alle Licht-Effekte und das Grundlicht dieses Profils auf die Vorschläge zurücksetzen?')) { await speichern({ effekteZurueck: true }, 'Vorschläge wiederhergestellt'); render(); } } }, 'Effekte auf Vorschläge zurücksetzen'))));
   m.append(h('h2', {}, 'Ausprobieren mit Animation'), h('div', { class: 'card' }, h('div', { class: 'row' },
     ...[['rose', '🌹 Rose'], ['einhorn', '🦄 Einhorn'], ['feuerwerk', '🎆 Feuerwerk'], ['galaxie', '🌌 Galaxie'], ['wal', '🐋 Wal']].map(([id, l]) => h('button', { class: 'b', onclick: async () => { const r = await post('/api/hue/test', { anim: id }); if (!r.ok) toast((await r.json()).fehler, 'warn'); } }, l))),
     h('p', { class: 'hint' }, 'Spielt nur das Licht ab (wie ein Geschenk mit 1.000 Münzen) – im Stream passiert nichts. Zum Testen mit Bild: Seite „Geschenke“ → „Im Stream testen“.')),
@@ -1204,7 +1216,7 @@ async function geschenkePage(m) {
     h('div', { style: 'margin-top:10px' }, such)));
   const box = h('div', { class: 'gliste' }); m.append(box);
   const optionen = () => { const grp = { geschenk: 'Geschenk-Animationen', stufe: 'Stufen', likestufen: 'Like-Stufen', knopf: 'Aktionsknöpfe', ereignis: 'Ereignisse' };
-    return [h('option', { value: '' }, 'automatisch'), ...Object.entries(grp).map(([g, l]) => h('optgroup', { label: l }, ...LIST.filter(a => a.gruppe === g).map(a => h('option', { value: a.id }, a.label || a.id))))]; };
+    return [h('option', { value: '' }, 'automatisch'), ...Object.entries(grp).map(([g, l]) => h('optgroup', { label: l }, ...LIST.filter(a => a.gruppe === g && !istZu(a.id)).map(a => h('option', { value: a.id }, a.label || a.id))))]; };
   const zuweisen = (g, id) => {
     const zeilen = String(S.vorne.eigeneZuordnung || '').split('\n').filter(l => l.trim() && gNorm(l.split('=')[0]) !== gNorm(g.name));
     if (id) zeilen.push(gNorm(g.name) + ' = ' + id);
@@ -1243,7 +1255,7 @@ function galerie(m) {
   m.append(h('h1', {}, 'Animationen ansehen'), h('p', { class: 'hint' }, 'Klick aufs Video = mit Ton abspielen. „Im Stream zeigen“ spielt die Animation live in allen Browserquellen (hochkant und quer, jede in ihrem Format).'), umsch);
   const NAMES = { geschenk: 'TikTok-Geschenke', stufe: 'TikTok-Stufen (alle anderen Geschenke)', likestufen: 'Like-Stufen (100 bis 20.000, mit Musik)', ereignis: 'TikTok-Ereignisse', twitch: 'Twitch', knopf: 'Aktionsknöpfe' };
   for (const [g, name] of Object.entries(NAMES)) {
-    const items = LIST.filter(a => a.gruppe === g); if (!items.length) continue;
+    const items = LIST.filter(a => a.gruppe === g && !istZu(a.id)); if (!items.length) continue;
     m.append(h('h2', {}, name), h('div', { class: 'anims' }, ...items.map(a => {
       const src = (galQuer && (S.vorne['vq_' + a.id] || (!S.vorne['v_' + a.id] && a.quer && S.vorne.medienAdresse + a.quer))) || S.vorne['v_' + a.id] || S.vorne.medienAdresse + a.datei;
       return h('div', { class: 'anim' }, h('video', { src: vorschau(src), preload: 'metadata', muted: '', onclick: e => { e.target.muted = false; e.target.currentTime = 0; e.target.play(); } }),
@@ -1299,6 +1311,36 @@ function copy(text, btn) {
   const old = () => { const ta = h('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, old); else old();
 }
+// ---------- Profile ----------
+let profilLaedt = false;
+async function profilNeuLaden() { if (profilLaedt) return; profilLaedt = true; try { await speichernLos(); AN.szene = ''; AN.zurueck = []; AN.wahl = ''; page.spiel = null; await reload(); renderNav(); } finally { profilLaedt = false; } }
+async function profilWechseln(id) {
+  await speichernLos(); let r = await post('/api/profil', { profil: id }), j = await r.json().catch(() => ({}));
+  if (r.status === 409 && j.live) { if (!confirm(j.fehler.replace(/ Noch einmal drücken.*/, '') + '\n\nWirklich jetzt wechseln?')) return renderNav(); r = await post('/api/profil', { profil: id, sicher: true }); j = await r.json().catch(() => ({})); }
+  await profilNeuLaden(); toast(r.ok ? '✓ Profil: ' + S.kanal : j.fehler || 'Das hat nicht geklappt', r.ok ? '' : 'err');
+}
+async function profilePage(haupt) {
+  const m = h('div'); haupt.append(m); let P; try { P = await (await fetch('/api/profile', { cache: 'no-store' })).json(); } catch { return m.append(h('p', {}, 'Keine Antwort vom Programm.')); } if (page.id !== 'profile') return;
+  const tun = async (b, text) => { const r = await post('/api/profile', b), j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.fehler || 'Das hat nicht geklappt', 'err'); return false; } await reload(); renderNav(); toast(text); return true; };
+  m.append(h('h1', {}, 'Profile'), h('p', { class: 'hint' }, 'Jedes Profil hat seine eigenen Hintergründe, Fenster-Plätze, Kameranamen, Alarme, Texte, Musik, Einblendungen und Zählerstände. Gemeinsam sind nur die Verbindungen: OBS mit seinen Quellen, Lumia, Streamer.bot, TikFinity, Twitch, YouTube, Lampen, Stream Deck und Ton.'));
+  const voll = P.profile.length >= P.hoechstens;
+  m.append(h('div', { class: 'profile' }, ...P.profile.map(p => { const an = p.id === P.profil, grund = P.profile.length < 2 ? 'Ein Profil muss bleiben.' : an ? 'Läuft gerade. Wechsle zuerst zu einem anderen, dann kannst du es entfernen.' : '';
+    return h('div', { class: 'card profil' + (an ? ' an' : ''), 'data-profil': p.id }, h('div', { class: 'row' }, h('b', { style: 'font-size:18px;flex:1' }, p.name), an ? h('span', { class: 'pill ok' }, 'läuft gerade') : h('button', { class: 'b p', onclick: () => profilWechseln(p.id) }, 'Wechseln')),
+      h('div', { class: 'row' }, h('button', { class: 'b', onclick: () => { const n = prompt('Neuer Name für „' + p.name + '“. Er ersetzt den alten auch in deinen Texten.', p.name); if (n && n.trim() !== p.name) tun({ aktion: 'name', id: p.id, name: n }, '✓ Umbenannt'); } }, 'Umbenennen'),
+        h('button', { class: 'b', disabled: voll ? '' : null, title: voll ? 'Höchstens ' + P.hoechstens + ' Profile' : null, onclick: () => { const n = prompt('Name für die Kopie von „' + p.name + '“:', ''); if (n) tun({ aktion: 'neu', name: n, von: p.id }, '✓ Kopie angelegt'); } }, 'Kopieren'),
+        h('button', { class: 'b', disabled: grund ? '' : null, title: grund || null, 'data-weg': p.id, onclick: () => { if (confirm('„' + p.name + '“ entfernen? Du kannst es 30 Tage lang zurückholen.')) tun({ aktion: 'weg', id: p.id }, '✓ Entfernt, 30 Tage zurückholbar'); } }, 'Entfernen')), grund && P.profile.length > 1 ? h('p', { class: 'hint' }, grund) : null); })));
+  const name = h('input', { type: 'text', id: 'profil-name', maxlength: 40, autocomplete: 'off', placeholder: 'So steht er später im Bild' }), anlegen = async () => { if (!name.value.trim()) return toast('Bitte zuerst einen Namen eintragen.', 'err'); if (await tun({ aktion: 'neu', name: name.value }, '✓ Profil angelegt. Zum Einrichten auf „Wechseln“ drücken.')) name.value = ''; };
+  name.onkeydown = e => { if (e.key === 'Enter') anlegen(); };
+  m.append(h('h2', {}, 'Neues Profil'), h('div', { class: 'card' }, field('Name', name), h('p', { class: 'hint' }, 'Fängt mit allen Standard-Einstellungen, Hintergründen und Animationen an. Dein laufendes Profil bleibt, wie es ist.'), h('button', { class: 'b p', id: 'profil-neu', disabled: voll ? '' : null, onclick: anlegen }, '+ Profil anlegen'), voll ? h('p', { class: 'warntext' }, 'Mehr als ' + P.hoechstens + ' Profile gehen nicht. Entferne zuerst eins.') : null));
+  if (P.korb.length) m.append(h('h2', {}, 'Entfernte Profile'), h('div', { class: 'card', id: 'profil-korb' }, ...P.korb.map(x => h('div', { class: 'row', style: 'margin-bottom:8px' }, h('b', { style: 'flex:1' }, x.name), h('span', { class: 'hint' }, 'bis ' + new Date(x.bis).toLocaleDateString('de-DE')), h('button', { class: 'b', onclick: () => tun({ aktion: 'zurueck', id: x.id }, '✓ Zurückgeholt') }, 'Zurückholen'), h('button', { class: 'b', onclick: () => { if (confirm('„' + x.name + '“ endgültig löschen? Das lässt sich nicht rückgängig machen.')) tun({ aktion: 'endgueltig', id: x.id }, '✓ Gelöscht'); } }, 'Endgültig löschen')))));
+}
+// ---------- Anlässe ----------
+function anlaessePage(m) {
+  m.append(h('h1', {}, 'Anlässe'), h('p', { class: 'hint' }, 'Ist ein Anlass zu, verschwindet alles davon aus Studio, Tablet und Stream Deck: Hintergrund, Musik, Knöpfe und Effekte. Deine Einstellungen dazu bleiben gespeichert. Gilt nur für dieses Profil.'));
+  for (const a of S.anlaesse || []) m.append(h('div', { class: 'card', 'data-anlass': a.id }, h('div', { class: 'row' }, h('b', { style: 'font-size:18px;flex:1' }, a.ico + ' ' + a.name), h('span', { class: 'pill ' + (a.offen ? 'ok' : '') }, a.offen ? 'zu sehen' : 'ausgeblendet')), h('p', { class: 'hint' }, a.text),
+    h('div', { class: 'tabs' }, ...[['auto', 'Von selbst'], ['an', 'Immer an'], ['aus', 'Aus']].map(([w, l]) => h('button', { class: a.wahl === w ? 'on' : '', 'data-wahl': w, onclick: async () => { const r = await post('/api/anlaesse', { id: a.id, wahl: w }), j = await r.json().catch(() => ({})); if (!r.ok) return toast(j.fehler || 'Das hat nicht geklappt', 'err'); await reload(); gespeichert(j.rueck); } }, l))),
+    h('p', { class: 'hint' }, 'Von selbst: ' + a.zeit + '. Läuft am letzten Tag noch ein Stream, wird erst danach ausgeblendet.')));
+}
 async function reload() { SUCHE = null; S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Micha’s Saugut Live'; render(); }
 // Live: Status und Ereignisse
 const es = new EventSource('/api/events?rolle=studio');
@@ -1309,6 +1351,8 @@ es.addEventListener('hallo', e => { const d = JSON.parse(e.data); clearTimeout(b
   if (d.stand) { if (window.MM_STAND && window.MM_STAND !== d.stand) return neuLaden(); window.MM_STAND = d.stand; }
   if (schonDa && S) speichernLos().then(async () => { if (offenDa()) return; if (tippt() || page.id === 'ansicht') S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); else { await reload(); renderNavRuhig(); } }).catch(() => {}); schonDa = true; });
 for (const [ev, k, seiten] of [['ansage', 'ansage', ['start']], ['musik', 'musik', ['start']], ['ton', 'ton', ['start', 'ton']], ['ablauf', 'ablauf', ['aktion']]]) es.addEventListener(ev, e => { if (!S) return; S[k] = JSON.parse(e.data); if (seiten.includes(page.id) && !tippt()) { const y = scrollY; render(); scrollTo(0, y); } });
+es.addEventListener('profil', e => { if (S && JSON.parse(e.data).profil !== S.profil) profilNeuLaden().then(() => toast('Profil gewechselt: ' + S.kanal)); });
+es.addEventListener('anlaesse', e => { if (!S) return; Object.assign(S, JSON.parse(e.data)); SUCHE = null; if (!tippt() && page.id !== 'ansicht' && page.id !== 'anlaesse') { const y = scrollY; render(); scrollTo(0, y); } });
 es.addEventListener('kameras', e => { if (!S) return; S.kameras = JSON.parse(e.data); SUCHE = null; if (!tippt() && page.id !== 'ansicht') render(); });
 // Geführte Einrichtung: Häkchen springen von selbst um, sobald sich etwas verbindet (nicht mitten im Tippen)
 for (const t of ['lumia', 'obs', 'quellen']) es.addEventListener(t, () => setTimeout(() => { if (S && page.id === 'anleitung' && !document.activeElement.matches('input:not([type=checkbox]),select')) render(); }, 50));
@@ -1511,7 +1555,7 @@ function ansichtPage(m) {
     const nurSzene = AN.szene && /^f[123]$/.test(x.id), eigen = nurSzene ? !!szEintrag(x.id) : istF(x.id) || !!(S.lagen[AN.format] || {})[x.id];
     detail.replaceChildren(h('b', {}, x.ico + ' ' + x.name), ...(!istF(x.id) && liveKnopf(x) ? [h('div', { class: 'an-live', style: 'margin-top:10px' }, h('b', {}, 'Jetzt im Stream'), liveKnopf(x, 'anLive'))] : []), h('div', { class: 'an-werte' }, feld('Links', 'x', 1, 0, 100, '%'), feld('Oben', 'y', 1, 0, 100, '%'), ...(istF(x.id) ? [] : [feld('Größe', 's', 100, 20, 500, '%'), feld('Drehung', 'r', 1, -180, 180, '°')]), ...(l.b !== undefined ? [feld('Breite', 'b', 1, 5, 100, '%')] : []), ...(l.h !== undefined ? [feld('Höhe', 'h', 1, 4, 100, '%')] : [])),
       ...(x.id !== 'silv' ? [auftrittFeld(x)] : []), ...(x.id === 'mon' ? [h('div', { class: 'tabs' }, ...[[true, 'Ecken einzeln (schräg)'], [false, 'Ecken zusammen (Größe)']].map(([w, t]) => h('button', { class: AN.eckenEinzeln === w ? 'on' : '', onclick: () => { AN.eckenEinzeln = w; zeichnen('mon'); detailZeigen(); } }, t))), h('button', { class: 'b', onclick: () => wertSetzen('mon', { ...lageJetzt('mon'), e: [0, 0, 0, 0, 0, 0, 0, 0] }) }, 'Gerade ausrichten')] : []),
-      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe gemeinsam. Für einen anderen Hintergrund als die Zockerbude dort unter „Hintergründe & Spiele“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []), ...(istF(x.id) ? [fensterFeld(x)] : []),
+      ...(istF(x.id) ? [h('p', { class: 'hint' }, x.id === 'mon' ? 'Zieh die vier Ecken auf die Ecken der Wand oder des Bildschirms. Die Lage gilt für alle Hintergründe dieses Profils. Für einen anderen Hintergrund als die Zockerbude dort unter „Hintergründe & Spiele“ das Häkchen „Wand-Monitor möglich“ setzen.' : 'Die zugeordnete OBS-Quelle zieht mit. Drehen geht bei Fenstern nicht.')] : []), ...(istF(x.id) ? [fensterFeld(x)] : []),
       h('button', { class: 'b', ...(eigen ? {} : { disabled: '' }), onclick: async () => { const v = gespeichert(x.id); if (!istF(x.id)) setzen(x.id, null); await speichern(x.id, null, v); detailZeigen(); } }, nurSzene ? 'Wie allgemein' : 'Auf Standard'));
   }
 

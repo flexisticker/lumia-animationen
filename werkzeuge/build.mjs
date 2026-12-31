@@ -184,7 +184,7 @@ add('szeneStartSpiel', { type: 'input', label: 'Start: Zeile zum Spiel ({SPIEL} 
 add('szeneEndeSpiel', { type: 'input', label: 'Ende: Zeile zum Spiel ({SPIEL} = Name)', value: 'Danke fürs Zuschauen bei {SPIEL}!', ...vis('szenen') });
 for (const [k, l, v] of [['szeneStart', 'Live startet gleich', "Live startet gleich! | Schnapp dir was zu trinken"],
   ['szenePause', 'Kurze Pause', "Kurze Pause | Bleib dran – gleich geht's weiter"], ['szeneGleich', "Gleich geht's weiter", "Gleich geht's weiter | Nicht weggehen"],
-  ['szeneWeiter', "Weiter geht's", "Weiter geht's! | Schön, dass du noch da bist"], ['szeneEnde', 'Ende ({KANAL} = Kanalname)', 'Danke & bis bald! | Folg {KANAL}, dann verpasst du nichts'],
+  ['szeneWeiter', "Weiter geht's", "Weiter geht's! | Schön, dass du noch da bist"], ['szeneEnde', 'Ende ({KANAL} = Name des Profils)', 'Danke & bis bald! | Folg {KANAL}, dann verpasst du nichts'],
   ['szeneBrb', 'BRB – bin gleich zurück', 'Bin gleich zurück! | Nicht weggehen – es geht gleich weiter'], ['szeneTechnik', 'Technische Störung', 'Technische Störung | Wir sind gleich wieder da']])
   add(k, { type: 'input', label: `${l} (Titel | Unterzeile)`, value: v, ...vis('szenen') });
 add('glasTitel', { type: 'input', label: 'Schrift unter dem Glas ({ANZAHL} = alle Stücke in diesem Stream, {GLAS} = wievieltes Glas)', value: 'Danke! {ANZAHL} drin', ...vis('glas') });
@@ -416,8 +416,6 @@ aadd('modus2Ico', { type: 'input', label: 'Symbol Modus 2', value: '🎮' });
 aadd('knoepfe', { type: 'textarea', rows: 14, label: 'Knöpfe (je Zeile: Animation | Beschriftung | Symbol)', value:
   knoepfe.filter(a => a.gruppe === 'knopf' && !/^(xmas|silv)-/.test(a.id)).map(a => `${a.id} | ${a.label} | ${ICON[a.id] || '✨'}`).join('\n') });
 aadd('effekteAn', { type: 'checkbox', label: 'Bereich „Effekte“ (Schnee, Konfetti, Herzen, Sterne, Disco) zeigen', value: true });
-aadd('silvesterAn', { type: 'checkbox', label: 'Bereich „Silvester“ (Countdown, Raketen, Animationen) zeigen', value: true });
-aadd('weihnachtAn', { type: 'checkbox', label: 'Bereich „Weihnachten“ (Animationen + Sounds) zeigen', value: true });
 aadd('youtubeAn', { type: 'checkbox', label: 'Bereich „YouTube-Sounds“ zeigen', value: true });
 aadd('mitmachenAn', { type: 'checkbox', label: 'Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen', value: true });
 aadd('spieleAn', { type: 'checkbox', label: 'Spiele-Leiste „Was läuft gerade?“ zeigen', value: true });

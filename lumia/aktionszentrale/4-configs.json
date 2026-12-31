@@ -42,81 +42,69 @@
     "label": "Bereich „Effekte“ (Schnee, Konfetti, Herzen, Sterne, Disco) zeigen",
     "value": true
   },
-  "silvesterAn": {
-    "order": 8,
-    "type": "checkbox",
-    "label": "Bereich „Silvester“ (Countdown, Raketen, Animationen) zeigen",
-    "value": true
-  },
-  "weihnachtAn": {
-    "order": 9,
-    "type": "checkbox",
-    "label": "Bereich „Weihnachten“ (Animationen + Sounds) zeigen",
-    "value": true
-  },
   "youtubeAn": {
-    "order": 10,
+    "order": 8,
     "type": "checkbox",
     "label": "Bereich „YouTube-Sounds“ zeigen",
     "value": true
   },
   "mitmachenAn": {
-    "order": 11,
+    "order": 9,
     "type": "checkbox",
     "label": "Bereich „Mitmachen“ (Glücksrad, Licht, Infotafel) zeigen",
     "value": true
   },
   "spieleAn": {
-    "order": 12,
+    "order": 10,
     "type": "checkbox",
     "label": "Spiele-Leiste „Was läuft gerade?“ zeigen",
     "value": true
   },
   "zuschauerAn": {
-    "order": 13,
+    "order": 11,
     "type": "checkbox",
     "label": "Aktuelle Zuschauer je Kanal und gesamt oben zeigen – fragt dafür alle 15 Sekunden bei Lumia nach (nur lesen, löst dort nichts aus)",
     "value": false
   },
   "gaesteAn": {
-    "order": 14,
+    "order": 12,
     "type": "checkbox",
     "label": "Zuschauerliste (wer kommt rein, wer ist dabei) im Reiter „Live“ und in der Mod-Ansicht",
     "value": true
   },
   "gaesteTwitch": {
-    "order": 15,
+    "order": 13,
     "type": "input",
     "label": "Dein Twitch-Kanalname für die Zuschauerliste (mehrere mit Komma, leer = der unter „Moderation“ verbundene Kanal) – der Chat wird ohne Anmeldung nur mitgelesen",
     "value": ""
   },
   "gaesteDabeiMin": {
-    "order": 16,
+    "order": 14,
     "type": "number",
     "label": "TikTok/YouTube: gilt noch als dabei, wenn in den letzten … Minuten aktiv",
     "value": 15
   },
   "gaesteNie": {
-    "order": 17,
+    "order": 15,
     "type": "textarea",
     "rows": 3,
     "label": "Nie in der Zuschauerliste zeigen (eigene Konten, Bots; bekannte Bots fehlen schon)",
     "value": "michamodus\n3dbymicha"
   },
   "gaesteTage": {
-    "order": 18,
+    "order": 16,
     "type": "number",
     "label": "Besucher nach … Tagen ohne Besuch vergessen",
     "value": 180
   },
   "testKnoepfe": {
-    "order": 19,
+    "order": 17,
     "type": "checkbox",
     "label": "Test-Knöpfe unter „Mehr“ zeigen (sonst Studio → Testen)",
     "value": false
   },
   "nameFeld": {
-    "order": 20,
+    "order": 18,
     "type": "checkbox",
     "label": "Feld für Namen (z. B. Gewinner) zeigen",
     "value": true

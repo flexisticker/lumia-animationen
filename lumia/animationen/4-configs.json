@@ -1965,7 +1965,7 @@
   "szeneEnde": {
     "order": 142,
     "type": "input",
-    "label": "Ende ({KANAL} = Kanalname) (Titel | Unterzeile)",
+    "label": "Ende ({KANAL} = Name des Profils) (Titel | Unterzeile)",
     "value": "Danke & bis bald! | Folg {KANAL}, dann verpasst du nichts",
     "visibleIf": {
       "key": "bereich",

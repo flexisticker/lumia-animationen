@@ -188,7 +188,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       <div class="kopf"><h2>Kameras & Fenster</h2><button id="vsKnopf" class="quick aus" aria-expanded="false">👁 Im Bild</button></div><div id="vorschau" class="vorschau" hidden></div>
       <div class="grid scenes fenster" id="fenster"></div>
       <div id="quellwahl" class="quellwahl"></div>
-      <div id="spielTitel" class="kopf" style="display:none"><h2>Was läuft gerade?</h2><button id="favEdit" class="quick aus">☆ Favoriten wählen</button></div>
+      <div id="spielTitel" class="kopf" style="display:none"><h2>Was läuft gerade?</h2><button id="obsSzene" class="quick aus" style="display:none"></button><button id="favEdit" class="quick aus">☆ Favoriten wählen</button></div>
       <div id="spiele" style="display:none"></div>
       <h2>Einblendungen</h2><div class="grid scenes fenster" id="einbl"></div>
       <h2 id="modusTitel">Modus</h2><div class="grid scenes" id="modes"></div>
@@ -217,7 +217,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       <h2 id="ytTitel">YouTube-Sounds</h2><div class="grid" id="ytSounds"></div>
     </section>
     <section class="tab" data-t="mehr">
-      <h2 id="kanalTitel" style="display:none">Kanal</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
+      <h2 id="kanalTitel" style="display:none">Profil</h2><div class="grid scenes" id="kanaele" style="display:none"></div>
       <h2>Schalter</h2><div class="grid scenes fenster" id="schalter"></div>
       <h2>Twitch & YouTube</h2><div class="skarten" id="kanalSteuern"></div>
       <h2>Gespeicherte Clips</h2><p class="hint" id="clipInfo"></p><div class="cliplist" id="clipListe"></div>
@@ -240,7 +240,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   const KEIN_NETZ = 'Keine Verbindung zu Saugut Live, nichts passiert. Bitte noch einmal tippen, wenn sie wieder da ist.';
   async function post(url, data) {
     if (ROLE === 'aktion' && !verbunden) throw Object.assign(new Error(KEIN_NETZ), { netz: true });
-    const lang = /^(clip|dienste|startklar|mikro|fenster|monitor|szene|quelle)/.test((data || {}).id || '') || url === '/api/modus';
+    const lang = /^(clip|dienste|startklar|mikro|fenster|monitor|szene|quelle)/.test((data || {}).id || '') || url === '/api/modus' || url === '/api/profil';
     try { return await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify(data), signal: AbortSignal.timeout(lang ? 30000 : 8000) }); }
     catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'Saugut Live hat nicht geantwortet. Bitte nachsehen, ob es geklappt hat.' : KEIN_NETZ), { netz: true }); }
   }
@@ -256,7 +256,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
         return (await antwort(r)).obs || '';
       }
       if (name === 'mm_musik') await antwort(await post('/api/musik', value));
-      if (name === 'mm_profil') await antwort(await post('/api/profil', { profil: value }));
+      if (name === 'mm_profil') await antwort(await post('/api/profil', { profil: value, sicher: true }));
     },
     async saveStorage() {}, async getStorage() { return null; }, async deleteStorage() {},
   };
@@ -266,7 +266,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   window.MM_START = async function (start) {
     // Beim Anschalten von PC und Tablet ist das Programm oft noch nicht da: weiter versuchen statt leerer Seite
     let s = null; while (!s) { try { const r = await fetch('/api/settings', { cache: 'no-store' }); if (r.status === 401) return location.reload(); s = await r.json(); } catch (e) { if (ROLE === 'aktion' && !document.getElementById('warteAuf')) { const w = document.createElement('p'); w.id = 'warteAuf'; w.textContent = 'Warte auf Saugut Live …'; w.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#120c1f;color:#fff;font:700 24px system-ui;z-index:99'; document.body.append(w); } await new Promise(f => setTimeout(f, 2000)); } }
-    { const w = document.getElementById('warteAuf'); if (w) w.remove(); } window.MM_ANSAGE = s.ansage || null; window.MM_TON = s.ton || null; window.MM_LAUT = { lautstaerke: (s.vorne || {}).lautstaerke ?? 80, ttsLautstaerke: (s.vorne || {}).ttsLautstaerke ?? 100 }; window.MM_ABLAUF = s.ablauf || null; window.MM_KANAL = s.kanal || '';
+    { const w = document.getElementById('warteAuf'); if (w) w.remove(); } window.MM_ANSAGE = s.ansage || null; window.MM_TON = s.ton || null; window.MM_LAUT = { lautstaerke: (s.vorne || {}).lautstaerke ?? 80, ttsLautstaerke: (s.vorne || {}).ttsLautstaerke ?? 100 }; window.MM_ABLAUF = s.ablauf || null; window.MM_KANAL = s.kanal || ''; { const zu = s.anlassZu || {}; window.MM_ZU = id => (zu.knoepfe || []).some(m => (m.endsWith('*') ? id.startsWith(m.slice(0, -1)) : m === id)); window.MM_LOOKS_ZU = zu.looks || []; }
     Overlay.data = s[BEREICH] || {}; window.MM_KAMERAS = s.kameras || {}; window.MM_EIGENE = s.eigeneSounds || []; window.MM_FILM = s.film || null; window.MM_OBS = s.obsKurz || null; window.MM_LUMIA = s.status || null; window.MM_QUELLEN = s.quellenListe || []; window.MM_FAVORITEN = s.favoriten || []; state.modus = s.modus; window.MM_PROFILE = s.profile || []; window.MM_PROFIL = s.profil; window.MM_SPIELE = s.spiele || []; window.MM_KATEGORIEN = s.kategorien || []; window.MM_SPIEL = s.spiel; window.MM_MODUS = s.modus; window.MM_MUSIK = s.musik; window.MM_FENSTER = s.fensterSicht;
     window.MM_LAGEN = s.lagen || {}; window.MM_AUFTRITT = s.auftritt || {}; const ANSICHT = /[?&]ansicht=1/.test(location.search);   // Bildschirm-Ansicht im Studio: nur Beispiele, keine Verbindung
     if (ANSICHT) { Overlay.data.lautstaerke = 0; if (ROLE === 'hinten') { window.MM_MUSIK = null; Object.assign(Overlay.data, { musikAn: false, atmoAn: false, modusSound: '', videoAn: false }); } }
@@ -296,7 +296,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
       es.addEventListener('ziel', e => { window.MM_ZIEL = JSON.parse(e.data); emit('overlaycontent', { content: 'ziel:' + e.data }); });
-      if (ROLE === 'aktion') for (const k of ['eigene', 'kameras']) es.addEventListener(k, () => ruhigNeu());   // neuer eigener Sound oder eigene Musik
+      if (ROLE === 'aktion') for (const k of ['eigene', 'kameras', 'profil']) es.addEventListener(k, () => ruhigNeu());   // neuer eigener Sound oder eigene Musik
       es.addEventListener('musik', e => musikMsg(JSON.parse(e.data)));
       es.addEventListener('chat', e => emit('chat', JSON.parse(e.data)));
       es.addEventListener('rad', e => emit('rad', JSON.parse(e.data)));
@@ -349,7 +349,8 @@ let statusT = null, titelFrage = null;
 function setStatus(text, cls) { clearTimeout(statusT); statusEl.textContent = text; statusEl.className = 'status zeig ' + (cls || ''); if (cls !== 'err') statusT = setTimeout(() => statusEl.classList.remove('zeig'), cls === 'warn' ? 9000 : 4000); }
 statusEl.onclick = () => statusEl.classList.remove('zeig');
 function jetztZeigen(name) { document.getElementById('jetzt').textContent = name || '–'; }
-const DURCH = /^(fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
+const ZU = id => !!window.MM_ZU && window.MM_ZU(id);   // Anlass zu (Studio → Anlässe): Knöpfe verschwinden
+const DURCH = /^(obsszene|fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
 // Antwort des Servers anzeigen (label = was passiert ist, hinweis = was dabei fehlt)
 function ergebnis(r, name) { const t = (r && r.label) || name; if (r && r.ok === false) return setStatus('⚠ ' + (r.label || r.fehler || 'Das hat nicht geklappt'), 'err'); setStatus(r && r.hinweis ? '⚠ ' + t + '. ' + r.hinweis : /⚠/.test(t) ? t : '✓ ' + t, (r && r.hinweis) || /⚠|nicht verbunden|nicht gewechselt|gibt es nicht/.test(t) ? 'warn' : 'ok'); }
 async function send(payload, btn) {
@@ -392,11 +393,11 @@ lines.forEach(([id, label, ico]) => button(btnBox, { id, label: label || id, ico
 // Geschenk-Effekte von Hand (Schnee, Konfetti …) – laufen ~30 s, Licht macht mit
 const EFFEKT_KNOEPFE = [['effekt:schnee', 'Schneefall', '❄️'], ['effekt:konfetti', 'Konfetti-Regen', '🎊'], ['effekt:herzen', 'Herzregen', '💗'], ['effekt:sterne', 'Sternenregen', '✨'], ['effekt:disco', 'Disco-Licht', '🪩'], ['effekt:feuerwerk', 'Feuerwerk', '🎆'], ['effekt:aus', 'Effekt stoppen', '⏹️']];
 if (D.effekteAn === false) document.getElementById('effTitel').style.display = 'none';
-else EFFEKT_KNOEPFE.forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
+else EFFEKT_KNOEPFE.filter(([id]) => !ZU(id)).forEach(([id, label, ico]) => button(document.getElementById('effekte'), { id, label, ico }));
 
 // Silvester: Countdown, Raketen, Animationen, Sounds; außerhalb der Tage um den Jahreswechsel weiter unten
 let silvUhrKnopf = null;
-if (D.silvesterAn === false) document.getElementById('silvTitel').style.display = 'none';
+if (ZU('silvester:uhr')) document.getElementById('silvTitel').style.display = 'none';
 else {
   const sb = document.getElementById('silvester'), st = document.getElementById('silvTitel'), h = new Date(), nah = (h.getMonth() === 11 && h.getDate() >= 20) || (h.getMonth() === 0 && h.getDate() <= 2);
   if (!nah) document.getElementById('xmasTitel').before(st, sb);
@@ -410,7 +411,7 @@ else {
 const XMAS_SOUNDS = [['sound:hohoho', 'Ho ho ho!', '🎅'], ['sound:schlitten', 'Schlittenglocken', '🔔'], ['sound:glocken', 'Kirchenglocken', '🛎️'],
   ['sound:schneeball', 'Schneeball', '☃️'], ['sound:geschenk', 'Geschenk auspacken', '🎀'], ['sound:prost', 'Prost!', '🥂'], ['sound:elfen', 'Elfen kichern', '🧝'],
   ['sound:rentier', 'Rentierhufe', '🦌'], ['sound:zauber', 'Weihnachtszauber', '✨'], ['sound:knallbonbon', 'Knallbonbon', '🎉'], ['sound:engel', 'Engelschor', '😇'], ['sound:knusper', 'Knusper knusper', '🍪']];
-if (D.weihnachtAn === false) { document.getElementById('xmasTitel').style.display = 'none'; }
+if (ZU('xmas-')) { document.getElementById('xmasTitel').style.display = 'none'; }
 else { const xb = document.getElementById('xmas'); [...(window.MM_LIST || []).filter(a => /^xmas-/.test(a.id)).map(a => [a.id, a.label, a.ico || '🎄']), ...XMAS_SOUNDS].forEach(([id, label, ico]) => button(xb, { id, label, ico })); }
 
 // Selbst erzeugte Sounds (Studio → Selbst erzeugen)
@@ -474,14 +475,14 @@ async function setMode(m, b) {
   b.onclick = () => setMode(m, b); modeBox.append(b);
 });
 
-// Kanal umschalten (nur im Live-Studio vorhanden)
+// Profil umschalten (nur im Live-Studio vorhanden)
 if ((window.MM_PROFILE || []).length > 1) {
   const kb = document.getElementById('kanaele'); kb.style.display = '';
   document.getElementById('kanalTitel').style.display = '';
   window.MM_PROFILE.forEach(p => {
     const b = document.createElement('button'); b.className = 'btn' + (p.id === window.MM_PROFIL ? ' active' : '');
-    b.innerHTML = '<span class="ico">📺</span><span></span>'; b.lastChild.textContent = p.name;
-    if (p.id !== window.MM_PROFIL) zweimal(b, 'Zu ' + p.name + ' wechseln?', async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('✓ Kanal: ' + p.name, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }); else b.onclick = () => setStatus(p.name + ' ist schon eingestellt', 'ok');
+    b.innerHTML = '<span class="ico">👤</span><span></span>'; b.lastChild.textContent = p.name;
+    if (p.id !== window.MM_PROFIL) zweimal(b, 'Zu ' + p.name + ' wechseln?', async () => { try { await Overlay.setVariable('mm_profil', p.id); setStatus('✓ Profil: ' + p.name, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }); else b.onclick = () => setStatus(p.name + ' ist schon eingestellt', 'ok');
     kb.append(b);
   });
 }
@@ -491,6 +492,7 @@ if (window.MM_SPIELE) { document.getElementById('modusTitel').style.display = 'n
 if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
   const box = document.getElementById('spiele'); box.style.display = ''; document.getElementById('spielTitel').style.display = '';
   const kats = (window.MM_KATEGORIEN || []).slice();
+  const LOOKS = window.MM_SPIELE.filter(sp => sp.id === window.MM_SPIEL || !(window.MM_LOOKS_ZU || []).includes(sp.id));
   const alle = [], favs = new Set(window.MM_FAVORITEN || []); let waehlen = false;
   const kachel = (sp, kat) => {
     const b = document.createElement('button'); b.className = 'btn' + (sp.id === window.MM_SPIEL ? ' active' : ''); b.dataset.spiel = sp.id; alle.push(b);
@@ -513,12 +515,15 @@ if (D.spieleAn !== false && (window.MM_SPIELE || []).length) {
     const g = document.createElement('div'); g.className = 'grid scenes' + (kat.gross ? ' gross' : ''); box.append(g); liste.forEach(sp => g.append(kachel(sp, kats.find(k => k.id === sp.kategorie) || kat)));
   };
   const zeichnen = () => {
-    const sf = document.getElementById('schnellLooks'); sf.replaceChildren(); box.replaceChildren(); alle.length = 0; for (const id of favs) { const sp = window.MM_SPIELE.find(x => x.id === id); if (sp && !waehlen) sf.append(kachel(sp, null)); } box.classList.toggle('waehlen', waehlen);
-    if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => window.MM_SPIELE.find(sp => sp.id === id)).filter(Boolean));
-    const rest = window.MM_SPIELE.filter(sp => waehlen || !favs.has(sp.id));
+    const sf = document.getElementById('schnellLooks'); sf.replaceChildren(); box.replaceChildren(); alle.length = 0; for (const id of favs) { const sp = LOOKS.find(x => x.id === id); if (sp && !waehlen) sf.append(kachel(sp, null)); } box.classList.toggle('waehlen', waehlen);
+    if (!waehlen) gruppe({ name: 'Favoriten', gross: true }, [...favs].map(id => LOOKS.find(sp => sp.id === id)).filter(Boolean));
+    const rest = LOOKS.filter(sp => waehlen || !favs.has(sp.id));
     kats.forEach(k => gruppe(k, rest.filter(sp => sp.kategorie === k.id))); gruppe({ name: 'Sonstiges', ico: '✨' }, rest.filter(sp => !kats.some(k => k.id === sp.kategorie)));
   };
   zeichnen();
+  // „OBS-Szene wechselt mit“: aus = nur Hintergrund, Musik und Licht wechseln, die Szene in OBS bleibt stehen
+  const oz = document.getElementById('obsSzene'), ozZeig = f => { oz.style.display = f && f.szeneMitMoeglich ? '' : 'none'; const mit = !f || f.szeneMit !== false; oz.textContent = mit ? '🎬 OBS-Szene wechselt mit' : '🔒 OBS-Szene bleibt stehen'; oz.classList.toggle('aus', mit); oz.setAttribute('aria-pressed', String(!mit)); };
+  ozZeig(window.MM_FENSTER); oz.onclick = async () => { try { const d = await Overlay.callCommand('mm-aktion', { aktion: JSON.stringify({ id: 'obsszene' }) }); setStatus('✓ ' + ((d && d.label) || ''), 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } }; if (window.Overlay && Overlay.on) Overlay.on('fenster', ozZeig);
   const fe = document.getElementById('favEdit');
   fe.onclick = () => { waehlen = !waehlen; fe.textContent = waehlen ? '✓ Fertig' : '☆ Favoriten wählen'; fe.classList.toggle('aus', !waehlen); zeichnen(); if (waehlen) setStatus('Tippe an, was oben stehen soll', 'ok'); };
   // Umschaltung von woanders (Studio, OBS, anderes Tablet) → Markierung nachziehen
@@ -538,7 +543,7 @@ if (window.MM_MUSIK) {
   const ICO = { standard: '🎉', hype: '⚡', funk: '🕺', chill: '☕', fantasy: '🐉', space: '🚀', synthwave: '🌆', chiptune: '👾', mittelalter: '🏰', mystisch: '🔮' };
   const mark = t => box.querySelectorAll('.btn').forEach(x => x.classList.toggle('active', x.dataset.id === t));
   const send = async (data, text) => { try { await Overlay.setVariable('mm_musik', data); if (text) setStatus('✓ ' + text, 'ok'); } catch (e) { setStatus('✕ ' + e.message, 'err'); } };
-  [...window.MM_MUSIK.liste, { id: 'aus', name: 'Musik aus' }].forEach(t => {
+  [...window.MM_MUSIK.liste.filter(t => !t.zu || t.id === window.MM_MUSIK.titel), { id: 'aus', name: 'Musik aus' }].forEach(t => {
     const b = document.createElement('button'); b.className = 'btn'; b.dataset.id = t.id;
     b.innerHTML = '<span class="ico"></span><span></span>'; b.firstChild.textContent = t.id === 'aus' ? '⏹️' : (ICO[t.id] || '🎵'); b.lastChild.textContent = t.name;
     b.onclick = () => { mark(t.id); send({ titel: t.id }, t.id === 'aus' ? 'Musik aus' : 'Musik: ' + t.name); };

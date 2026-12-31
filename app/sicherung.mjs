@@ -10,7 +10,7 @@ import { Transform } from 'node:stream';
 import { spawn } from 'node:child_process';
 
 const START = crypto.randomBytes(6).toString('hex');   // ändert sich mit jedem Programmstart (Studio merkt daran, dass der Neustart fertig ist)
-export const FORMAT = 1, GRENZE = 4e9, TAGE = 14;
+export const FORMAT = 2, GRENZE = 4e9, TAGE = 14;
 const DATEI = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,180}\.(mp4|webm|mp3|ogg|wav|png|jpg|jpeg|webp)$/i, TEILE = ['einstellungen.json', 'gaeste.json', 'bestenliste.json', 'uploads'];
 const lesen = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const objekt = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -134,7 +134,7 @@ export function sicherung({ daten, uploads, saved, gaeste, bestenliste, geheim, 
     if (/"__proto__"\s*:/.test(text)) throw new SicherungsFehler('Das ist keine unveränderte Sicherung von Live-Studio.');
     await probe(); const da = new Set(fs.existsSync(up) ? fs.readdirSync(up) : eigene().map(x => x.f)), g = geheim(), ohne = verlieren(saved(), s, g);
     const neuEintragen = [...new Set([...ohne, ...(mehr.zugaenge || []).filter(k => Object.hasOwn(ZUGAENGE, k) && !g[k])])].map(k => ZUGAENGE[k][0]);
-    return (bereit = { id: crypto.randomBytes(8).toString('hex'), at: mehr.at, art: mehr.art, namen: s.kanaele.map(String).slice(0, 2), dateien: fs.existsSync(up) ? da.size : null, bytes: groesse(O.stufe), gaeste: fs.existsSync(path.join(O.stufe, 'gaeste.json')), fehlen: fehlend(text, da).length, neuEintragen });
+    return (bereit = { id: crypto.randomBytes(8).toString('hex'), at: mehr.at, art: mehr.art, namen: s.kanaele.map(String).slice(0, 10), dateien: fs.existsSync(up) ? da.size : null, bytes: groesse(O.stufe), gaeste: fs.existsSync(path.join(O.stufe, 'gaeste.json')), fehlen: fehlend(text, da).length, neuEintragen });
   };
   const leeren = () => { bereit = null; weg(O.stufe); weg(path.join(daten, '.eingang.zip')); };
   const auto = () => { const tag = new Date().toISOString().slice(0, 10), f = path.join(O.auto, tag + '.json'); try { if (fs.existsSync(f)) return; fs.mkdirSync(O.auto, { recursive: true }); schreiben(f, JSON.stringify(saved(), null, 2)); for (const x of autoListe().slice(TAGE)) weg(path.join(O.auto, x)); } catch (e) { console.error('Tägliche Kopie:', e.message); } };
