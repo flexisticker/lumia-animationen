@@ -9,6 +9,7 @@ import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, fensterWerte, JE_FORM
 import { startklar } from './startklar.mjs';
 import { ANSAGEN, ansageLaden, ansageTippen, ansageKurz, streamBewerten, STREAM_TEXT, freigaben, zusammenfassung } from './ablauf.mjs';
 import { stufenAus, leererLikeStand, likeZaehlen, communityPruefen, variantenNr } from './alarme.mjs';
+import { twitchDirekt } from './twitch-direkt.mjs';
 import { leererGaesteStand, gast, aufraeumen, gaesteAnsicht, twitchKanaele, twitchLeser, listeAus } from './gaeste.mjs';
 import { moderation, pinSchutz, ModFehler, DAUERN } from './mod.mjs';
 import { abfragen as zuschauerAbfragen, markenAus, markenPruefen, leererMarkenStand, KANAELE as ZU_KANAELE } from './zuschauer.mjs';
@@ -143,7 +144,7 @@ for (const p of Object.keys(PRESETS)) for (const k of BEREICHE) saved.profile[p]
 saved.profil = [saved.profil, String(process.env.KANAL || '').toLowerCase()].find(x => typeof x === 'string' && Object.hasOwn(PRESETS, x)) || saved.profilIds[0];
 saved.lumia ||= { host: '', port: 39231, an: false };
 // Woher kommen Alarme und Chat? Je Plattform genau eine Quelle, damit nichts doppelt kommt.
-const WAHL = { tiktok: ['lumia', 'tikfinity'], twitch: ['lumia', 'streamerbot'], youtube: ['lumia', 'streamerbot'] };
+const WAHL = { tiktok: ['lumia', 'tikfinity'], twitch: ['lumia', 'direkt', 'streamerbot'], youtube: ['lumia', 'streamerbot'] };
 saved.alarmquellen = { tiktok: 'lumia', twitch: 'lumia', youtube: 'lumia', ...(saved.alarmquellen || {}) };
 saved.streamerbot = { host: '127.0.0.1', port: 8080, ...(saved.streamerbot || {}) };
 saved.tikfinity = { host: '127.0.0.1', port: 21213, ...(saved.tikfinity || {}) };
@@ -450,11 +451,11 @@ const modName = t => String(t || '').normalize('NFKC').trim().toLowerCase().repl
 const modAusgeblendet = (pf, ...namen) => !!pf && saved.modAus.some(x => x.plattform === pf && namen.some(n => n && x.wer.includes(modName(n))));
 const modSpeichern = () => writeJson(SECRET_FILE, secret);
 const modPin = pinSchutz(secret, modSpeichern);
-const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => { modMelden(); twitchPruefen(); }, protokoll: t => remember({ art: 'info', quelle: 'moderation', text: '⚠️ ' + t }),
+const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => { modMelden(); twitchPruefen(); td.pruefen(); }, protokoll: t => remember({ art: 'info', quelle: 'moderation', text: '⚠️ ' + t }),
   basen: process.env.NODE_ENV !== 'production' && process.env.MOD_TEST_BASIS ? { twAuth: process.env.MOD_TEST_BASIS + '/twauth', twApi: process.env.MOD_TEST_BASIS + '/twapi', gAuth: process.env.MOD_TEST_BASIS + '/gauth', ytApi: process.env.MOD_TEST_BASIS + '/ytapi' } : {} });
 setTimeout(() => mod.pflegen(), 5000); setInterval(() => mod.pflegen(), 3600e3);
 // Ohne geöffnete Sitzung nur, was die Knöpfe zum Anzeigen brauchen
-const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', steuern: mod.kannSteuern(), ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
+const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', steuern: mod.kannSteuern(), lesen: mod.kannLesen(), ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
 const modMelden = () => broadcast('mod', {}, ['studio', 'aktion']);   // nur „es hat sich etwas geändert“, die Seite holt sich den Stand mit ihrer Sitzung
 function chatEntfernen(passt) { for (let i = chatLog.length - 1; i >= 0; i--) if (passt(chatLog[i])) broadcast('chat', { entfernen: chatLog.splice(i, 1)[0].id }, ['vorne', 'studio', 'aktion']); }
 const selbePerson = m => c => c.plattform === m.plattform && (m.login && c.login ? modName(c.login) === modName(m.login) : modName(c.name) === modName(m.name));
@@ -877,7 +878,8 @@ function gastAlarm(a, source) {
 // ---------- Zuschauerzahl je Kanal + gesamt (Tablet). Einzige Ausnahme von „nie etwas an Lumia senden“: reine Leseabfrage in zuschauer.mjs, nur mit Schalter `zuschauerAn` ----------
 let zuStand = null, zuZeit = 0, zuFehler = '', zuLaeuft = false, zuLetzt = '';
 const zuschauerAn = () => settingsFor('aktion').zuschauerAn === true;
-const zuschauerInfo = () => { if (!zuschauerAn()) return { an: false };
+const zuschauerInfo = () => ({ ...zuschauerZahlen(), ankunft: ankunftInfo() });
+const zuschauerZahlen = () => { if (!zuschauerAn()) return { an: false };
   if (lumia.status !== 'verbunden' && !zuExtern().length) return { an: true, gesamt: null, kanaele: [], hinweis: saved.lumia.an || !andereQuellen() ? 'Lumia ist nicht verbunden' : 'Noch keine Zahl' };
   const frisch = zuStand && Date.now() - zuZeit < 60000; return { an: true, ...(frisch ? zuStand : { gesamt: null, kanaele: [] }), hinweis: frisch ? '' : zuFehler }; };
 // Zahlen von TikFinity/Streamer.bot (kommen von selbst) mit denen von Lumia zusammenlegen
@@ -885,6 +887,16 @@ const zuFremd = {}, andereQuellen = () => Object.values(saved.alarmquellen).some
 const zuExtern = () => Object.entries(zuFremd).filter(([k, x]) => saved.alarmquellen[k] !== 'lumia' && Date.now() - x.zeit < 90000).map(([plattform, x]) => ({ plattform, zahl: x.zahl }));
 const zuMischen = l => { const kanaele = [...((l && l.kanaele) || []).filter(k => (saved.alarmquellen[k.plattform] || 'lumia') === 'lumia'), ...zuExtern()], da = kanaele.filter(k => k.zahl !== null); return { gesamt: da.length ? da.reduce((s, k) => s + k.zahl, 0) : null, kanaele }; };
 const zuschauerSenden = () => { const i = zuschauerInfo(), t = JSON.stringify(i); if (t !== zuLetzt) { zuLetzt = t; broadcast('zuschauer', i, ['aktion']); } };
+// Kommt der Stream an? Fragt die Plattformen selbst, solange OBS sendet (YouTube seltener: Tageslimit). TikTok nur über die Zahlen von Lumia/TikFinity; unbekannt = nicht anzeigen.
+let ankunft = {}, ankunftYt = 0; const ANKUNFT_MS = Number(process.env.NODE_ENV !== 'production' && process.env.ANKUNFT_MS) || 60000;
+async function ankunftHolen() {
+  if (!obsAusgabe.stream) { ankunft = {}; ankunftYt = 0; return zuschauerSenden(); } if (![...clients].some(c => c.role === 'aktion')) return;
+  if (obsAusgabe.seit && Date.now() - obsAusgabe.seit < ANKUNFT_MS) return;   // die Plattformen brauchen einen Moment
+  ankunft.twitch = await mod.live('twitch'); if (Date.now() - ankunftYt > 3 * ANKUNFT_MS) { ankunftYt = Date.now(); ankunft.youtube = await mod.live('youtube'); }
+  zuschauerSenden();
+}
+setInterval(() => ankunftHolen().catch(() => {}), ANKUNFT_MS);
+const ankunftInfo = () => (obsAusgabe.stream ? ['tiktok', 'twitch', 'youtube'].map(p => ({ plattform: p, live: p === 'tiktok' ? (zuStand && Date.now() - zuZeit < 60000 && zuStand.kanaele.some(k => k.plattform === p) ? true : null) : ankunft[p] ?? null })).filter(x => x.live !== null) : []);
 // Alarm „mehr als 10/25/50/100 Zuschauer“: je Kanal und gesamt, jede Marke einmal je Stream (Stand übersteht Neustarts)
 function zuschauerMarken() {
   if (saved.zuMarken.letzt && Date.now() - saved.zuMarken.letzt > streamPause()) saved.zuMarken = leererMarkenStand();
@@ -1110,7 +1122,7 @@ const lumia = { status: 'aus', fehler: '', seit: null, ereignisse: 0 };
 let ws = null, retry = null;
 // Gesamtstand aller benutzten Quellen (eine getrennte Quelle macht die Ampel rot)
 function alarmStand() {
-  const q = [...new Set(Object.values(saved.alarmquellen))].map(id => ({ id, name: { lumia: 'Lumia', streamerbot: 'Streamer.bot', tikfinity: 'TikFinity' }[id], ...(id === 'lumia' ? lumia : id === 'streamerbot' ? sb.stand : tf.stand) })).filter(x => x.id !== 'lumia' || saved.lumia.an || !andereQuellen());
+  const q = [...new Set(Object.values(saved.alarmquellen))].map(id => ({ id, name: { lumia: 'Lumia', direkt: 'Twitch', streamerbot: 'Streamer.bot', tikfinity: 'TikFinity' }[id], ...(id === 'lumia' ? lumia : id === 'direkt' ? td.stand : id === 'streamerbot' ? sb.stand : tf.stand) })).filter(x => x.id !== 'lumia' || saved.lumia.an || !andereQuellen());
   const schlecht = q.find(x => x.status !== 'verbunden');
   return { status: schlecht ? schlecht.status : 'verbunden', fehler: q.length > 1 || !q.some(x => x.id === 'lumia') ? q.filter(x => x.fehler).map(x => x.fehler.includes(x.name) ? x.fehler : `${x.name}: ${x.fehler}`).join(' ') : lumia.fehler, seit: q[0] ? q[0].seit || null : null, ereignisse: q.reduce((a, x) => a + (x.ereignisse || 0), 0), namen: q.map(x => x.name).join(' + '), quellen: q };
 }
@@ -1128,6 +1140,8 @@ const fremdRein = quelle => r => {
 const fremdAn = q => Object.values(saved.alarmquellen).includes(q);
 const sb = streamerbot({ ziel: () => fremdAn('streamerbot') && saved.streamerbot, plattformen: () => Object.keys(saved.alarmquellen).filter(k => saved.alarmquellen[k] === 'streamerbot'), passwort: () => secret.sbPasswort || '', raus: fremdRein('streamerbot'), felder: felderMerken, melden: () => lumiaStatus() });
 const tf = tikfinity({ ziel: () => fremdAn('tikfinity') && saved.tikfinity, raus: fremdRein('tikfinity'), felder: felderMerken, melden: () => lumiaStatus(), serieMs: Number(process.env.NODE_ENV !== 'production' && process.env.SERIE_MS) || 8000 });
+const td = twitchDirekt({ an: () => fremdAn('direkt'), konto: mod.twitch, rechte: mod.twRechte, raus: fremdRein('direkt'), felder: felderMerken, melden: () => lumiaStatus(),
+  ...(process.env.NODE_ENV !== 'production' && process.env.TWITCH_WS ? { url: process.env.TWITCH_WS, zaehlMs: 500 } : {}) });
 function lumiaConnect() {
   clearTimeout(retry);
   if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
@@ -1510,7 +1524,7 @@ const obsLiveMelden = () => { streamGewechselt(); clipStreamWechsel(); broadcast
 saved.clips ||= [];
 const clip = { moeglich: null, laeuft: false, vonUns: false, fehler: '', streamSeit: 0, stream: false, wartet: null, job: null };
 const CLIP_HILFE = 'In OBS fehlt der Wiederholungspuffer: Einstellungen → Ausgabe → „Wiederholungspuffer aktivieren“ anhaken.';
-const clipInfo = () => ({ moeglich: clip.moeglich !== false, laeuft: clip.laeuft, auto: saved.obs.clipAuto !== false, fehler: clip.fehler, liste: saved.clips, letzter: (saved.clips[0] || {}).at || 0 });
+const clipInfo = () => ({ moeglich: clip.moeglich !== false, laeuft: clip.laeuft, auto: saved.obs.clipAuto !== false, hoch: saved.obs.clipHoch !== false, fehler: clip.fehler, liste: saved.clips, letzter: (saved.clips[0] || {}).at || 0 });
 const clipMelden = () => broadcast('clip', clipInfo(), ['aktion', 'studio']);
 const clipBereit = () => (istStreamlabs() ? 'Clips gehen nur mit OBS, nicht mit Streamlabs' : !saved.obs.an || obs.status !== 'verbunden' ? 'OBS ist nicht verbunden' : '');
 async function clipPuffer(an) {
@@ -1518,7 +1532,7 @@ async function clipPuffer(an) {
   const st = await obsRequest('GetReplayBufferStatus', {}); if (!st.ok) { clip.moeglich = false; clip.laeuft = false; clip.fehler = CLIP_HILFE; clipMelden(); return { ok: false, fehler: CLIP_HILFE }; }
   clip.moeglich = true; clip.fehler = '';
   if (!!st.data.outputActive !== an) { const r = await obsRequest(an ? 'StartReplayBuffer' : 'StopReplayBuffer', {}); if (!r.ok) { clip.fehler = r.fehler; clipMelden(); return { ok: false, fehler: r.fehler }; } clip.vonUns = an; }
-  clip.laeuft = an; clipMelden(); return { ok: true };
+  clip.laeuft = an; if (an) setTimeout(() => clipHochPuffer(true).catch(() => {}), 1500); clipMelden(); return { ok: true };
 }
 async function clipNachVerbinden() {   // nach dem (Neu-)Verbinden: Stand holen, bei laufendem Stream gleich einschalten
   if (istStreamlabs()) return; const st = await obsRequest('GetReplayBufferStatus', {});
@@ -1528,7 +1542,7 @@ async function clipNachVerbinden() {   // nach dem (Neu-)Verbinden: Stand holen,
 function clipStreamWechsel() {
   if (obsAusgabe.stream === clip.stream) return; clip.stream = obsAusgabe.stream;
   if (clip.stream) { clip.streamSeit = Date.now(); if (saved.obs.clipAuto !== false && !istStreamlabs()) clipPuffer(true); }
-  else { clip.streamSeit = 0; if (clip.vonUns && clip.laeuft && obs.status === 'verbunden') clipPuffer(false); }
+  else { clip.streamSeit = 0; if (clip.hochVonUns && obs.status === 'verbunden') clipHochPuffer(false).catch(() => {}); if (clip.vonUns && clip.laeuft && obs.status === 'verbunden') clipPuffer(false); }
 }
 function clipEreignis(art, d) {
   if (art === 'ReplayBufferStateChanged') { clip.laeuft = !!d.outputActive; if (!clip.laeuft) clip.vonUns = false; return clipMelden(); }
@@ -1537,6 +1551,19 @@ function clipEreignis(art, d) {
   saved.clips.length = Math.min(saved.clips.length, 60); saveSettings(); clipMelden(); remember({ art: 'aktion', quelle: 'clip', text: '🎬 Clip gespeichert: ' + (datei || 'auf dem PC') });
   if (clip.wartet) clip.wartet(true);
 }
+// Hochkant-Plugin (Aitum Vertical, Restream Vertical): eigener Puffer „Backtrack“. Beide melden sich unter demselben Namen.
+const HOCH_PLUGIN = 'aitum-vertical-canvas';
+async function hochPlugin(requestType) { const r = await obsRequest('CallVendorRequest', { vendorName: HOCH_PLUGIN, requestType, requestData: {} }), d = r.ok ? r.data.responseData || {} : {}; return d.success === true ? d : null; }
+async function clipHochPuffer(an) {   // nur wenn der normale Puffer läuft: ohne ihn öffnet das Plugin in OBS ein Fehlerfenster
+  if (saved.obs.clipHoch === false || clipBereit()) return; const d = await hochPlugin('status'); if (!d || !!d.backtrack === an) return;
+  if (an ? clip.laeuft : clip.hochVonUns) { await hochPlugin(an ? 'start_backtrack' : 'stop_backtrack'); clip.hochVonUns = an; }
+}
+async function clipHoch() {   // → Zusatz für die Rückmeldung am Tablet
+  if (saved.obs.clipHoch === false) return ''; const d = await hochPlugin('status'); if (!d) return '';
+  if (!d.backtrack) { await clipHochPuffer(true); return ' · Hochkant ist ab dem nächsten Clip dabei'; }
+  const da = new Promise(res => { clip.hochWartet = res; setTimeout(() => res(false), 6000); }), r = await hochPlugin('save_backtrack'), gut = r && await da; clip.hochWartet = null;
+  return gut ? ' · auch hochkant' : ' · Hochkant nicht bestätigt';
+}
 function clipSpeichern() {   // zwei schnelle Tipper = ein Clip
   clip.job ||= (async () => {
     const f = clipBereit(); if (f) return { ok: false, label: 'Clip: ' + f };
@@ -1544,7 +1571,8 @@ function clipSpeichern() {   // zwei schnelle Tipper = ein Clip
     if (!war.ok || !war.data.outputActive) { const r = await clipPuffer(true); return { ok: false, label: r.ok ? 'Clip-Puffer war aus und läuft jetzt. Beim nächsten Tipp wird gespeichert.' : 'Clip: ' + r.fehler }; }
     clip.laeuft = true; const da = new Promise(res => { clip.wartet = res; setTimeout(() => res(false), 10000); });
     const r = await obsRequest('SaveReplayBuffer', {}); if (!r.ok) return { ok: false, label: 'Clip nicht gespeichert – ' + r.fehler };
-    return (await da) ? { ok: true, label: '🎬 Clip gespeichert' + (saved.clips[0] && saved.clips[0].datei ? ': ' + saved.clips[0].datei : '') } : { ok: false, label: 'OBS hat den Clip noch nicht bestätigt – bitte im Aufnahme-Ordner nachsehen' };
+    const [gut, hoch] = await Promise.all([da, clipHoch().catch(() => '')]); if (gut && saved.clips[0] && / auch hochkant$/.test(hoch)) { saved.clips[0].hoch = true; saveSettings(); clipMelden(); }
+    return gut ? { ok: true, label: '🎬 Clip gespeichert' + (saved.clips[0] && saved.clips[0].datei ? ': ' + saved.clips[0].datei : '') + hoch } : { ok: false, label: 'OBS hat den Clip noch nicht bestätigt – bitte im Aufnahme-Ordner nachsehen' };
   })().finally(() => { clip.job = null; clip.wartet = null; });
   return clip.job;
 }
@@ -1875,7 +1903,7 @@ function obsConnect() {
   ows.onmessage = (m) => {
     let msg; try { msg = JSON.parse(String(m.data)); } catch { return; }
     if (msg.op === 0) { // Hello
-      const d = { rpcVersion: 1, eventSubscriptions: 4 | 8 | 64 /* Scenes, Inputs, Outputs (Stream/virtuelle Kamera) */ };
+      const d = { rpcVersion: 1, eventSubscriptions: 4 | 8 | 64 | 512 /* Scenes, Inputs, Outputs (Stream/virtuelle Kamera), Vendors (Hochkant-Plugin) */ };
       const a = msg.d && msg.d.authentication;
       if (a) {
         if (!secret.obsPasswort) { Object.assign(obs, { status: 'fehler', fehler: 'OBS verlangt ein Passwort' }); obsStatus(); return; }
@@ -1895,6 +1923,8 @@ function obsConnect() {
       obsAusgabe[msg.d.eventType.startsWith('Stream') ? 'stream' : 'vcam'] = !!(msg.d.eventData || {}).outputActive; obsLiveMelden();
     } else if (msg.op === 5 && msg.d && /^ReplayBuffer(StateChanged|Saved)$/.test(msg.d.eventType)) {
       clipEreignis(msg.d.eventType, msg.d.eventData || {});
+    } else if (msg.op === 5 && msg.d && msg.d.eventType === 'VendorEvent') {
+      const v = msg.d.eventData || {}; if (v.vendorName === HOCH_PLUGIN && v.eventType === 'backtrack_saved' && clip.hochWartet) clip.hochWartet(true);
     } else if (msg.op === 5 && msg.d && msg.d.eventType === 'CurrentProgramSceneChanged') {
       obsScene(msg.d.eventData.sceneName);
     } else if (msg.op === 5 && msg.d && /^Input(MuteState|Volume)Changed$/.test(msg.d.eventType)) {
@@ -2280,7 +2310,7 @@ async function empfangPruefen() {
 }
 // Hochkant-Plugins (Restream Vertical, Aitum Vertical): beide legen eine echte OBS-Leinwand an und verraten über denselben Namen ihre laufende Szene
 async function hochkantSzene() {
-  const r = await obsRequest('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'current_scene', requestData: {} });
+  const r = await obsRequest('CallVendorRequest', { vendorName: HOCH_PLUGIN, requestType: 'current_scene', requestData: {} });
   const d = r.ok ? r.data.responseData || {} : {}; return d.success === true && typeof d.scene === 'string' ? d.scene : '';
 }
 const leinwandText = sz => (sz.leinwand.haupt ? '' : ' [' + (sz.leinwand.name || 'Hochkant') + ']');
@@ -2813,7 +2843,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/settings' && req.method === 'GET') return json(res, 200, {
       anlaesse: anlassListe(), anlassZu: anlassZu(), fensterRegeln: fensterRegeln(), szenenLagen: saved.szenenLagen, lagen: saved.lagen, auftritt: saved.auftritt, taktTeile: TAKT_TEILE, kanal: PRESETS[saved.profil].name, profil: saved.profil, profile: profilListe(), vorne: settingsFor('vorne'), hinten: settingsFor('hinten'), aktion: settingsFor('aktion'), kameras: saved.kameras, modus: saved.modus, spiel: saved.spiel, spiele: saved.spiele, kategorien: saved.kategorien, clip: clipInfo(), startklar: startklarStand, obsKurz: obsKurz(), ansage: ansageKurz(saved.ansage), ton: tonInfo(), tonWahl: { mikro: saved.ton.mikro, regler: saved.ton.regler, pause: saved.ton.pause }, ablauf: ablaufInfo(), rueck: undoListe(), musik: musikInfo(), fensterSicht: fensterSicht(), obs: { ...saved.obs, passwort: !!(saved.obs.app === 'streamlabs' ? secret.slToken : secret.obsPasswort) }, obsStatus: obs,
       lumia: { ...saved.lumia, schluessel: !!secret.lumiaToken }, tts: { ...saved.tts, lokalDa: lokalDa(), schluessel: !!secret.elevenlabsKey }, hue: hueOeffentlich(), status: alarmStand(), log,
-      einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
+      einrichtungFertig: saved.einrichtung.fertig, kanalNamen: saved.kanaele, renderAn: !!saved.render.host, alarmquellen: { wahl: saved.alarmquellen, twitchDa: mod.twitch.daten().status === 'verbunden', twitchLesen: mod.kannLesen(), streamerbot: { ...saved.streamerbot, passwort: !!secret.sbPasswort }, tikfinity: saved.tikfinity },
       film: filmInfo(), eigeneSounds: eigeneSounds(), version: VERSION, neu: istLiveJetzt() ? 0 : neuSeit(saved.neuGesehen).length, datenDauerhaft, programm: programm.info(),
       quellen: [...clients].reduce((a, c) => (a[c.role] = (a[c.role] || 0) + 1, a), {}),
       favoriten: saved.favoriten || [], quellenListe: quellenListe() });
@@ -2911,7 +2941,7 @@ const server = http.createServer(async (req, res) => {
       }
       const pw = typeof b.passwort === 'string' ? b.passwort.trim() : '', anders = adr.streamerbot.host !== saved.streamerbot.host || adr.streamerbot.port !== saved.streamerbot.port;
       if (pw) secret.sbPasswort = pw.slice(0, 200); else if (anders || b.passwortLoeschen) delete secret.sbPasswort;   // altes Passwort nie an eine neue Adresse
-      writeJson(SECRET_FILE, secret); saved.alarmquellen = neu; Object.assign(saved, adr); saveSettings(); sb.verbinden(); tf.verbinden(); lumiaStatus();
+      writeJson(SECRET_FILE, secret); saved.alarmquellen = neu; Object.assign(saved, adr); saveSettings(); sb.verbinden(); tf.verbinden(); td.verbinden(); lumiaStatus();
       return json(res, 200, { ok: true });
     }
     // Ausweichweg: Lumia (oder anderes) schickt Ereignisse per HTTP
@@ -2979,6 +3009,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/clip' && req.method === 'GET') return json(res, 200, clipInfo());
     if (p === '/api/clip' && req.method === 'POST') { const b = JSON.parse((await body(req, 2000)).toString() || '{}');
       if (typeof b.auto === 'boolean') { saved.obs.clipAuto = b.auto; saveSettings(); clipMelden(); if (b.auto && obsAusgabe.stream) await clipPuffer(true); return json(res, 200, { ok: true, ...clipInfo() }); }
+      if (typeof b.hoch === 'boolean') { saved.obs.clipHoch = b.hoch; saveSettings(); clipMelden(); if (b.hoch && clip.laeuft) clipHochPuffer(true).catch(() => {}); return json(res, 200, { ok: true, ...clipInfo() }); }
       if (typeof b.puffer === 'boolean') { const r = await clipPuffer(b.puffer); return json(res, 200, { ok: r.ok, label: r.ok ? 'Clip-Puffer ' + (b.puffer ? 'läuft' : 'ist aus') : r.fehler, ...clipInfo() }); }
       if (b.leeren === true) { saved.clips = []; saveSettings(); clipMelden(); return json(res, 200, { ok: true, ...clipInfo() }); }
       return json(res, 400, { fehler: 'ungültig' }); }
@@ -3446,6 +3477,6 @@ server.requestTimeout = 3600e3;   // große Sicherungen über WLAN hochladen dau
 if (PROBE) { const alles = () => { for (const f of BEREICHE) settingsFor(f); JSON.stringify([spielInfo(), musikInfo(), fensterStand(), fensterSicht(), monitorArt(), monitorListe(), zielInfo(), silvInfo(), glasInfo(), rangStand(), discordInfo(), gaesteInfo(), alarmStand(), hueOeffentlich(), clipInfo(), deckStand()]); }; alles(); for (const [id, x] of Object.entries(saved.pakete)) if (Object.hasOwn(PRESETS, id)) { auspacken(saved, x); saved.profil = id; grundstock(); alles(); } console.log('PROBE OK'); process.exit(0); }
 sich.leeren(); sich.auto(); setInterval(() => sich.auto(), 3600e3).unref();
 let gestartet = false;
-server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
+server.listen(PORT, () => { if (gestartet) return; gestartet = true; console.log(`Live-Studio läuft auf Port ${server.address().port}`); lumiaConnect(); sb.verbinden(); tf.verbinden(); td.verbinden(); obsConnect(); if (saved.hue.ip && secret.hueUser) hueLampenLaden().then(() => { if (hueBereit()) hueRuhe(); }); });
 // Windows-Fassung: Lizenz und Updates im Hintergrund. „Live“ = OBS streamt oder in den letzten 20 Minuten kam ein echtes Ereignis (LIVE Studio meldet sich nicht bei uns)
 programm.starten(istLiveJetzt, () => broadcast('programm', programm.info(), ['studio']));

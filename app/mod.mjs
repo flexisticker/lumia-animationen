@@ -1,11 +1,12 @@
 // Moderation von Twitch und YouTube aus der Mod-Ansicht. Eigene Verbindung zu den offiziellen Schnittstellen (Anmeldung per Gerätecode), über Lumia läuft dabei nichts.
 // Alle Tokens liegen nur in geheim.json (geheim.mod) und verlassen den Server nie; jede Aktion verlangt eine mit PIN geöffnete Sitzung (Fehler = gesperrt).
 import crypto from 'node:crypto';
+import { LESE_RECHTE } from './twitch-direkt.mjs';
 import { promisify } from 'node:util';
 const scrypt = promisify(crypto.scrypt);
 export class ModFehler extends Error {}
 const BASEN = { twAuth: 'https://id.twitch.tv/oauth2', twApi: 'https://api.twitch.tv/helix', gAuth: 'https://oauth2.googleapis.com', ytApi: 'https://youtube.googleapis.com/youtube/v3' };
-const TW_RECHTE = 'moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:chat_settings moderator:manage:shield_mode moderator:manage:shoutouts channel:manage:broadcast channel:manage:polls channel:manage:raids';
+const TW_RECHTE = 'moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:chat_settings moderator:manage:shield_mode moderator:manage:shoutouts channel:manage:broadcast channel:manage:polls channel:manage:raids ' + LESE_RECHTE.join(' ');
 export const DAUERN = [60, 600, 3600];
 const norm = t => String(t || '').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase(), wer = t => norm(t).replace(/^@/, '');
 
@@ -101,10 +102,15 @@ export function moderation({ geheim, speichern, melden, protokoll, basen = {} })
   const REGELN = { langsam: an => ({ slow_mode: an, ...(an ? { slow_mode_wait_time: 30 } : {}) }), follower: an => ({ follower_mode: an, ...(an ? { follower_mode_duration: 10 } : {}) }), emotes: an => ({ emote_mode: an }) };
   let regeln = null; const regelnAus = d => ({ langsam: !!d.slow_mode, follower: !!d.follower_mode, emotes: !!d.emote_mode });
   const twDa = () => { if (!tw.g() || !tw.g().access) throw new ModFehler('Twitch ist nicht verbunden (Studio → Moderation)'); };
-  async function brauche(recht) { twDa(); if (!tw.g().rechte) try { const r = await holen('Twitch', B.twAuth + '/validate', { headers: { authorization: 'OAuth ' + tw.g().access } }); if (r.status === 200 && Array.isArray(r.j.scopes)) { tw.g().rechte = r.j.scopes.map(String).slice(0, 60); speichern(); } } catch {}
-    if (!(tw.g().rechte || []).includes(recht)) throw new ModFehler('Dafür fehlt deiner Twitch-Anmeldung noch ein Recht. Bitte einmal neu verbinden: Studio → Moderation → Twitch „Trennen“, dann „Verbinden“.'); }
+  async function rechteLaden() { if (!tw.g().rechte) try { const r = await holen('Twitch', B.twAuth + '/validate', { headers: { authorization: 'OAuth ' + tw.g().access } }); if (r.status === 200 && Array.isArray(r.j.scopes)) { tw.g().rechte = r.j.scopes.map(String).slice(0, 60); speichern(); } } catch {} return tw.g() && tw.g().rechte || []; }
+  async function brauche(recht) { twDa();
+    if (!(await rechteLaden()).includes(recht)) throw new ModFehler('Dafür fehlt deiner Twitch-Anmeldung noch ein Recht. Bitte einmal neu verbinden: Studio → Moderation → Twitch „Trennen“, dann „Verbinden“.'); }
   const kann = p => (p === 'twitch' ? tw : p === 'youtube' ? yt : null);
-  return { twitch: tw, youtube: yt, regeln: () => regeln,
+  return { twitch: tw, youtube: yt, regeln: () => regeln, twRechte: async () => { twDa(); return rechteLaden(); },
+    kannLesen: () => !!(tw.g() && tw.g().access && LESE_RECHTE.every(r => (tw.g().rechte || []).includes(r))),
+    /** Ist gerade ein Live zu sehen? true | false | null (nicht angemeldet oder keine Antwort) */
+    async live(p) { const k = p === 'twitch' ? tw : yt; if (!k.g() || !k.g().access) return null;
+      try { const r = p === 'twitch' ? await tw.ruf('GET', '/streams', { user_id: tw.g().nutzer }) : await yt.ruf('GET', '/liveBroadcasts', { part: 'id', broadcastStatus: 'active', broadcastType: 'all', maxResults: 5 }), l = p === 'twitch' ? r.j.data : r.j.items; return r.status === 200 && Array.isArray(l) ? l.length > 0 : null; } catch { return null; } },
     twitchId: m => (twTreffer(m) || {}).id || '',
     chatMerken(x) { twChat.push(x); if (twChat.length > 500) twChat.shift(); },
     async loeschen(m) { const k = kann(m.plattform); if (!k) throw new ModFehler('Hier gibt es keinen Weg zum Löschen');

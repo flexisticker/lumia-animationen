@@ -24,6 +24,9 @@ const alle = []; const srv = http.createServer((req, res) => { const u = new URL
           { canvasName: process.env.OBS_RESTREAM ? 'Restream Vertical' : 'Vertical', canvasUuid: 'v', canvasFlags: { MAIN: false }, canvasVideoSettings: { baseWidth: 1080, baseHeight: 1920 } }] });
           else send({ op: 7, d: { requestId: r.requestId, requestType: r.requestType, requestStatus: { result: false, code: 204, comment: 'unknown request' } } }); }
         // OBS_RESTREAM=browser|leer: Leinwand „Restream Vertical“ (Plugin 1.2.2), mit Browserquelle bzw. ganz ohne Live-Studio; merkt sich Einsetzen und Augen
+        // OBS_HOCHPUFFER=1: Hochkant-Plugin mit eigenem Clip-Puffer („Backtrack“)
+        else if (process.env.OBS_HOCHPUFFER && r.requestType === 'CallVendorRequest' && r.requestData.requestType !== 'current_scene') { const w = r.requestData.requestType; console.log('PLUGIN', w); if (/^(start|stop)_/.test(w)) globalThis.hochPuffer = w.startsWith('start');
+          ok({ responseData: { success: true, backtrack: !!globalThis.hochPuffer } }); if (w === 'save_backtrack') setTimeout(() => send({ op: 5, d: { eventType: 'VendorEvent', eventData: { vendorName: 'aitum-vertical-canvas', eventType: 'backtrack_saved', eventData: {} } } }), 150); }
         else if (process.env.OBS_RESTREAM && r.requestType === 'CallVendorRequest') ok({ vendorName: 'aitum-vertical-canvas', requestType: 'current_scene', responseData: r.requestData.vendorName === 'aitum-vertical-canvas' ? { scene: 'V-Gaming', success: true } : {} });
         else if (process.env.OBS_RESTREAM && r.requestType === 'GetSceneItemList' && r.requestData.sceneUuid === 'u-vg') ok({ sceneItems: restream });
         else if (process.env.OBS_RESTREAM && r.requestType === 'GetInputSettings' && r.requestData.inputName === 'Hintergrund') ok({ inputKind: 'browser_source', inputSettings: { url: 'http://192.168.1.10:8120/quelle/hinten', width: 1080, height: 1920 } });

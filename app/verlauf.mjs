@@ -2,6 +2,11 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.17.0', datum: '2026-12-31', titel: 'Twitch ohne Zusatzprogramm', punkte: [
+    ['neu', 'Alarme und Chat von Twitch kommen auf Wunsch direkt von Twitch, dafür muss kein weiteres Programm laufen. Einschalten unter Verbindungen & Geräte → „Alarme & Chat“. Warst du schon bei Twitch angemeldet, unter „Moderation“ einmal „Trennen“ und dann „Verbinden“ drücken.'],
+    ['neu', 'Während du streamst, zeigt das Tablet, ob dein Live bei Twitch und YouTube wirklich zu sehen ist (mit Anmeldung unter „Moderation“).'],
+    ['neu', 'Der Clip-Knopf speichert auch das Hochkant-Bild, wenn du Aitum Vertical oder Restream Vertical nutzt.'],
+  ] },
   { version: '2.16.0', datum: '2026-12-31', titel: 'Eigene Profile und Anlässe', punkte: [
     ['neu', 'Profile sind jetzt komplett getrennt: Hintergründe, Plätze der Fenster und Einblendungen, Kameranamen, Alarme, Texte, Musik und Zählerstände. Beim Umschalten zieht alles mit um, auch die Lage deiner OBS-Quellen. Verbindungen gelten weiter für alle.'],
     ['neu', 'Neue Seite „Profile“: anlegen, kopieren, umbenennen und entfernen. Ein neues Profil startet mit allen Vorgaben, entfernte lassen sich 30 Tage lang zurückholen. Bestehende Profile fangen mit dem heutigen Stand an.'],

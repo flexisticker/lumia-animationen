@@ -457,9 +457,10 @@ if (window.Overlay && Overlay.on) Overlay.on('fenster', fensterZeigen);
   function zuschauerZeigen(d) {
     const k = document.getElementById('zuschauer'), z = n => n === null || n === undefined ? '–' : Number(n).toLocaleString('de-DE'); if (!d) return;
     const teil = (sym, text, wert, art) => { const t = el('span', art || ''); t.append(sym, ...(text ? [el('small', '', text)] : []), el('b', '', wert)); return t; };
-    if (!d.an) return k.replaceChildren(el('span', 'leise', '👁 Zuschauerzahl ist aus · einschalten: Studio → Tablet-Steuerung'));
+    const an = (d.ankunft || []).map(x => { const t = el('span', 'ankunft' + (x.live ? '' : ' nein')); t.title = x.live ? 'Dein Stream kommt hier an' : 'OBS sendet, hier ist aber kein Live zu sehen'; t.append('📡', schild(x.plattform), el('b', '', x.live ? 'live' : 'nicht live')); return t; });
+    if (!d.an) return k.replaceChildren(...an, el('span', 'leise', '👁 Zuschauerzahl ist aus · einschalten: Studio → Tablet-Steuerung'));
     k.replaceChildren(teil('👁', 'Gesamt', z(d.gesamt), 'gesamt'), ...d.kanaele.map(x => teil(schild(x.plattform), '', z(x.zahl))));
-    if (!d.kanaele.length) k.append(el('span', 'leise', d.hinweis || 'Gerade ist kein Kanal live'));
+    if (!d.kanaele.length) k.append(el('span', 'leise', d.hinweis || 'Gerade ist kein Kanal live')); k.append(...an);
   }
   if (window.Overlay && Overlay.on) Overlay.on('zuschauer', zuschauerZeigen);
   document.getElementById('alleGegruesst').onclick = e => { gHalt = 0; send({ id: 'gast:alle', label: 'Alle abgehakt' }, e.currentTarget); };
