@@ -1350,7 +1350,7 @@ function anlaessePage(m) {
 }
 async function reload() { SUCHE = null; S = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()); document.title = S.kanal + ' Studio'; $('.brand b').textContent = 'Micha’s Saugut Live'; render(); }
 // Live: Status und Ereignisse
-const es = new EventSource('/api/events?rolle=studio');
+const es = new MMStrom('/api/events?rolle=studio');
 let wegSeit = 0, bandT = null, schonDa = false; const netzBand = (text, gut) => { let b = $('#netzband'); if (!text) return b && b.remove(); if (!b) document.body.prepend(b = h('div', { id: 'netzband', role: 'alert' })); b.className = gut ? 'gut' : ''; b.textContent = text; };
 const neuLaden = () => (offenDa() || sendet || tippt() || Date.now() - letzterSchritt < 10000 ? setTimeout(neuLaden, 1000) : location.reload());
 es.onerror = () => { if (wegSeit) return; wegSeit = Date.now(); bandT = setTimeout(() => netzBand('Keine Verbindung zu Saugut Live. Dein Stream läuft in OBS weiter, hier wirkt gerade nichts. Neuer Versuch läuft …'), 2000); };

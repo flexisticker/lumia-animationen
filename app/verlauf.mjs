@@ -2,6 +2,9 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.19.1', datum: '2027-01-01', titel: 'Musik und Ausschalten wieder zuverlässig', punkte: [
+    ['behoben', 'Waren viele Quellen und Seiten gleichzeitig offen, lief nur noch das Hintergrundgeräusch: Die Musik lud nicht, und Ausschalten kam nicht bei jeder Quelle an. Das passiert jetzt auch mit vielen offenen Quellen nicht mehr.'],
+  ] },
   { version: '2.19.0', datum: '2027-01-01', titel: 'Werbung einblenden', punkte: [
     ['neu', 'Werbekarte: Überschrift, Rabatt- oder Empfehlungs-Code, Text und Link mit QR-Code als Karte im Bild. Zu finden unter Einblendungen → „Werbekarte“.'],
     ['neu', 'Werbe-Fenster: Hast du von einem Werbe-Anbieter eine Browserquelle, reicht die Adresse unter Einblendungen → „Werbe-Fenster“.'],

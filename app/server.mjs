@@ -4,6 +4,7 @@
 // Keine Abhängigkeiten außer Node ≥ 22 (eingebauter WebSocket-Client).
 import { discordAdresse, einladungHolen } from './discord.mjs';
 import * as WB from './werbung.mjs';
+import { annehmen, absage } from './strom.mjs';
 import { qrCode } from './qr.mjs';
 import { stueckeAus, einwerfen, leeresGlas } from './glas.mjs';
 import { auftrittPruefen, TAKT as TAKT_TEILE, lagePruefen, fensterWerte, JE_FORMAT, TEILE, FENSTER as FENSTER_TEILE } from './lagen.mjs';
@@ -2813,6 +2814,19 @@ async function sichAntwort(res, f) {
   catch (e) { if (!e.code || typeof e.code !== 'number') console.error('Sicherung:', e); if (!res.headersSent) { res.setHeader('connection', 'close'); json(res, typeof e.code === 'number' ? e.code : 500, { fehler: typeof e.code === 'number' ? e.message : 'Das hat nicht geklappt. Ist auf dem Datenträger noch Platz?' }); } else res.destroy(); }
 }
 
+// Dauerleitung einer Seite: Anfangsstand schicken, danach kommt alles über broadcast(). res = EventSource-Antwort oder WebSocket (strom.mjs)
+function ereignisse(url, res, leitung) {
+  const role = ROLES.includes(url.searchParams.get('rolle')) ? url.searchParams.get('rolle') : 'studio';
+  const c = { res, role, format: ['hoch', 'quer'].includes(url.searchParams.get('format')) ? url.searchParams.get('format') : '', pfad: String(url.searchParams.get('pfad') || '').slice(0, 60),
+    groesse: (Number(url.searchParams.get('w')) || 0) + '×' + (Number(url.searchParams.get('h')) || 0) }; clients.add(c);
+  // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
+  const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
+  leitung.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
+  res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fensterlage: flageInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), werbung: werbungInfo(), ansage: ansageKurz(saved.ansage), ...(role === 'aktion' || role === 'studio' ? regieStand() : {}), stand: STAND + (saved.eingespielt || '') })}\n\n`);
+  if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
+  if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
+}
+
 const server = http.createServer(async (req, res) => {
   if (!hostErlaubt(req.headers.host)) { res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Unbekannte Adresse (Host). Micha’s Saugut Live über die IP im Heimnetz öffnen oder den Namen in ERLAUBTE_HOSTS eintragen.'); }
   let url, p;
@@ -2839,17 +2853,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (p === '/api/events') {
-      const role = ROLES.includes(url.searchParams.get('rolle')) ? url.searchParams.get('rolle') : 'studio';
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-      const c = { res, role, format: ['hoch', 'quer'].includes(url.searchParams.get('format')) ? url.searchParams.get('format') : '', pfad: String(url.searchParams.get('pfad') || '').slice(0, 60),
-        groesse: (Number(url.searchParams.get('w')) || 0) + '×' + (Number(url.searchParams.get('h')) || 0) }; clients.add(c);
-      // Studio live informieren, welche Quellen (mit Format) gerade verbunden sind
-      const quellenMelden = () => { if (role === 'vorne' || role === 'hinten') broadcast('quellen', quellenListe(), ['studio', 'aktion']); };
-      req.on('close', () => { clients.delete(c); quellenMelden(); }); quellenMelden();
-      res.write(`event: hallo\ndata: ${JSON.stringify({ modus: saved.modus, spiel: spielInfo(), musik: musikInfo(), fensterlage: flageInfo(), fenster: fensterStand(), monitor: monitorArt(), letzte: monitorListe(), logoAus: !!saved.logoAus, ruheAus: !!saved.ruheAus, zwang: saved.zwang, ziel: zielInfo(), silvester: silvInfo(), glas: glasInfo(), top: rangStand(), discord: discordInfo(), werbung: werbungInfo(), ansage: ansageKurz(saved.ansage), ...(role === 'aktion' || role === 'studio' ? regieStand() : {}), stand: STAND + (saved.eingespielt || '') })}\n\n`);
-      if (role === 'deck') { res.write(`event: deck\ndata: ${JSON.stringify(deckStand())}\n\n`); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); return; }
-      if (role === 'studio') { res.write(`event: lumia\ndata: ${JSON.stringify(alarmStand())}\n\n`); res.write(`event: obs\ndata: ${JSON.stringify(obs)}\n\n`); }
-      return;
+      return ereignisse(url, res, req);
     }
     if (p === '/api/mod' || p.startsWith('/api/mod/')) return await modApi(p, req, res);
     if (p === '/api/ki' || p.startsWith('/api/ki/')) return await kiApi(p, req, res);
@@ -3487,6 +3492,14 @@ if (a.id === 'mitmachen') { const k = aktionAus(a.tun); const f = k ? aktionTun(
 });
 // Port belegt (z. B. Netzwerktyp „Host“ ohne Variable PORT, 8080 hat schon ein anderer Dienst) → auf 8120 ausweichen, damit die gewohnte Adresse weiter geht
 let portVersuch = PORT;
+server.on('upgrade', (req, socket) => {   // gleiche Prüfungen wie bei jeder Anfrage: Host, Herkunft, PIN
+  let url; try { url = new URL(req.url, 'http://x'); } catch { return absage(socket, 400, 'Bad Request'); }
+  if (!hostErlaubt(req.headers.host)) return absage(socket, 421, 'Misdirected Request');
+  if (url.pathname !== '/api/events') return absage(socket, 404, 'Not Found');
+  if (!req.headers.origin || fremdeHerkunft(req)) return absage(socket, 403, 'Forbidden');
+  if (PIN_TOKEN && !gleich(pinCookie(req), PIN_TOKEN)) return absage(socket, 401, 'Unauthorized');
+  const res = annehmen(req, socket); if (res) ereignisse(url, res, socket);
+});
 server.on('error', e => {
   if (e.code === 'EADDRINUSE' && process.env.LS_FEST === '1') { console.error(`Port ${PORT} ist belegt`); process.exit(5); }
   if (e.code === 'EADDRINUSE' && portVersuch !== 8120) { console.log(`Port ${portVersuch} ist belegt – weiche auf 8120 aus`); portVersuch = 8120; setTimeout(() => server.listen(8120), 200); return; }

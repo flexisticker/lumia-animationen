@@ -48,7 +48,7 @@
     setInterval(pruefen, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - zuletzt > 20000) { zuletzt = Date.now(); connect(); } });
     function connect() { clearTimeout(warteT); if (quelle) quelle.close();
       const fmt = /-quer\b/.test(location.pathname) ? 'quer' : /-hoch\b/.test(location.pathname) ? 'hoch' : (innerWidth > innerHeight ? 'quer' : 'hoch');
-      const es = quelle = new EventSource('/api/events?rolle=' + ROLE + '&format=' + fmt + '&pfad=' + encodeURIComponent(location.pathname) + '&w=' + innerWidth + '&h=' + innerHeight);
+      const es = quelle = new MMStrom('/api/events?rolle=' + ROLE + '&format=' + fmt + '&pfad=' + encodeURIComponent(location.pathname) + '&w=' + innerWidth + '&h=' + innerHeight);
       es.addEventListener('puls', () => { zuletzt = Date.now(); });
       const modusMsg = d => { state.modus = d.modus; emit('overlaycontent', { content: 'spiel:' + JSON.stringify(d.spiel || null) }); emit('overlaycontent', { content: 'modus:' + state.modus }); };
       const musikMsg = m => { if (!m) return; window.MM_MUSIK = m; emit('overlaycontent', { content: 'musik:' + JSON.stringify(m) }); };
