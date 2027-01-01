@@ -451,15 +451,22 @@ const modName = t => String(t || '').normalize('NFKC').trim().toLowerCase().repl
 const modAusgeblendet = (pf, ...namen) => !!pf && saved.modAus.some(x => x.plattform === pf && namen.some(n => n && x.wer.includes(modName(n))));
 const modSpeichern = () => writeJson(SECRET_FILE, secret);
 const modPin = pinSchutz(secret, modSpeichern);
-const mod = moderation({ geheim: secret, speichern: modSpeichern, melden: () => { modMelden(); twitchPruefen(); td.pruefen(); }, protokoll: t => remember({ art: 'info', quelle: 'moderation', text: '⚠️ ' + t }),
+const mod = moderation({ geheim: secret, speichern: modSpeichern, profil: () => saved.profil, melden: () => kontoPruefen(), protokoll: t => remember({ art: 'info', quelle: 'moderation', text: '⚠️ ' + t }),
   basen: process.env.NODE_ENV !== 'production' && process.env.MOD_TEST_BASIS ? { twAuth: process.env.MOD_TEST_BASIS + '/twauth', twApi: process.env.MOD_TEST_BASIS + '/twapi', gAuth: process.env.MOD_TEST_BASIS + '/gauth', ytApi: process.env.MOD_TEST_BASIS + '/ytapi' } : {} });
 setTimeout(() => mod.pflegen(), 5000); setInterval(() => mod.pflegen(), 3600e3);
+// Anderer Kanal (Profil gewechselt oder neu angemeldet): Nachrichten des alten raus, sonst träfe ein Bann den falschen Kanal
+const kontoLetzt = {};
+function kontoPruefen() {
+  for (const p of ['twitch', 'youtube']) { const id = (mod[p].g() || {}).nutzer; if (!id) continue; if (kontoLetzt[p] && kontoLetzt[p] !== id) { chatEntfernen(c => c.plattform === p); if (p === 'twitch') mod.chatVergessen(); delete ankunft[p]; ankunftYt = 0; } kontoLetzt[p] = id; }
+  modMelden(); twitchPruefen(); td.pruefen();
+}
+setTimeout(() => { for (const p of ['twitch', 'youtube']) kontoLetzt[p] ||= (mod[p].g() || {}).nutzer; }, 0);
 // Ohne geöffnete Sitzung nur, was die Knöpfe zum Anzeigen brauchen
-const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', steuern: mod.kannSteuern(), lesen: mod.kannLesen(), ...(frei ? { konten: { twitch: mod.twitch.daten(), youtube: mod.youtube.daten() }, regeln: mod.regeln(), log: saved.modLog.map(({ id, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
+const modInfo = frei => ({ pinDa: modPin.da(), frei, deck: !!secret.deckHash, twitch: mod.twitch.daten().status === 'verbunden', youtube: mod.youtube.daten().status === 'verbunden', steuern: mod.kannSteuern(), lesen: mod.kannLesen(), ...(frei ? { konten: { twitch: mod.twitch.ansicht(), youtube: mod.youtube.ansicht() }, profil: (PRESETS[saved.profil] || {}).name || '', mehrere: saved.kanaele.length > 1, regeln: mod.regeln(), log: saved.modLog.map(({ id, konto, ...x }) => x), aus: saved.modAus.map(({ nr, plattform, name }) => ({ nr, plattform, name })) } : {}) });
 const modMelden = () => broadcast('mod', {}, ['studio', 'aktion']);   // nur „es hat sich etwas geändert“, die Seite holt sich den Stand mit ihrer Sitzung
 function chatEntfernen(passt) { for (let i = chatLog.length - 1; i >= 0; i--) if (passt(chatLog[i])) broadcast('chat', { entfernen: chatLog.splice(i, 1)[0].id }, ['vorne', 'studio', 'aktion']); }
 const selbePerson = m => c => c.plattform === m.plattform && (m.login && c.login ? modName(c.login) === modName(m.login) : modName(c.name) === modName(m.name));
-function modProtokoll(m, was, undo) { saved.modLog.unshift({ nr: crypto.randomBytes(6).toString('hex'), at: Date.now(), plattform: m.plattform, name: m.name, was, undo: !!undo, ...(undo ? { id: undo.id } : {}) }); saved.modLog.length = Math.min(saved.modLog.length, 50); saveSettings(); modMelden(); }
+function modProtokoll(m, was, undo) { saved.modLog.unshift({ nr: crypto.randomBytes(6).toString('hex'), at: Date.now(), plattform: m.plattform, name: m.name, was, undo: !!undo, ...(undo ? { id: undo.id, konto: undo.konto, kanal: undo.kanal } : {}) }); saved.modLog.length = Math.min(saved.modLog.length, 50); saveSettings(); modMelden(); }
 const modLaeuft = new Set();
 async function modAktion(b) {
   const art = String(b.art || ''), key = art + '|' + (b.nachricht || b.nr || b.regel || ''); if (modLaeuft.has(key)) throw new ModFehler('Läuft schon'); modLaeuft.add(key);
@@ -497,11 +504,11 @@ async function modApi(p, req, res) {
     if (p === '/api/mod/pin') { cookie(await modPin.pruefen(b.pin)); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/pin-setzen') { if (modPin.da() && !frei) return json(res, 401, { fehler: 'Bitte erst die bisherige PIN eingeben' }); cookie(await modPin.setzen(b.pin)); modMelden(); return json(res, 200, { ok: true }); }
     // PIN vergessen: löscht PIN und beide Anmeldungen. Danach kommt niemand an Twitch/YouTube, bis neu angemeldet wird.
-    if (p === '/api/mod/zuruecksetzen') { mod.twitch.trennen(); mod.youtube.trennen(); delete secret.mod; delete secret.deckHash; modSpeichern(); modPin.alleAus(); modMelden(); return json(res, 200, { ok: true }); }
+    if (p === '/api/mod/zuruecksetzen') { mod.twitch.alleTrennen(); mod.youtube.alleTrennen(); delete secret.mod; delete secret.deckHash; modSpeichern(); modPin.alleAus(); modMelden(); return json(res, 200, { ok: true }); }
     if (!frei && !(p === '/api/mod/aktion' && deckFrei(req, b))) return json(res, 401, { fehler: 'PIN fehlt' });
     if (p === '/api/mod/deck') { let code = ''; if (b.an === true) { code = crypto.randomBytes(32).toString('base64url'); secret.deckHash = deckHash(code); } else delete secret.deckHash; modSpeichern(); modMelden(); return json(res, 200, { ok: true, code }); }   // der Code wird genau einmal gezeigt
     const k = b.dienst === 'twitch' ? mod.twitch : b.dienst === 'youtube' ? mod.youtube : null;
-    if (p === '/api/mod/verbinden' && k) { await k.verbinden(b.clientId, b.clientSecret); return json(res, 200, { ok: true }); }
+    if (p === '/api/mod/verbinden' && k) { await k.verbinden(b.clientId, b.clientSecret, b.eigen === true && saved.kanaele.length > 1); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/trennen' && k) { k.trennen(); return json(res, 200, { ok: true }); }
     if (p === '/api/mod/aktion') return json(res, 200, { ok: true, text: await modAktion(b) });
     if (p === '/api/mod/titel') return json(res, 200, { ok: true, ...(await mod.titel()), steuern: mod.kannSteuern() });
@@ -861,7 +868,7 @@ const gaesteAn = () => settingsFor('aktion').gaesteAn !== false;
 const gaesteInfo = () => { const v = settingsFor('aktion'); if (!gaesteAn()) return { an: false };
   return { an: true, ...gaesteAnsicht(gaeste, { pause: streamPause(), dabeiMin: Math.max(2, Math.min(180, Number(v.gaesteDabeiMin) || 15)) }), twitch: twKanaele().length ? gaesteTwitch : 'fehlt' }; };
 // Kanalname aus den Einstellungen, sonst der in der Moderation angemeldete Kanal
-const twKanaele = () => { const l = twitchKanaele(settingsFor('aktion').gaesteTwitch), k = mod.twitch.daten(); return l.length ? l : k.status === 'verbunden' ? twitchKanaele(k.name) : []; };
+const twKanaele = () => { const l = twitchKanaele(settingsFor('aktion').gaesteTwitch), k = mod.twitch.daten(); return mod.twitch.eigen() && k.status === 'verbunden' ? twitchKanaele(k.name) : l.length ? l : k.status === 'verbunden' ? twitchKanaele(k.name) : []; };
 const gaesteSpeichern = () => { gaesteDatei ||= setTimeout(() => { gaesteDatei = null; aufraeumen(gaeste, Math.max(1, Number(settingsFor('aktion').gaesteTage) || 180)); writeJson(GAESTE_FILE, gaeste); }, 5000); };
 const gaesteSenden = () => { gaesteTimer ||= setTimeout(() => { gaesteTimer = null; broadcast('gaeste', gaesteInfo(), ['aktion']); }, 700); };   // höchstens gut 1× je Sekunde
 function gastMelden(e, art) {
@@ -892,7 +899,7 @@ let ankunft = {}, ankunftYt = 0; const ANKUNFT_MS = Number(process.env.NODE_ENV 
 async function ankunftHolen() {
   if (!obsAusgabe.stream) { ankunft = {}; ankunftYt = 0; return zuschauerSenden(); } if (![...clients].some(c => c.role === 'aktion')) return;
   if (obsAusgabe.seit && Date.now() - obsAusgabe.seit < ANKUNFT_MS) return;   // die Plattformen brauchen einen Moment
-  ankunft.twitch = await mod.live('twitch'); if (Date.now() - ankunftYt > 3 * ANKUNFT_MS) { ankunftYt = Date.now(); ankunft.youtube = await mod.live('youtube'); }
+  const pr = saved.profil, tL = await mod.live('twitch'); if (pr !== saved.profil) return; ankunft.twitch = tL; if (Date.now() - ankunftYt > 3 * ANKUNFT_MS) { ankunftYt = Date.now(); const yL = await mod.live('youtube'); if (pr !== saved.profil) return; ankunft.youtube = yL; }
   zuschauerSenden();
 }
 setInterval(() => ankunftHolen().catch(() => {}), ANKUNFT_MS);
@@ -1749,7 +1756,7 @@ function profilWechsel(id) {
   Object.assign(besten, bestenRuhe[id] || { tage: {}, gesamt: {} }); delete bestenRuhe[id]; bestenSpeichern(); letzte.splice(0, letzte.length, ...(Array.isArray(saved.letzte) ? saved.letzte : []));
   undo.length = 0; fensterSzene = null; lageStand = ''; rangLetzt = ''; anlassOffen = offene(saved.anlaesse); eigenStand = eigenKurz();
   const obsInfo = setModus('zocken', saved.spiel, 'profil', false, true); broadcastAll(); broadcast('profil', { profil: id, name: PRESETS[id].name }); broadcast('fensterstand', { fenster: fensterStand(), monitor: monitorArt() }, ['hinten']); broadcast('letzte', monitorListe(), ['hinten', 'aktion']);
-  flageMelden(true); lageTimer = setTimeout(obsLageSync, 300); radMelden(); if (dcZeigt()) discordPruefen(); deckMelden(); remember({ art: 'modus', quelle: 'knopf', text: 'Profil: ' + PRESETS[id].name }); return obsInfo || '';
+  flageMelden(true); lageTimer = setTimeout(obsLageSync, 300); radMelden(); if (dcZeigt()) discordPruefen(); ankunft = {}; ankunftYt = 0; kontoPruefen(); gaesteSenden(); if (mod.twitch.daten().status === 'verbunden') mod.regelnLaden().then(deckMelden).catch(() => {}); deckMelden(); remember({ art: 'modus', quelle: 'knopf', text: 'Profil: ' + PRESETS[id].name }); return obsInfo || '';
 }
 function profilNeu(roh, von) {
   const r = namenPruefen([roh]); if (r.fehler) return r; const name = r.namen[0];
@@ -1781,7 +1788,7 @@ function profilZurueck(id) {
   saved.profilKorb = saved.profilKorb.filter(y => y !== x); saved.kanaele.push(name); saved.profilIds.push(id); saved.profile[id] = x.profil || {}; saved.pakete[id] = x.paket || {}; bestenRuhe[id] = BL.laden(x.besten); kanaeleAnwenden(); bestenSpeichern(); return profileGeaendert('Profil zurückgeholt: ' + name);
 }
 // Endgültig: eigene Dateien nur weglegen; wegRaeumen löscht sie erst nach einem Tag und nur, wenn kein anderes Profil sie benutzt
-function korbLeeren(id) { const x = saved.profilKorb.find(y => y.id === id); if (!x) return false; saved.profilKorb = saved.profilKorb.filter(y => y !== x); for (const f of new Set(JSON.stringify([x.profil, x.paket]).match(/\/uploads\/[\w.-]+/g) || [])) weglegen(f); return true; }
+function korbLeeren(id) { const x = saved.profilKorb.find(y => y.id === id); if (!x) return false; saved.profilKorb = saved.profilKorb.filter(y => y !== x); for (const f of new Set(JSON.stringify([x.profil, x.paket]).match(/\/uploads\/[\w.-]+/g) || [])) weglegen(f); mod.twitch.profilWeg(id); mod.youtube.profilWeg(id); return true; }
 function profilEndgueltig(id) { if (!korbLeeren(id)) return { fehler: 'Dieses Profil liegt nicht mehr im Papierkorb.', code: 404 }; saveSettings(); return { ok: true }; }
 if (!PROBE) setInterval(() => { for (const x of saved.profilKorb.filter(y => Date.now() - y.at > KORB_TAGE * 864e5)) korbLeeren(x.id); }, 3600e3).unref();
 

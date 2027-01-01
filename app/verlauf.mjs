@@ -2,6 +2,11 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.18.0', datum: '2027-01-01', titel: 'Eigener Twitch- und YouTube-Kanal je Profil', punkte: [
+    ['neu', 'Streamst du auf zwei Kanälen, kann jetzt jedes Profil seinen eigenen Twitch- und YouTube-Kanal haben. Beim Umschalten des Profils wechseln Moderation, Stream-Titel, die Anzeige „Stream kommt an“ und Alarme direkt von Twitch mit. Einrichten: das Profil wählen, dann Verbindungen & Geräte → „Moderation“ → „Eigenen Kanal verbinden“. Deine Zugangsdaten musst du dafür nicht noch einmal eintragen.'],
+    ['besser', 'Hast du schon verbunden, bleibt alles, wie es ist: Die Anmeldung gilt für alle Profile, die keinen eigenen Kanal haben.'],
+    ['besser', 'Nach dem „Trennen“ bei Twitch bleibt die Client-ID gespeichert. Zum neuen Verbinden reicht ein Klick.'],
+  ] },
   { version: '2.17.0', datum: '2026-12-31', titel: 'Twitch ohne Zusatzprogramm', punkte: [
     ['neu', 'Alarme und Chat von Twitch kommen auf Wunsch direkt von Twitch, dafür muss kein weiteres Programm laufen. Einschalten unter Verbindungen & Geräte → „Alarme & Chat“. Warst du schon bei Twitch angemeldet, unter „Moderation“ einmal „Trennen“ und dann „Verbinden“ drücken.'],
     ['neu', 'Während du streamst, zeigt das Tablet, ob dein Live bei Twitch und YouTube wirklich zu sehen ist (mit Anmeldung unter „Moderation“).'],
