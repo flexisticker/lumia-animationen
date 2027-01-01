@@ -15,7 +15,7 @@ function setStatus(text, cls) { clearTimeout(statusT); statusEl.textContent = te
 statusEl.onclick = () => statusEl.classList.remove('zeig');
 function jetztZeigen(name) { document.getElementById('jetzt').textContent = name || '–'; }
 const ZU = id => !!window.MM_ZU && window.MM_ZU(id);   // Anlass zu (Studio → Anlässe): Knöpfe verschwinden
-const DURCH = /^(obsszene|fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|effekt|gast|szene)/;
+const DURCH = /^(obsszene|fenster|monitor|bon|glas|logo|licht|chat|streamprint|stopp|favorit|ziel|top|ruhe|dienste|rad|tafel|mitmachen|silvester|clip|startklar|film|quelle|mikro|ton|laut|ueberspringen|discord|werbung|werbequelle|effekt|gast|szene)/;
 // Antwort des Servers anzeigen (label = was passiert ist, hinweis = was dabei fehlt)
 function ergebnis(r, name) { const t = (r && r.label) || name; if (r && r.ok === false) return setStatus('⚠ ' + (r.label || r.fehler || 'Das hat nicht geklappt'), 'err'); setStatus(r && r.hinweis ? '⚠ ' + t + '. ' + r.hinweis : /⚠/.test(t) ? t : '✓ ' + t, (r && r.hinweis) || /⚠|nicht verbunden|nicht gewechselt|gibt es nicht/.test(t) ? 'warn' : 'ok'); }
 async function send(payload, btn) {
@@ -236,7 +236,7 @@ if (window.MM_MUSIK) {
 // Kameras & Fenster: große Kacheln oben rechts, zeigen an, was gerade zu sehen ist
 const fensterBox = document.getElementById('fenster');
 const KAM = { 2: { name: 'Drucker', ico: '🖨️' }, 3: { name: 'Schreibtisch', ico: '🖥️' }, ...(window.MM_KAMERAS || {}) };
-const FENSTER = [[1, 'Spielfenster', '🪟'], [2, KAM[2].name, KAM[2].ico], [3, KAM[3].name, KAM[3].ico], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: ' + KAM[2].name, KAM[2].ico], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['top', 'Top 3', '🏆'], ['discord', 'Discord', '🎧'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
+const FENSTER = [[1, 'Spielfenster', '🪟'], [2, KAM[2].name, KAM[2].ico], [3, KAM[3].name, KAM[3].ico], ['monitor', 'Monitor: Unterstützer', '📺'], ['monitor-drucker', 'Monitor: ' + KAM[2].name, KAM[2].ico], ['logo', 'Logo', '🏷️'], ['chat', 'Chat', '💬'], ['streamprint', 'Bondrucker', '🧾'], ['glas', 'Danke-Glas', '🫙'], ['top', 'Top 3', '🏆'], ['discord', 'Discord', '🎧'], ['werbung:hoch', 'Werbekarte hochkant', '📢'], ['werbung:quer', 'Werbekarte quer', '📢'], ['werbequelle:hoch', 'Werbe-Fenster hochkant', '🪧'], ['werbequelle:quer', 'Werbe-Fenster quer', '🪧'], ['licht', 'Licht (Hue)', '💡'], ['ruhe', 'Ruhe beim Zocken', '🎮'], ['ziel', 'Tagesziel', '🎯'], ['dienste', 'Server-Dienste (Ollama …)', '🧠']].map(([nr, label, ico]) => {
   const b = document.createElement('button'); b.className = 'btn';
   b.innerHTML = '<span class="ico"></span><span></span><span class="zu"></span>'; b.children[0].textContent = ico; b.children[1].textContent = label;
   b.onclick = () => send({ id: typeof nr === 'string' ? nr : nr === 1 ? 'fenster' : 'fenster' + nr, label: label + ' ein/aus' }, b);
@@ -262,6 +262,7 @@ function fensterZeigen(sicht) {
   if (silvUhrKnopf) silvUhrKnopf.classList.toggle('active', !!(sicht && sicht.silvUhr));
   for (const f of FENSTER) {
     if (f.nr === 'licht') f.b.style.display = sicht && sicht.lichtMoeglich ? '' : 'none';
+    if (/^werb/.test(f.nr)) f.b.style.display = sicht && sicht[f.nr + ':da'] ? '' : 'none';
     if (f.nr === 'logo') f.b.style.display = sicht && sicht.logoMoeglich ? '' : 'none';
     if (f.nr === 'streamprint') f.b.style.display = sicht && sicht.streamprintMoeglich ? '' : 'none';
     if (f.nr === 'ziel') { const r = !!(sicht && sicht.ziel); f.b.classList.toggle('active', r); f.b.children[2].textContent = r ? '● an' : 'aus'; continue; }

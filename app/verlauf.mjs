@@ -2,6 +2,12 @@
 // Bei jeder Auslieferung oben eintragen: neue Funktion = mittlere Zahl, nur Fehlerbehebung = letzte Zahl.
 // Texte lesen alle Nutzer: einfache Worte, keine Technik, keine Interna. Punkte: ['neu' | 'besser' | 'behoben', 'Text']
 export const VERLAUF = [
+  { version: '2.19.0', datum: '2027-01-01', titel: 'Werbung einblenden', punkte: [
+    ['neu', 'Werbekarte: Überschrift, Rabatt- oder Empfehlungs-Code, Text und Link mit QR-Code als Karte im Bild. Zu finden unter Einblendungen → „Werbekarte“.'],
+    ['neu', 'Werbe-Fenster: Hast du von einem Werbe-Anbieter eine Browserquelle, reicht die Adresse unter Einblendungen → „Werbe-Fenster“.'],
+    ['neu', 'Beides schaltest du für hochkant und quer einzeln, auch am Tablet und am Stream Deck. Es gilt nur für das gewählte Profil und ist von sich aus überall aus.'],
+    ['neu', 'In der Bildschirm-Ansicht verschiebst du die Werbung, änderst die Größe und lässt sie auf Wunsch nur in festen Abständen erscheinen.'],
+  ] },
   { version: '2.18.0', datum: '2027-01-01', titel: 'Eigener Twitch- und YouTube-Kanal je Profil', punkte: [
     ['neu', 'Streamst du auf zwei Kanälen, kann jetzt jedes Profil seinen eigenen Twitch- und YouTube-Kanal haben. Beim Umschalten des Profils wechseln Moderation, Stream-Titel, die Anzeige „Stream kommt an“ und Alarme direkt von Twitch mit. Einrichten: das Profil wählen, dann Verbindungen & Geräte → „Moderation“ → „Eigenen Kanal verbinden“. Deine Zugangsdaten musst du dafür nicht noch einmal eintragen.'],
     ['besser', 'Hast du schon verbunden, bleibt alles, wie es ist: Die Anmeldung gilt für alle Profile, die keinen eigenen Kanal haben.'],

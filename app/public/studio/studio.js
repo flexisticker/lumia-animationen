@@ -154,6 +154,7 @@ function start(m) {
   fk.push(['monitor', 'monitor', '📺 Monitor: Unterstützer'], ['monitor-drucker', 'monitor-drucker', '📺 Monitor: ' + kam(2).name]);
   if (F.logoMoeglich) fk.push(['logo', 'logo', '🏷️ Logo']);
   fk.push(['chat', 'chat', '💬 Chat']); if (F.streamprintMoeglich) fk.push(['streamprint', 'streamprint', '🧾 Bondrucker']); fk.push(['glas', 'glas', '🫙 Danke-Glas'], ['top', 'top', '🏆 Top 3'], ['discord', 'discord', '🎧 Discord']);
+  for (const [a, l] of [['werbung', '📢 Werbekarte'], ['werbequelle', '🪧 Werbe-Fenster']]) for (const [f, n] of [['hoch', 'hochkant'], ['quer', 'quer']]) if (F[a + ':' + f + ':da']) fk.push([a + ':' + f, a + ':' + f, l + ' ' + n]);
   if (F.lichtMoeglich) fk.push(['licht', 'licht', '💡 Licht folgt dem Stream']);
   fk.push(['ruhe', 'ruhe', '🎮 Ruhe beim Zocken']); if (F.szeneMitMoeglich) fk.push(['obsszene', 'szeneMit', '🎬 OBS-Szene wechselt mit']);
   fk.push(['ziel', 'ziel', '🎯 Tagesziel']);
@@ -724,7 +725,7 @@ function queueSave(bereich, key, value) { if (offenDa() && pendingProfil !== S.p
 async function speichernLos() {
   if (sendet || !offenDa()) return; sendet = true; const p = pending, prof = pendingProfil; pending = {}; let r = null, j = {};
   try { r = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1', 'x-profil': prof }, body: JSON.stringify(p), signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); } catch {} sendet = false;
-  if (r && r.ok) { gespeichert(j.rueck); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); if (offenDa()) speichernLos(); return saveZeigen(); }
+  if (r && r.ok) { gespeichert(j.rueck); if (p.vorne && 'discordAdresse' in p.vorne && $('#dcKarte')) $('#dcKarte').pruefen(); if (p.vorne && $('#werbeKarte') && Object.keys(p.vorne).some(k => /^(werb|wq)/.test(k))) $('#werbeKarte').pruefen(); if (offenDa()) speichernLos(); return saveZeigen(); }
   if (r && r.status >= 400 && r.status < 500) { saveZeigen(); return toast('Nicht gespeichert: ' + (j.fehler || 'Das Programm hat die Änderung abgelehnt.'), 'err'); }
   if (offenDa() && pendingProfil !== prof) { saveZeigen(); return toast('Nicht gespeichert: Die Verbindung war weg, als das Profil umgeschaltet wurde. Bitte die letzte Änderung wiederholen.', 'err'); } pendingProfil = prof;
   for (const [b, w] of Object.entries(p)) pending[b] = { ...w, ...(pending[b] || {}) };   // Neueres gewinnt
@@ -869,9 +870,9 @@ function settingsPage(bereich) {
   if (anZu().reiter.includes(cur)) m.append(h('div', { class: 'card info', id: 'anlass-zu' }, h('span', { style: 'flex:1' }, 'Dieser Anlass ist gerade zu. Was du hier einstellst, wirkt erst, wenn er wieder offen ist.'), h('button', { class: 'b', onclick: () => go('anlaesse') }, 'Anlässe')));
   if (K.ziel[2]) m.append(h('div', { class: 'tabs format' }, ...[[K.ziel[1], '📱 Hochkant (TikTok)'], [K.ziel[2], '🖥️ Quer (Twitch)']].map(([t, l]) => h('button', { class: t === cur ? 'on' : '', 'data-tab': t, onclick: () => go(bereich, t) }, l))));
   let fields = Object.entries(schema).filter(([k, f]) => k !== 'bereich' && !VERSTECKT(bereich, k) && (!cur || !f.visibleIf || [].concat(f.visibleIf.equals).includes(cur))).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
-  const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
+  const mitLage = bereich === 'vorne' ? Object.entries(schema).some(([k, f]) => LAGE_FELD.test(k) && f.visibleIf && [].concat(f.visibleIf.equals).includes(cur)) || /^(glas|topq?|discord|werbung|werbequelle|zielq?|streamprintq?|name|szenen)$/.test(cur) : bereich === 'hinten' && /^(f[123]q?|mon)$/.test(cur);
   if (mitLage) kopf.append(h('button', { class: 'b', title: 'Mit der Maus schieben, drehen und vergrößern', onclick: () => ansichtZu(cur) }, '📐 Im Bild verschieben'));
-  if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte()); if (bereich === 'vorne') { const pz = probenZeile(cur); if (pz) m.append(pz); }
+  if (bereich === 'vorne' && cur === 'discord') m.append(discordKarte()); if (bereich === 'vorne' && /^werb/.test(cur)) m.append(werbeKarte(cur)); if (bereich === 'vorne') { const pz = probenZeile(cur); if (pz) m.append(pz); }
   if (bereich === 'aktion') m.append(h('div', { class: 'card', id: 'tablet-adresse' }, h('h2', { style: 'margin-top:0' }, 'So kommt die Steuerung aufs Tablet'), tabletKarte()), ablaufKarte());
   // Warnung: Reiter für ein Format, für das gerade keine Quelle verbunden ist (häufigster Grund für „es ändert sich nichts“)
   if (bereich === 'hinten' && /^f[123]q?$/.test(page.tab[bereich] || '')) {
@@ -1391,13 +1392,28 @@ function discordKarte() {
   };
   k.pruefen = pruefen; setTimeout(pruefen, 0); return k;
 }
-var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top|discord)Q?(X|Y|Groesse))$/;
+// Werbung: Schalter je Format, gilt nur für dieses Profil
+function werbeKarte(art) {
+  const k = h('div', { class: 'card info', id: 'werbeKarte' }), quelle = art === 'werbequelle', name = quelle ? 'Werbe-Fenster' : 'Werbekarte', adr = f => String((f === 'quer' && S.vorne.wqQUrl) || S.vorne.wqUrl || '');
+  const malen = async frisch => {
+    if (frisch) { if (offenDa()) await speichernLos(); S.fensterSicht = (await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()).catch(() => S)).fensterSicht; } if (frisch && !k.isConnected) return; const F = S.fensterSicht || {}, da = F[art + ':hoch:da'] || F[art + ':quer:da'];
+    k.replaceChildren(h('b', {}, name + ' im Stream zeigen' + ((S.profile || []).length > 1 ? ' (nur im Profil ' + S.kanal + ')' : '')), h('div', { class: 'row' }, ...[['hoch', '📱 Hochkant (TikTok)'], ['quer', '🖥️ Quer (Twitch, YouTube)']].map(([f, l]) => { const an = !!F[art + ':' + f]; return h('button', { class: 'b schalter' + (an ? ' an' : ''), 'data-werbung': f, 'aria-pressed': String(an), onclick: async () => { if (offenDa()) await speichernLos(); const r = await post('/api/aktion', { id: art + ':' + f }).then(x => x.json()).catch(() => ({})); toast(r.label || 'Hat nicht geklappt', r.label ? '' : 'err'); malen(true); } }, l, h('small', {}, an ? 'an' : 'aus')); })),
+      da ? '' : h('p', { class: 'warntext' }, quelle ? (adr('hoch') ? 'Diese Adresse geht nicht. Sie muss mit https:// beginnen und im Internet liegen.' : 'Trag unten zuerst die Adresse ein, die dir der Werbe-Anbieter für die Browserquelle gegeben hat.') : S.vorne.werbLink ? 'Der Link geht so nicht. Richtig ist zum Beispiel shop.de/?ref=micha.' : 'Trag unten zuerst Überschrift, Code oder Link ein.'),
+      !quelle && da && S.vorne.werbLink && !F['werbung:link'] ? h('p', { class: 'warntext' }, 'Der Link geht so nicht und wird weggelassen. Richtig ist zum Beispiel shop.de/?ref=micha.') : '',
+      !quelle && F['werbung:link'] && !F['werbung:qr'] ? h('p', { class: 'hint' }, 'Der Link ist zu lang für den QR-Code (höchstens 106 Zeichen). Nimm einen Kurzlink.') : '',
+      h('p', { class: 'hint' }, 'Von sich aus ist Werbung überall aus. Schickst du dasselbe Querbild gleichzeitig an Twitch und YouTube, ist sie auf beiden zu sehen. Nur alle paar Minuten zeigen: Bildschirm-Ansicht → ' + name + ' → „Wann: in festem Abstand“.'),
+      quelle ? h('details', {}, h('summary', {}, 'Es ist nichts zu sehen?'), h('ul', {}, h('li', {}, 'Viele Anbieter zeigen nur etwas, wenn gerade eine Kampagne läuft. Oft gibt es auf ihrer Seite einen Test-Knopf.'), h('li', {}, 'Manche Anbieter verbieten, dass ihre Quelle in einem anderen Programm steckt. Dann füge sie in OBS als eigene Browserquelle ein.'), h('li', {}, 'Lies nach, ob der Anbieter verlangt, dass die Quelle dauernd an ist. Dann nicht in Abständen zeigen.'))) : '');
+  };
+  k.pruefen = () => malen(true); malen(); setTimeout(() => malen(true), 0); return k;
+}
+var LAGE_FELD = /^(name(Q?X|QY|Position|Q?Groesse)|likeTagQ?(X|Y|Groesse)|szeneQ?(X|Y|Groesse)|zielQ?(X|Y|Breite|Groesse)|logo(X|Y|Groesse)|banner(Groesse|Abstand)|chat(X|Y|Breite|Hoehe)|spQ?(X|Y|Breite|Hoehe)|spQEigen|wunschQ?[XY]|abspannQ?Y|(rad|tafel|silv|top|discord|werb|wq)Q?(X|Y|Groesse))$/;
+const LIVE_AUS = { werb: 'werbung', wq: 'werbequelle' };   // ausgeschaltete Werbung liegt in der Ansicht nicht im Weg
 const AN = { format: 'hoch', szene: '', wahl: '', zu: { hoch: null, quer: null }, zurueck: [], einrasten: true, eckenEinzeln: true, zusammen: true, kette: { hoch: [], quer: [] } };
 try { const k = JSON.parse(localStorage.anKette || '{}'); AN.zusammen = k.zusammen !== false; for (const f of ['hoch', 'quer']) if (Array.isArray(k[f])) AN.kette[f] = k[f].map(String).slice(0, 30); } catch {}
 // Bildschirm-Ansicht mit einem bestimmten Teil öffnen; Reiter der Einstellungen („f2q“, „zielq“) → Format + Teil
 function ansichtZu(tab, formatLassen) {
   const t = String(tab || ''), quer = /^(f[123]|ziel|top|streamprint)q$/.test(t), id = quer ? t.slice(0, -1) : t; if (!formatLassen && /^(f[123]|ziel|top|streamprint)q?$/.test(t)) AN.format = quer ? 'quer' : 'hoch';
-  AN.wahl = { banner: S.vorne.logoBild ? 'logo' : 'banner', streamprint: 'sp', szenen: 'szene', likes: 'like' }[id] || id; AN.zeigen = true; AN.szene = ''; AN.zurueck = []; go('ansicht');
+  AN.wahl = { banner: S.vorne.logoBild ? 'logo' : 'banner', streamprint: 'sp', werbung: 'werb', werbequelle: 'wq', szenen: 'szene', likes: 'like' }[id] || id; AN.zeigen = true; AN.szene = ''; AN.zurueck = []; go('ansicht');
 }
 const anKetteMerken = () => { try { localStorage.anKette = JSON.stringify({ ...AN.kette, zusammen: AN.zusammen }); } catch {} };
 // Rechteck (0,0,w,h) auf vier Ecken abbilden, gleiche Rechnung wie im Hintergrund-Overlay
@@ -1538,11 +1554,11 @@ function ansichtPage(m) {
   }
 
   // Ein/Aus im Stream, immer hochkant und quer zusammen: [Knopf wie am Tablet, Zustand, möglich?] oder eine Einstellung
-  const LIVE = { logo: ['logo', 'logo', 'logoMoeglich'], ziel: ['ziel', 'ziel'], chat: ['chat', 'chat'], sp: ['streamprint', 'streamprint'], glas: ['glas', 'glas'], top: ['top', 'top'], discord: ['discord', 'discord', 'discordMoeglich'], f1: ['fenster', 1], f2: ['fenster2', 2], f3: ['fenster3', 3], mon: ['monitor', 'monitor'], silv: ['silvester:uhr', 'silvUhr'] };
+  const LIVE = { logo: ['logo', 'logo', 'logoMoeglich'], ziel: ['ziel', 'ziel'], chat: ['chat', 'chat'], sp: ['streamprint', 'streamprint'], glas: ['glas', 'glas'], top: ['top', 'top'], discord: ['discord', 'discord', 'discordMoeglich'], ...Object.fromEntries([['werb', 'werbung'], ['wq', 'werbequelle']].map(([id, a]) => [id, [a + ':' + AN.format, a + ':' + AN.format, a + ':' + AN.format + ':da']])), f1: ['fenster', 1], f2: ['fenster2', 2], f3: ['fenster3', 3], mon: ['monitor', 'monitor'], silv: ['silvester:uhr', 'silvUhr'] };
   const LIVE_FELD = { banner: S.vorne.logoBild ? 'logoSlogans' : 'bannerAn', name: 'nameAn' };
   function liveKnopf(x, id) {
     const F = S.fensterSicht || {}, L = LIVE[x.id], feld = LIVE_FELD[x.id]; if (!feld && (!L || (L[2] && !F[L[2]]))) return null; const an = feld ? S.vorne[feld] !== false : !!F[L[1]];
-    return h('button', { class: 'ea' + (an ? ' an' : ''), ...(id ? { id } : {}), role: 'switch', 'aria-checked': String(an), 'aria-label': x.name + ' im Stream', title: (an ? 'Ausschalten' : 'Einschalten') + ' im Stream, hochkant und quer', onclick: async e => {
+    return h('button', { class: 'ea' + (an ? ' an' : ''), ...(id ? { id } : {}), role: 'switch', 'aria-checked': String(an), 'aria-label': x.name + ' im Stream', title: (an ? 'Ausschalten' : 'Einschalten') + (['werb', 'wq'].includes(x.id) ? ' im Stream, nur ' + (AN.format === 'quer' ? 'quer' : 'hochkant') : ' im Stream, hochkant und quer'), onclick: async e => {
       e.stopPropagation(); e.currentTarget.disabled = true; if (feld) queueSave('vorne', feld, !an); else await schalten(L[0], x.name);
       if (!feld) S.fensterSicht = (await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json()).catch(() => S)).fensterSicht; const jetzt = feld ? !an : !!S.fensterSicht[L[1]]; if (buehne.isConnected && jetzt !== offen(x.id)) umschalten(x.id, jetzt, true); else if (buehne.isConnected) { listeZeigen(); detailZeigen(); } } }, an ? 'an' : 'aus');
   }
@@ -1551,7 +1567,7 @@ function ansichtPage(m) {
     const zeile = x => { const an = offen(x.id), auge = h('button', { class: 'an-auge', 'aria-label': x.name + (an ? ' hier ausblenden' : ' hier zeigen'), title: 'Nur in dieser Ansicht ein-/ausblenden', ...(istS(x.id) && !schildHat(x.id) ? { disabled: '' } : {}), onclick: e => { e.stopPropagation(); umschalten(x.id, !an); } }, an ? '👁' : '–'), kn = AN.kette[AN.format].includes(x.id), kette = h('button', { class: 'an-kette' + (kn ? ' an' : ''), 'aria-pressed': String(kn), 'aria-label': x.name + (kn ? ' nicht mehr verbinden' : ' mit anderen verbinden'), title: 'Verbundene Teile (🔗) bewegen sich zusammen', onclick: e => { e.stopPropagation(); const K = AN.kette[AN.format]; if (kn) K.splice(K.indexOf(x.id), 1); else K.push(x.id); anKetteMerken(); alleZeichnen(); listeZeigen(); } }, '🔗');
       return h('div', { class: 'an-zeile' + (x.id === AN.wahl ? ' on' : '') + (an ? '' : ' zu') }, h('button', { class: 'an-name', onclick: () => { if (!offen(x.id)) umschalten(x.id, true); waehlen(x.id); } }, x.ico + ' ' + x.name + (istS(x.id) && !schildHat(x.id) ? ' (kein Text)' : '')), liveKnopf(x), kette, auge); };
     const t = (n, l) => (l.length ? [h('h3', {}, n), ...l.map(zeile)] : []);
-    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id) && !istS(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Kameras & Fenster', liste.filter(x => istF(x.id) || istS(x.id))), h('p', { class: 'hint' }, '🔗 an zwei oder mehr Teilen: Schieben und Eckengriffe gelten für alle verbundenen. Oben mit einem Häkchen abschaltbar.'), h('p', { class: 'hint' }, '„an/aus“ schaltet im Stream, immer für hochkant und quer zusammen. Das Auge blendet nur hier in der Ansicht aus.'));
+    auswahl.replaceChildren(...t('Einblendungen', liste.filter(x => !x.selten && !istF(x.id) && !istS(x.id))), ...t('Nur manchmal zu sehen', liste.filter(x => x.selten)), ...t('Kameras & Fenster', liste.filter(x => istF(x.id) || istS(x.id))), h('p', { class: 'hint' }, '🔗 an zwei oder mehr Teilen: Schieben und Eckengriffe gelten für alle verbundenen. Oben mit einem Häkchen abschaltbar.'), h('p', { class: 'hint' }, '„an/aus“ schaltet im Stream, immer für hochkant und quer zusammen (Werbung nur im Format, das du gerade siehst). Das Auge blendet nur hier in der Ansicht aus.'));
   }
   function umschalten(id, an, bleibt) { AN.zu[AN.format][istS(id) ? fZu(id) : id] = !an; if (!istF(id) && !istS(id)) api.zeige(id, an); if (!an && !bleibt && (AN.wahl === id || (istF(id) && AN.wahl === 's' + id[1]) || (istS(id) && AN.wahl === fZu(id)))) AN.wahl = ''; alleZeichnen(); listeZeigen(); detailZeigen(); }
   function detailZeigen() {
@@ -1617,7 +1633,7 @@ function ansichtPage(m) {
 
   AN.melden = () => { if (buehne.isConnected && api && !zug) { listeZeigen(); detailZeigen(); } };
   rahmen.onload = () => { const warte = (n = 0) => { if (!rahmen.isConnected) return; const a = rahmen.contentWindow && rahmen.contentWindow.MM_ANSICHT; HI = (hinter.contentWindow && hinter.contentWindow.MM_HINTEN) || null; if (!a || !HI) return n > 60 ? toast('Ansicht konnte nicht laden', 'warn') : setTimeout(warte, 100, n + 1);
-    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER().flatMap(([id, name, ico]) => [{ id, name, ico }, ...(id === 'mon' ? [] : [{ id: 's' + id[1], name: 'Schild: ' + name, ico: '🪧' }])])]; HI.spiel(sp.id ? sp : null); AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])])); if (AN.zeigen) { AN.zeigen = false; const id = AN.wahl; if (!liste.some(x => x.id === id)) AN.wahl = ''; else AN.zu[AN.format][id] = false; }
+    api = a; liste = [...a.liste().filter(x => x.da), ...AN_FENSTER().flatMap(([id, name, ico]) => [{ id, name, ico }, ...(id === 'mon' ? [] : [{ id: 's' + id[1], name: 'Schild: ' + name, ico: '🪧' }])])]; HI.spiel(sp.id ? sp : null); AN.zu[AN.format] ||= Object.fromEntries(liste.map(x => [x.id, !!x.selten || x.id === 'mon' || (LIVE_AUS[x.id] && !(S.fensterSicht || {})[LIVE_AUS[x.id] + ':' + AN.format]) || (istF(x.id) && !(S.fensterSicht || {})[x.id[1]])])); if (AN.zeigen) { AN.zeigen = false; const id = AN.wahl; if (!liste.some(x => x.id === id)) AN.wahl = ''; else AN.zu[AN.format][id] = false; }
     for (const x of a.liste()) a.zeige(x.id, x.da && offen(x.id)); griffe.replaceChildren();
     for (const x of liste) {
       const b = h('div', { class: 'an-box' + (istF(x.id) ? ' fenster' : '') }, h('span', { class: 'an-schild' }, x.ico + ' ' + x.name)); b.dataset.id = x.id; if (x.id === 'mon') { const n = 'http://www.w3.org/2000/svg', v = document.createElementNS(n, 'svg'); v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('class', 'an-vier'); v.append(document.createElementNS(n, 'polygon')); b.classList.add('vier'); b.prepend(v, h('div', { class: 'an-probe' }, '🏆 Danke an euch!', h('br'), 'Anna · 5× Rose', h('br'), 'Ben · 100 Bits')); } b.addEventListener('pointerdown', e => start(e, x.id, 'schieben'));

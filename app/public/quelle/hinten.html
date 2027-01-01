@@ -135,6 +135,7 @@ body.leicht .frame, body.leicht .frame-glow { animation: none; }
       for (const k of ['ansage', 'ton', 'laut', 'ablauf', 'reihe']) es.addEventListener(k, e => emit(k, JSON.parse(e.data)));
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).discord; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'discord', stand: t }) }); });
+      es.addEventListener('hallo', e => { const t = JSON.parse(e.data).werbung; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'werbung', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));

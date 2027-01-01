@@ -3,7 +3,7 @@
 export const HOECHSTENS = 10, KORB_TAGE = 30;
 // ganz im Profil
 export const EIGEN = ['lagen', 'auftritt', 'szenenLagen', 'kameras', 'kamerasNeutral', 'spiele', 'kategorien', 'spieleVorgaben', 'favoriten', 'spiel', 'modus', 'letztesMitFenster', 'musik', 'atmo', 'fenster', 'spielVorher', 'monitor', 'zwang',
-  'logoAus', 'ruheAus', 'fensterRegeln', 'rang', 'discord', 'filmWeg', 'tts', 'glas', 'ziel', 'likes', 'top', 'chatTag', 'zuMarken', 'letzte', 'monLeer', 'bonLeer', 'rad', 'anlaesse'];
+  'logoAus', 'ruheAus', 'fensterRegeln', 'rang', 'discord', 'werbung', 'filmWeg', 'tts', 'glas', 'ziel', 'likes', 'top', 'chatTag', 'zuMarken', 'letzte', 'monLeer', 'bonLeer', 'rad', 'anlaesse'];
 // nur diese Felder im Profil, der Rest gemeinsam
 export const TEILS = { hue: ['effekte', 'grund', 'helligkeit', 'uebergang', 'alerts', 'likes', 'szenen'], silvester: ['uhr'] };
 // für alle Profile gemeinsam: Verbindungen, Technik, Verwaltung
@@ -23,7 +23,7 @@ export function auspacken(s, p) {
   for (const [o, felder] of Object.entries(TEILS)) { s[o] ||= {}; for (const f of felder) if ((p[o] || {})[f] === undefined) delete s[o][f]; else s[o][f] = kopie(p[o][f]); }
 }
 /** Zählerstände des Streams weglassen (Duplikat fängt bei null an) */
-export function ohneZaehler(p) { const q = kopie(p); for (const k of ['likes', 'top', 'chatTag', 'zuMarken', 'letzte', 'monLeer', 'bonLeer', 'rad']) delete q[k];
+export function ohneZaehler(p) { const q = kopie(p); for (const k of ['likes', 'top', 'chatTag', 'zuMarken', 'letzte', 'monLeer', 'bonLeer', 'rad', 'werbung']) delete q[k];
   if (q.ziel) q.ziel = { werte: {}, stufen: {}, letzt: 0, aus: q.ziel.aus ?? null }; if (q.glas) q.glas = { an: !!q.glas.an }; return q; }
 /** Namen in Texten ersetzen (Umbenennen, Duplizieren), nur in Feldern mit Kanal-Texten */
 export function nameErsetzen(werte, alt, neu, istText) { for (const [k, v] of Object.entries(werte || {})) if (istText(k) && k !== 'logoBild' && typeof v === 'string' && alt) werte[k] = v.replaceAll(alt, () => neu); }

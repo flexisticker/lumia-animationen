@@ -37,6 +37,10 @@ const THEMEN = {
       { ziel: ['vorne', 'streamprint', 'streamprintq'], ico: '🧾', name: 'Bondrucker', text: 'Jede Unterstützung kommt als Kassenzettel.', knopf: ['streamprint', 'streamprint'], wort: 'streamprint zettel drucker' },
       { ziel: ['vorne', 'discord'], ico: '🎧', name: 'Discord', text: 'Adresse, QR-Code und Mitgliederzahl.', knopf: ['discord', 'discord'], wort: 'qr einladung' },
     ]],
+    ['Werbung', [
+      { ziel: ['vorne', 'werbung'], ico: '📢', name: 'Werbekarte', text: 'Rabatt- oder Empfehlungs-Code, Text, Link und QR-Code. Hochkant und quer einzeln.', wort: 'werbung referral code rabatt gutschein affiliate sponsor partner anzeige' },
+      { ziel: ['vorne', 'werbequelle'], ico: '🪧', name: 'Werbe-Fenster', text: 'Browserquelle eines Werbe-Anbieters einblenden. Hochkant und quer einzeln.', wort: 'werbung browserquelle sponsor banner anzeige werbeeinblendung' },
+    ]],
     ['Auf Knopfdruck', [
       { ziel: ['vorne', 'szenen'], ico: '📣', name: 'Ansagen', text: 'Startet gleich, Pause, BRB, Technik, Ende – Texte, Sounds, Videos.', wort: 'szenen brb pause countdown start ende' },
       { ziel: ['vorne', 'abspann'], ico: '🎬', name: 'Abspann', text: 'Namen aller Unterstützer am Ende des Streams.', an: 'abspannAn', wort: 'credits' },
@@ -115,6 +119,7 @@ const GRUPPEN = [
   [/^topTitel_/, 'Überschriften'], [/^topQ?_mit_/, 'Im Wechsel mit anderen Einblendungen'],
   [/^tafel(Tiktok|Twitch|Youtube)$/, 'Eigene Zeilen'], [/^(rad|licht)(Chat|Befehl|Sperre)/, 'Per Chat auslösen'], [/^mit(Tiktok|Twitch|Youtube)$/, 'Auslöser als Text'], [/^silv(Rad|Orakel)/, 'Glücksrad & Orakel'],
   [/^discordQ/, 'Quer (Twitch)', true], [/^discord(An|Art|Qr)$/, 'Hochkant (TikTok)', true],
+  [/^(werb|wq)Q/, 'Quer (Twitch, YouTube)', true], [/^(werb(Art|Qr)|wq(PxB|PxH|Breite))$/, 'Hochkant (TikTok)', true],
   [/^gaeste/, 'Zuschauerliste zum Grüßen'], [/^(effekte|youtube|mitmachen|spiele)An$/, 'Diese Bereiche zeigt das Tablet', true],
 ];
 const gruppeVon = key => GRUPPEN.find(([re]) => re.test(key)) || null;

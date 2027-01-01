@@ -323,6 +323,12 @@ body.quer .discord { font-size: calc(2.5vh * var(--dcS, 1)); }
 .discord.art-leiste { padding: .4em .9em .4em .45em; border-radius: 3em; } .art-leiste .dc-logo { width: 2em; height: 2em; border-radius: 50%; } .art-leiste .dc-text { flex-direction: row; align-items: baseline; gap: .6em; flex-wrap: wrap; } .art-leiste .dc-adresse { font-size: 1.12em; }
 .discord.art-qr { flex-direction: column; padding: .6em; gap: .4em; } .art-qr .dc-logo, .art-qr .dc-text b, .art-qr .dc-text small { display: none; } .art-qr .dc-adresse { font-size: .95em; } .art-qr .dc-qr { order: -1; width: 9em; height: 9em; }
 
+.werb .dc-hinweis { font-size: .62em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; } .werb .dc-code { font-size: 1.9em; font-weight: 900; letter-spacing: .05em; line-height: 1.1; overflow-wrap: anywhere; color: #fff; } .werb .dc-link { font-size: .95em; font-weight: 700; overflow-wrap: anywhere; } .werb { padding: .75em 1.1em; }
+.werb.art-leiste { padding: .5em 1.2em; } .werb.art-leiste .dc-code { font-size: 1.25em; }
+.wq { position: fixed; z-index: 3; left: var(--wqX, 50%); top: var(--wqY, 50%); translate: -50% -50%; width: var(--wqB, 50vw); aspect-ratio: var(--wqV, 1); overflow: hidden; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.wq iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; } .wq .wq-muster { position: absolute; inset: 0; box-sizing: border-box; border: .3vh dashed #fff9; background: #0006; display: grid; place-items: center; color: #fff; font-size: 2.4vh; font-weight: 700; text-align: center; }
+.wq.show { opacity: 1; } body:has(.tafel.show, .rad.show) .wq, body.mit-abspann .wq { opacity: 0; } body.ansicht .wq.show { opacity: 1; }
+
 .glas { position: fixed; z-index: 2; left: var(--glX, 80%); top: var(--glY, 85%); translate: -50% -50%; width: 16vh; height: 23vh; opacity: 0; transition: opacity .6s; pointer-events: none; }
 body.quer .glas { width: 21vh; height: 30.2vh; }
 .glas.show { opacity: 1; }
@@ -351,6 +357,8 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
 <div id="tafel" class="tafel"></div>
 <div id="top" class="top"></div>
 <div id="discord" class="discord"></div>
+<div id="werb" class="discord werb"></div>
+<div id="wq" class="wq"></div>
 <div id="orakel" class="orakel"></div>
 <div id="silv" class="silv"><i class="silv-blitz"></i><div class="silv-uhr"></div><div class="silv-mitte"></div></div>
 <div id="abspann" class="abspann"><div class="ab-titel"></div><div class="ab-fenster"><div class="ab-liste"></div></div></div>
@@ -420,6 +428,7 @@ body.quer .glas { width: 21vh; height: 30.2vh; }
       for (const k of ['ansage', 'ton', 'laut', 'ablauf', 'reihe']) es.addEventListener(k, e => emit(k, JSON.parse(e.data)));
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).top; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'top', stand: t }) }); });
       es.addEventListener('hallo', e => { const t = JSON.parse(e.data).discord; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'discord', stand: t }) }); });
+      es.addEventListener('hallo', e => { const t = JSON.parse(e.data).werbung; if (t) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'werbung', stand: t }) }); });
       es.addEventListener('hallo', e => { const g = JSON.parse(e.data).glas; if (g) emit('overlaycontent', { content: 'extra:' + JSON.stringify({ typ: 'glas', stand: g }) }); });
       es.addEventListener('lage', e => { const d = JSON.parse(e.data); if (d.lagen) window.MM_LAGEN = d.lagen; if (d.auftritt) { window.MM_AUFTRITT = d.auftritt; return emit('auftritt'); } if (d.werte) Object.assign(Overlay.data, d.werte); emit('lage'); });
       es.addEventListener('extra', e => emit('overlaycontent', { content: 'extra:' + e.data }));
@@ -1445,7 +1454,7 @@ function extraZeigen(x) {
   if (x.typ === 'wunschaus') { wunschBox.classList.remove('show'); clearInterval(wunschUhr); return; }
   if (x.typ === 'glas') return glasNeu(x);
   if (x.typ === 'top') return topNeu(x);
-  if (x.typ === 'discord') return discordNeu(x.stand);
+  if (x.typ === 'discord') return discordNeu(x.stand); if (x.typ === 'werbung') return werbungNeu(x.stand);
   if (x.typ === 'bonleer') { bonReihe.length = 0; bonRolle.replaceChildren(); return; }
   if (x.typ === 'bon') return bonDrucken(x.bon);
   if (x.typ === 'rad') return radZeigen(x);
@@ -1735,6 +1744,36 @@ function discordNeu(st) {
   dcPlatz(); requestAnimationFrame(() => dcBox.classList.add('show'));
 }
 
+// ---------- Werbung: Karte (Text, Code, Link) und Werbe-Browserquelle; der Server sagt je Format, was an ist ----------
+var wbBox = document.getElementById('werb'), wqBox = document.getElementById('wq'), wqRahmen = null, wqTimer = null;
+const wbD = (k, d) => D[(FORMAT === 'quer' ? 'werbQ' : 'werb') + k] ?? d, wqD = (k, d) => D[(FORMAT === 'quer' ? 'wqQ' : 'wq') + k] ?? d, wbMitte = [50, 50];
+const wqPx = [Math.max(50, Math.min(4096, num(wqD('PxB'), 1920))), Math.max(50, Math.min(4096, num(wqD('PxH'), 1080)))];
+wbBox.style.setProperty('--dcS', String(num(wbD('Groesse'), 100) / 100)); wbBox.style.setProperty('--dcF', /^#[0-9a-f]{3,8}$/i.test(D.werbFarbe || '') ? D.werbFarbe : '#e0457b');
+wqBox.style.setProperty('--wqX', num(wqD('X'), 50) + '%'); wqBox.style.setProperty('--wqY', num(wqD('Y'), 50) + '%'); wqBox.style.setProperty('--wqV', wqPx[0] + ' / ' + wqPx[1]);
+function wqPlatz() {   // nie höher oder breiter als das Bild, Seitenverhältnis wie vom Anbieter
+  const b = Math.min(innerWidth * num(wqD('Breite'), 100) / 100, innerHeight * wqPx[0] / wqPx[1]) * num(wqD('Groesse'), 100) / 100; wqBox.style.setProperty('--wqB', b + 'px'); if (wqRahmen) wqRahmen.style.transform = 'scale(' + b / wqPx[0] + ')';
+}
+function wbPlatz() {
+  const q = FORMAT === 'quer'; [[num(wbD('X'), q ? 82 : 50), wbBox.offsetWidth / innerWidth], [num(wbD('Y'), q ? 89 : 80), wbBox.offsetHeight / innerHeight]].forEach(([m, g], i) => { const h = Math.min(50, g * 50 + 1.5); wbMitte[i] = Math.max(h, Math.min(100 - h, m)); });
+  wbBox.style.setProperty('--dcX', wbMitte[0] + '%'); wbBox.style.setProperty('--dcY', wbMitte[1] + '%'); if (LAGEN && LAGEN.werb.huelle) lageAnwenden('werb');
+}
+addEventListener('resize', () => { wbPlatz(); wqPlatz(); }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(wbPlatz);
+function werbungNeu(st) {
+  const an = !!(st && st.karte && st.karte[FORMAT]), t = k => String(D[k] || '').trim(), kl = st && st.quelle && st.quelle[FORMAT] && /^https:\/\//.test((st.url || {})[FORMAT] || '') ? st.url[FORMAT] : '';
+  if (!an) wbBox.classList.remove('show'); else {
+    const art = wbD('Art', 'karte'), x = el('div', 'dc-text'); if (t('werbHinweis')) x.append(el('span', 'dc-hinweis', t('werbHinweis'))); if (t('werbTitel')) x.append(el('b', '', t('werbTitel'))); if (t('werbCode')) x.append(el('span', 'dc-code', t('werbCode')));
+    if (t('werbText') && art !== 'leiste') x.append(el('small', '', t('werbText'))); if (st.link && D.werbLinkZeigen !== false) x.append(el('span', 'dc-link', st.link));
+    wbBox.className = 'discord werb art-' + (['karte', 'stapel', 'leiste'].includes(art) ? art : 'karte') + (wbBox.classList.contains('show') ? ' show' : ''); wbBox.replaceChildren(x);
+    if (Array.isArray(st.qr) && art !== 'leiste' && wbD('Qr', FORMAT === 'quer')) { const n = st.qr.length, b = el('div', 'dc-qr'); b.append(svgPfad(st.qr.map((r, y) => [...r].map((c, i) => (c === '1' ? `M${i + 3} ${y + 3}h1v1h-1z` : '')).join('')).join(''), `0 0 ${n + 6} ${n + 6}`, '')); wbBox.append(b); }
+    wbPlatz(); requestAnimationFrame(() => wbBox.classList.add('show'));
+  }
+  // Fremde Seite: abgeschottet (kein Zugriff auf uns, keine Fenster, keine Weiterleitung) und nur geladen, solange sie an ist
+  clearTimeout(wqTimer); if (!kl) { wqBox.classList.remove('show'); wqTimer = setTimeout(() => { wqBox.replaceChildren(); wqRahmen = null; }, 900); return; }
+  if (!wqRahmen || wqRahmen.dataset.url !== kl) { const f = wqRahmen = document.createElement('iframe'); f.dataset.url = kl; f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); f.referrerPolicy = 'no-referrer'; f.allow = 'autoplay'; f.style.width = wqPx[0] + 'px'; f.style.height = wqPx[1] + 'px'; f.src = kl; wqBox.replaceChildren(f); }
+  wqPlatz(); requestAnimationFrame(() => wqBox.classList.add('show'));
+}
+wqPlatz();
+
 // ---------- Lage aus der Bildschirm-Ansicht (Studio): Mitte in %, Größe, Drehung; ohne Eintrag gelten die Standardwerte ----------
 function lageVon(id) { return ((window.MM_LAGEN || {})[FORMAT] || {})[id] || null; }
 const lgn = (h, q, d) => num(FORMAT === 'quer' ? D[q] : D[h], d), qq = FORMAT === 'quer';
@@ -1749,6 +1788,8 @@ var LAGEN = {
   glas: { name: 'Danke-Glas', ico: '🫙', el: '#glas', mess: '#glas', anker: () => [qq ? 68 : 80, qq ? 78 : 85], nach: () => glasMalen() },
   top: { name: 'Top 3 (Unterstützer, Liker …)', ico: '🏆', el: '#top', mess: '#top', kasten: 'bh', anker: () => [num(topD('X'), qq ? 14 : 74), num(topD('Y'), qq ? 28 : 34)], nach: () => topGroesse() },
   discord: { name: 'Discord', ico: '🎧', el: '#discord', mess: '#discord', anker: () => dcMitte },
+  werb: { name: 'Werbekarte', ico: '📢', el: '#werb', mess: '#werb', anker: () => wbMitte },
+  wq: { name: 'Werbe-Fenster', ico: '🪧', el: '#wq', mess: '#wq', anker: () => [num(wqD('X'), 50), num(wqD('Y'), 50)] },
   szene: { name: 'Ansagen (Pause, BRB …)', ico: '📣', el: '.scene-box', mess: '.scene-box', selten: 1, anker: () => [lgn('szeneX', 'szeneQX', 50), lgn('szeneY', 'szeneQY', 50)] },
   tafel: { name: 'Infotafel', ico: 'ℹ️', el: '#tafel', mess: '#tafel', selten: 1, anker: () => [num(D[qq ? 'tafelQX' : 'tafelX'], 50), num(D[qq ? 'tafelQY' : 'tafelY'], 50)] },
   rad: { name: 'Glücksrad', ico: '🎡', el: '#rad', mess: '#rad', selten: 1, anker: () => [num(D[qq ? 'radQX' : 'radX'], 50), num(D[qq ? 'radQY' : 'radY'], 50)] },
@@ -1789,7 +1830,7 @@ function aufWecken(id) { if (!IN_ANSICHT && aufVon(id).alle && LAGEN[id].huelle.
 function aufAlle() { for (const id of Object.keys(LAGEN)) { const n = JSON.stringify(aufVon(id)); if (LAGEN[id].aufStand === n) continue; LAGEN[id].aufStand = n; aufTempo(id); aufTakt(id); } }
 if (!IN_ANSICHT) {
   aufAlle(); if (window.Overlay) Overlay.on('auftritt', aufAlle);
-  for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', discord: '#discord', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
+  for (const [id, wahl] of Object.entries({ chat: '#chat', sp: '#sp', ziel: '#ziel', glas: '#glas', top: '#top', discord: '#discord', werb: '#werb', wq: '#wq', like: '.liketag', szene: '#scene', tafel: '#tafel', rad: '#rad', wunsch: '#wunsch', abspann: '#abspann', orakel: '#orakel' })) {
     const e = document.querySelector(wahl); if (!e) continue; let da = e.classList.contains('show'); if (da) einfahren(id, true, aufVon(id).art);
     new MutationObserver(() => { const n = e.classList.contains('show'); if (n === da) return; da = n; if (n && aufVon(id).alle) { LAGEN[id].huelle.classList.add('zeitweg'); aufTakt(id); } else if (!LAGEN[id].huelle.classList.contains('zeitweg')) einfahren(id, n, aufVon(id).art); }).observe(e, { attributes: true, attributeFilter: ['class'] });
   }
@@ -1808,6 +1849,8 @@ if (/[?&]ansicht=1/.test(location.search)) {
   glasNeu({ stand: { an: true, nr: 1, gesamt: 24, stuecke: Array.from({ length: 24 }, (_, i) => ({ id: i, i: ['🌹', '💎', '🎁', '❤️', '🍦', '💜'][i % 6], r: [6, 8, 9, 7, 6, 10][i % 6] })) } });
   topStand = { an: true, [FORMAT]: { unterstuetzer: [['Anna', '1.250 Münzen'], ['Ben', '2 Abos'], ['Cleo', '300 Bits'], ['Dennis', '250 Münzen'], ['Emma', '1 Abo'], ['Finn', '120 Bits'], ['Greta', '90 Münzen'], ['Hannes', '60 Bits'], ['Ida', '30 Münzen'], ['Jonas', '10 Bits']].slice(0, topZahl()).map(([name, text]) => ({ name, text, plattform: qq ? 'twitch' : 'tiktok' })) } }; topMalen('unterstuetzer'); zeig('#top');
   discordNeu((window.MM_DISCORD && window.MM_DISCORD.text && { ...window.MM_DISCORD, an: true }) || { an: true, text: 'discord.gg/dein-server', name: 'Dein Server', mitglieder: 128, online: 17, qr: Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => ((x * 7 + y * 3 + x * y) % 5 < 2 ? '1' : '0')).join('')) });
+  if (!['werbTitel', 'werbCode', 'werbText'].some(k => String(D[k] || '').trim())) Object.assign(D, { werbTitel: '10 % Rabatt im Shop', werbCode: 'DEINCODE', werbText: 'Gilt nur heute' });
+  werbungNeu({ karte: { [FORMAT]: true }, link: 'dein-shop.de', qr: Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => ((x * 7 + y * 3 + x * y) % 5 < 2 ? '1' : '0')).join('')) }); clearTimeout(wqTimer); wqBox.replaceChildren(el('div', 'wq-muster', 'Werbe-Fenster')); zeig('#wq');
   document.getElementById('sceneTitle').textContent = 'Kurze Pause'; document.getElementById('sceneSub').textContent = 'Bleib dran – gleich geht’s weiter'; zeig('#scene');
   tafelZeigen({ sek: 9e5, [FORMAT]: { pf: qq ? 'twitch' : 'tiktok', zeilen: [{ ico: '🌹', was: 'Rose', text: 'rotes Licht' }, { ico: '🫰', was: 'Finger Heart', text: 'Schneefall' }, { ico: '❤️', was: '500 Likes', text: 'Glücksrad' }] } });
   radMalen(['Trinken!', 'Witz', 'Schnee', '10 Liegestütze', 'Disco', 'Nochmal']); radBox.querySelector('.rad-kopf').replaceChildren(el('span', '', 'Anna dreht')); zeig('#rad'); zeig('#tafel');

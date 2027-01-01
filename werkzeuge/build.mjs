@@ -37,7 +37,7 @@ const cfg = {};
 const add = (key, f) => { cfg[key] = { order: ++order, ...f }; };
 add('bereich', { type: 'dropdown', label: 'Einstellungen für', value: 'allgemein', options: {
   allgemein: 'Allgemein & Ton', banner: 'Banner & Slogans', name: 'Namens-Einblendung', likes: 'Like-Fontäne', likestufen: 'Like-Stufen & Community', zuschauer: 'Zuschauer-Marken (mehr als 10, 25, 50, 100)', varianten: 'Varianten (Abwechslung)', szenen: 'Ansagen (Pause, Weiter …)', geschenk: 'Geschenke',
-  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alarme', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', discord: 'Discord', knopf: 'Aktionsknöpfe' } });
+  stufe: 'Stufen (alle anderen Geschenke)', ereignis: 'Ereignisse', weihnachten: 'Weihnachts-Alarme', twitch: 'Twitch', youtube: 'YouTube', streamprint: 'Bondrucker – hochkant (TikTok)', streamprintq: 'Bondrucker – quer (Twitch)', sprache: 'Sprachausgabe (Danke)', chat: 'Chat-Einblendung', ziel: 'Tagesziel – hochkant (TikTok)', zielq: 'Tagesziel – quer (Twitch)', erster: 'Erster im Chat & Begrüßung', wunsch: 'Musikwunsch per Chat', abspann: 'Abspann (Top-Unterstützer)', effekt: 'Geschenk-Effekte (Schnee, Konfetti …)', silvester: '🎆 Silvester (Countdown, Raketen, Orakel)', rad: 'Glücksrad', mitmachen: 'Mitmachen: Auslöser je Kanal & Licht', tafel: 'Infotafeln (Was passiert bei …)', glas: 'Danke-Glas (Geschenke sammeln)', top: 'Top 3 – hochkant (TikTok) & Ablauf', topq: 'Top 3 – quer (Twitch, YouTube)', discord: 'Discord', werbung: 'Werbekarte (Text, Code, Link)', werbequelle: 'Werbe-Fenster (Browserquelle)', knopf: 'Aktionsknöpfe' } });
 const vis = b => ({ visibleIf: { key: 'bereich', equals: [b] } });
 add('lautstaerke', { type: 'slider', label: 'Lautstärke gesamt', value: 80, options: { min: 0, max: 100, step: 5, suffix: '%' }, ...vis('allgemein') });
 add('medienAdresse', { type: 'input', label: 'Adresse der Videos (Ordner, endet mit /)', value: '', placeholder: 'leer = nur hochgeladene Videos', ...vis('allgemein') });
@@ -331,6 +331,26 @@ const ytAnimOpt = Object.fromEntries(items.filter(a => a.gruppe !== 'knopf').map
     add(`discord${q}Qr`, { type: 'checkbox', label: q ? 'Quer: QR-Code zeigen' : 'Hochkant: QR-Code zeigen (wer am Handy zuschaut, kann ihn nicht mit demselben Handy scannen)', value: qr, ...vis('discord') });
   }
   pos('discord', 'discord', 'Discord', 34, 91, 17, 89, 100, 100);
+  add('werbTitel', { type: 'input', label: 'Überschrift (leer = keine)', value: '', placeholder: '10 % Rabatt bei …', ...vis('werbung') });
+  add('werbCode', { type: 'input', label: 'Code, steht groß in der Mitte (leer = keiner)', value: '', placeholder: 'MICHA10', ...vis('werbung') });
+  add('werbText', { type: 'input', label: 'Zeile darunter (leer = keine)', value: '', placeholder: 'Gültig bis Monatsende', ...vis('werbung') });
+  add('werbLink', { type: 'input', label: 'Link (leer = keiner). Der QR-Code enthält ihn ganz, auf der Karte steht er gekürzt.', value: '', placeholder: 'shop.de/?ref=micha', ...vis('werbung') });
+  add('werbLinkZeigen', { type: 'checkbox', label: 'Link auch als Text zeigen', value: true, ...vis('werbung') });
+  add('werbHinweis', { type: 'input', label: 'Kennzeichnung oben auf der Karte (bezahlte Werbung und Empfehlungs-Links müssen in Deutschland erkennbar sein)', value: 'Werbung', ...vis('werbung') });
+  add('werbFarbe', { type: 'colorpicker', label: 'Farbe', value: '#e0457b', ...vis('werbung') });
+  for (const [q, l, qr] of [['', 'Hochkant', false], ['Q', 'Quer', true]]) {
+    add(`werb${q}Art`, { type: 'dropdown', label: `${l}: Aussehen`, value: 'karte', options: { karte: 'Karte (QR-Code daneben)', stapel: 'Hohe Karte (QR-Code darunter)', leiste: 'Schmale Leiste' }, ...vis('werbung') });
+    add(`werb${q}Qr`, { type: 'checkbox', label: q ? 'Quer: QR-Code zeigen' : 'Hochkant: QR-Code zeigen (am Handy nicht mit demselben Handy scannbar)', value: qr, ...vis('werbung') });
+  }
+  pos('werb', 'werbung', 'Werbekarte', 50, 80, 82, 89, 100, 100);
+  add('wqUrl', { type: 'input', label: 'Adresse der Browserquelle vom Anbieter (wie ein Passwort behandeln, nicht im Stream zeigen)', value: '', placeholder: 'https://…', ...vis('werbequelle') });
+  add('wqQUrl', { type: 'input', label: 'Eigene Adresse für quer (leer = dieselbe)', value: '', placeholder: 'https://…', ...vis('werbequelle') });
+  for (const [q, l, b, h, w] of [['', 'Hochkant', 1080, 1920, 100], ['Q', 'Quer', 1920, 1080, 100]]) {
+    add(`wq${q}PxB`, { type: 'number', label: `${l}: Breite der Quelle in Pixel (nennt dir der Anbieter)`, value: b, ...vis('werbequelle') });
+    add(`wq${q}PxH`, { type: 'number', label: `${l}: Höhe der Quelle in Pixel`, value: h, ...vis('werbequelle') });
+    add(`wq${q}Breite`, { type: 'slider', label: `${l}: so breit im Bild`, value: w, options: { min: 10, max: 100, step: 1, suffix: ' %' }, ...vis('werbequelle') });
+  }
+  pos('wq', 'werbequelle', 'Werbe-Fenster', 50, 50, 50, 50, 100, 100);
   add('abspannAn', { type: 'checkbox', label: 'Bei der Ende-Ansage die Top-Unterstützer als Abspann zeigen', value: true, ...vis('abspann') });
   add('abspannTitel', { type: 'input', label: 'Überschrift', value: '💖 Danke an eure Unterstützung', ...vis('abspann') });
   add('abspannAnzahl', { type: 'number', label: 'Wie viele Namen (max. 50)', value: 10, ...vis('abspann') });

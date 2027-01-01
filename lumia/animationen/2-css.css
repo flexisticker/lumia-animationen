@@ -321,6 +321,12 @@ body.quer .discord { font-size: calc(2.5vh * var(--dcS, 1)); }
 .discord.art-leiste { padding: .4em .9em .4em .45em; border-radius: 3em; } .art-leiste .dc-logo { width: 2em; height: 2em; border-radius: 50%; } .art-leiste .dc-text { flex-direction: row; align-items: baseline; gap: .6em; flex-wrap: wrap; } .art-leiste .dc-adresse { font-size: 1.12em; }
 .discord.art-qr { flex-direction: column; padding: .6em; gap: .4em; } .art-qr .dc-logo, .art-qr .dc-text b, .art-qr .dc-text small { display: none; } .art-qr .dc-adresse { font-size: .95em; } .art-qr .dc-qr { order: -1; width: 9em; height: 9em; }
 
+.werb .dc-hinweis { font-size: .62em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; } .werb .dc-code { font-size: 1.9em; font-weight: 900; letter-spacing: .05em; line-height: 1.1; overflow-wrap: anywhere; color: #fff; } .werb .dc-link { font-size: .95em; font-weight: 700; overflow-wrap: anywhere; } .werb { padding: .75em 1.1em; }
+.werb.art-leiste { padding: .5em 1.2em; } .werb.art-leiste .dc-code { font-size: 1.25em; }
+.wq { position: fixed; z-index: 3; left: var(--wqX, 50%); top: var(--wqY, 50%); translate: -50% -50%; width: var(--wqB, 50vw); aspect-ratio: var(--wqV, 1); overflow: hidden; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.wq iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; } .wq .wq-muster { position: absolute; inset: 0; box-sizing: border-box; border: .3vh dashed #fff9; background: #0006; display: grid; place-items: center; color: #fff; font-size: 2.4vh; font-weight: 700; text-align: center; }
+.wq.show { opacity: 1; } body:has(.tafel.show, .rad.show) .wq, body.mit-abspann .wq { opacity: 0; } body.ansicht .wq.show { opacity: 1; }
+
 .glas { position: fixed; z-index: 2; left: var(--glX, 80%); top: var(--glY, 85%); translate: -50% -50%; width: 16vh; height: 23vh; opacity: 0; transition: opacity .6s; pointer-events: none; }
 body.quer .glas { width: 21vh; height: 30.2vh; }
 .glas.show { opacity: 1; }
